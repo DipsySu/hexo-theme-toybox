@@ -74,8 +74,13 @@ toybox:
     color_mode:
       default: auto # light / dark / auto
     locale:
-      default: zh-CN # en / zh-CN / zh-TW
+      default: zh-CN # en / zh-CN / zh-TW，留空时跟随站点 language
 ```
+
+访客自行切换之前，界面语言使用 `toybox.settings.locale.default`；不设置时跟随页面
+语言，也就是站点 `_config.yml` 的 `language`（是列表时按顺序取第一个能匹配的）：
+`en*` 显示英文，`zh-TW`、`zh-HK`、`zh-MO` 与 `zh-Hant*` 显示繁体，其他 `zh*` 显示
+简体，都不匹配时显示英文。
 
 头像、站点图标和菜单可以通过 `avatar`、`favicon`、`nav` 与 `menu` 配置覆盖。
 

@@ -58,7 +58,7 @@ test('the inline page config is valid script for any title', () => {
   const render = compile('layout/includes/head/config.pug')
   const title = 'It\'s "quoted" \\ </script><script>alert(1)</script> next'
   const theme = { highlight_shrink: false, local_search: {}, post_meta: { page: {}, post: {} }, lazyload: {}, anchor: {}, toc: {} }
-  const html = render({ pageTitle: title, showToc: false, page: {}, theme, config: {}, _p: key => key, is_post: () => true, is_home: () => false, toybox_highlighter: () => ({ plugin: '' }) })
+  const html = render({ pageTitle: title, showToc: false, page: {}, theme, config: {}, _p: key => key, is_post: () => true, is_home: () => false, toybox_highlighter: () => ({ plugin: '' }), toybox_locale: () => 'en' })
   const script = html.match(/<script>([\s\S]*)<\/script>/)[1]
   assert.doesNotMatch(script, /<\/script/i)
   assert.doesNotMatch(script, /postUpdate/)

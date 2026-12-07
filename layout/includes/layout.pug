@@ -17,7 +17,9 @@ doctype html
 //- head.pug's pre-paint script resolves the visitor's color mode; without script the
 //- configured default applies, and auto (no way to read the system theme) starts light.
 - var toyboxInitialTheme = (((theme.toybox || {}).settings || {}).color_mode || {}).default === 'dark' ? 'dark' : 'light'
-html(lang=config.language data-theme=toyboxInitialTheme class=htmlClassHideAside)
+//- Hexo's page language; config.language may be a list, and 'default' is no language tag.
+- var toyboxLang = [].concat(page.lang, config.language).filter(function (lang) { return lang && lang !== 'default' })[0]
+html(lang=toyboxLang data-theme=toyboxInitialTheme class=htmlClassHideAside)
   head
     include ./head.pug
   body(class=`toybox-theme ${toyboxViewClass}${toyboxCollectionView ? ' toybox-collection-view' : ''}${toyboxPaper ? ' toybox-paper' : ''}`)

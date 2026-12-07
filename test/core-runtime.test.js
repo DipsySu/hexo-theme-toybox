@@ -239,7 +239,8 @@ function runConfigScript ({ theme = configTheme(), config = { root: '/', search:
     is_post: () => false,
     _p: text,
     toybox_asset: value => value,
-    toybox_highlighter: () => runtimeHelpers.toybox_highlighter.call(context)
+    toybox_highlighter: () => runtimeHelpers.toybox_highlighter.call(context),
+    toybox_locale: () => runtimeHelpers.toybox_locale.call(context)
   })
   const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'))
   const sandbox = { window: {} }
@@ -283,6 +284,29 @@ test('the code-block toolbar follows syntax_highlighter on Hexo 7+ and the enabl
   assert.equal(plugin({ syntax_highlighter: '', highlight: { enable: true } }), null)
   assert.equal(plugin({ syntax_highlighter: null, prismjs: { enable: true } }), null)
   assert.equal(plugin({}), null)
+})
+
+test('the runtime UI language defaults to the site language unless the theme sets one', () => {
+  const locale = (language, configured, page = {}) => runConfigScript({
+    theme: configTheme({ toybox: { settings: { locale: { default: configured } } } }),
+    config: { root: '/', search: { path: 'search.json' }, language },
+    page
+  }).config.toybox.locale
+
+  assert.equal(locale('en'), 'en')
+  assert.equal(locale('en-US'), 'en')
+  assert.equal(locale(['en', 'zh-CN']), 'en')
+  assert.equal(locale('zh-CN'), 'zh-CN')
+  assert.equal(locale('zh'), 'zh-CN')
+  assert.equal(locale('zh-TW'), 'zh-TW')
+  assert.equal(locale('zh-HK'), 'zh-TW')
+  assert.equal(locale(['ja', 'zh-Hant']), 'zh-TW', 'the first site language with a dictionary')
+  assert.equal(locale('ja'), 'en', 'languages without a dictionary get English, like server strings')
+  assert.equal(locale(undefined), 'en')
+  assert.equal(locale('en', undefined, { lang: 'zh-TW' }), 'zh-TW', 'the page language comes first')
+  assert.equal(locale('en', 'zh-CN'), 'zh-CN', 'an explicit default wins')
+  assert.equal(locale('en', 'zh_tw'), 'zh-TW')
+  assert.equal(locale('zh-CN', 'fr'), 'zh-CN', 'an unusable default falls back to the site language')
 })
 
 test('theme scripts load in dependency order, third-party scripts never block init, home-only scripts stay on home', () => {

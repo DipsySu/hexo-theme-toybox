@@ -21,7 +21,8 @@
   const runtimeSettings = (theme.toybox || {}).settings || {}
   const toybox = {
     colorMode: (runtimeSettings.color_mode || {}).default || 'auto',
-    locale: (runtimeSettings.locale || {}).default || 'zh-CN'
+    // Unset toybox.settings.locale.default follows the site language.
+    locale: toybox_locale()
   }
 
   // syntax_highlighter on Hexo 7+, the old enable switches before that.
