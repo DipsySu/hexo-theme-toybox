@@ -28,9 +28,19 @@ if hexo-config('error_404.enable')
             width: 100%
             height: 45%
 
+          // The default image is the 48px pixel avatar: show all of it, with crisp pixels
+          // when it is scaled up, and only a slight zoom on hover.
           img
-            @extend .imgHover
-            background-color: $theme-color
+            width: 100%
+            height: 100%
+            background: transparent
+            object-fit: contain
+            image-rendering: pixelated
+            transition: transform var(--motion-base) var(--ease-out)
+
+            @media (hover: hover)
+              &:hover
+                transform: scale(1.04)
 
         .error-info
           display: inline-flex

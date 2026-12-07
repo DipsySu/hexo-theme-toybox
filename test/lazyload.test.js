@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { compile, loadHexo } = require('./helpers')
+const { compile, loadHexo, read } = require('./helpers')
 
 const createFilter = (field = 'site', enable = true) => loadHexo('scripts/filters/post_lazyload.js', { theme: { config: { lazyload: { enable, field } } } }).filters
 const LAZY = ' loading="lazy" decoding="async"'
@@ -70,4 +70,20 @@ test('the article sleeve cover loads with the page and the filter leaves it alon
   // Plain eager loading, without decoding or priority hints.
   assert.doesNotMatch(sleeve, /decoding=|fetchpriority=/)
   assert.equal(createFilter()['after_render:html'](sleeve), sleeve)
+})
+
+test('the 404 image loads with the page and keeps its pixel art crisp', () => {
+  const html = compile('layout/includes/404.pug')({
+    theme: { error_404: {}, error_img: { post_page: '/img/avatar-pixel.png' } },
+    url_for: value => value,
+    toybox_text: key => key,
+    _p: key => key
+  })
+  const image = html.match(/<img[^>]*>/)[0]
+  assert.match(image, /src="\/img\/avatar-pixel\.png"/)
+  assert.match(image, /data-no-lazy/)
+  assert.equal(createFilter()['after_render:html'](image), image)
+  const style = read('source/css/_page/404.styl')
+  assert.match(style, /image-rendering: pixelated/)
+  assert.match(style, /object-fit: contain/)
 })
