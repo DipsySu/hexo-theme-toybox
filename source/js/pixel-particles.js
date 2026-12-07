@@ -354,22 +354,38 @@
     }, IDLE_MIN_DELAY + Math.floor(encounterRandom() * IDLE_DELAY_RANGE))
   }
 
+  // Rail slots a preview can use: the open sprite lab hides whatever lands
+  // under it (all of them on a phone, where the lab spans the screen).
+  function slotsBesideLab() {
+    var panel = document.getElementById('pixel-sprite-test-panel')
+    if (!panel || panel.hidden) return homeSlots
+    var rect = panel.getBoundingClientRect()
+    var half = CELL_SIZE * spriteScale / canvasRatio / 2
+    return homeSlots.filter(function (slot) {
+      // The encounter hops up to 10 px above its slot.
+      return slot.x + half < rect.left || slot.x - half > rect.right ||
+        slot.y + half < rect.top || slot.y - half - 10 > rect.bottom
+    })
+  }
+
   // At most one small homepage sprite: a new event replaces the current
   // encounter instead of stacking, and nothing starts against the motion
-  // preference or in a hidden tab.
+  // preference or in a hidden tab. Returns whether one is playing or queued.
   function startEncounter(kind, spriteIndex) {
     if (!canvas || currentKind !== 'home' || !homeSlots.length || !motionAllowed()) return false
     if (kind === 'preview' && (!Number.isInteger(spriteIndex) || spriteIndex < 0 || spriteIndex > 122)) return false
     if (!atlasReady) {
       pendingEncounter = { kind: kind, spriteIndex: spriteIndex }
-      return false
+      return true
     }
 
     pendingEncounter = null
+    var slots = kind === 'preview' ? slotsBesideLab() : homeSlots
+    if (!slots.length) return false
     var pool = kind === 'complete'
       ? FEATURED_SPRITES
       : kind === 'page' && encounterRandom() < 0.5 ? PLATFORM_SPRITES : CUTE_SPRITES
-    var slot = homeSlots[Math.floor(encounterRandom() * homeSlots.length)]
+    var slot = slots[Math.floor(encounterRandom() * slots.length)]
     encounter = {
       kind: kind,
       spriteIndex: kind === 'preview' ? spriteIndex : pool[Math.floor(encounterRandom() * pool.length)],
@@ -527,10 +543,10 @@
   window.addEventListener('resize', scheduleResize, { passive: true })
   window.addEventListener('pixel-animation-toggle', handleAnimationToggle)
   window.addEventListener('storage', handleStorage)
+  // The sprite lab reads `shown` back to explain a preview that stays in its panel.
   window.addEventListener('pixel-sprite-preview', function (event) {
-    if (pageKind() !== 'home') return
-    layoutItems()
-    startEncounter('preview', event.detail && event.detail.index)
+    var detail = event.detail || {}
+    detail.shown = startEncounter('preview', detail.index)
   })
   document.addEventListener('visibilitychange', repaint)
   document.addEventListener('toybox:color-mode-change', repaint)

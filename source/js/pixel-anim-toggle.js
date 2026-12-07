@@ -647,7 +647,13 @@
         '<button type="button" data-sprite-filter="cute"></button>',
         '<button type="button" data-sprite-filter="platform"></button>',
       '</div>',
-      '<div class="pixel-sprite-test-status" aria-live="polite"></div>',
+      '<div class="pixel-sprite-test-stage">',
+        '<span class="pixel-sprite-test-preview" aria-hidden="true"><span class="pixel-sprite-test-preview-sprite" hidden></span></span>',
+        '<div>',
+          '<div class="pixel-sprite-test-status" aria-live="polite"></div>',
+          '<div class="pixel-sprite-test-note" aria-live="polite" hidden></div>',
+        '</div>',
+      '</div>',
       '<div class="pixel-sprite-test-grid">' + cells.join('') + '</div>'
     ].join('')
     document.body.appendChild(panel)
@@ -655,7 +661,30 @@
     var closeButton = panel.querySelector('.pixel-sprite-test-close')
     var filters = panel.querySelector('.pixel-sprite-test-filters')
     var status = panel.querySelector('.pixel-sprite-test-status')
+    var preview = panel.querySelector('.pixel-sprite-test-preview')
+    var previewSprite = panel.querySelector('.pixel-sprite-test-preview-sprite')
+    var note = panel.querySelector('.pixel-sprite-test-note')
     var grid = panel.querySelector('.pixel-sprite-test-grid')
+
+    // The pick always shows in the panel. The note says why it stays still, or
+    // else `railKey` why it did not reach the side rails ('' hides the note).
+    function syncPreview(railKey) {
+      var blocker = motionBlockerKey()
+      preview.classList.toggle('is-moving', !blocker)
+      note.hidden = !(blocker || railKey)
+      if (!note.hidden) bindToyboxText(note, blocker || railKey)
+    }
+
+    var resyncPreview = function() { syncPreview('') }
+    window.addEventListener('pixel-animation-toggle', resyncPreview)
+    window.addEventListener('storage', function(event) {
+      if (event.key === ANIMATION_KEY || event.key === null) resyncPreview()
+    })
+    var reducedQuery = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (reducedQuery && reducedQuery.addEventListener) reducedQuery.addEventListener('change', resyncPreview)
+    else if (reducedQuery && reducedQuery.addListener) reducedQuery.addListener(resyncPreview)
+    resyncPreview()
+
     bindToyboxText(panel.querySelector('.pixel-sprite-test-header span'), 'sprite.runtimeCount', { count: 123 })
     bindToyboxText(closeButton, 'sprite.close', null, 'aria-label')
     bindToyboxText(closeButton, 'sprite.close', null, 'title')
@@ -706,7 +735,14 @@
         index: String(index).padStart(3, '0'),
         group: toyboxText(groupKeys[cell.dataset.spriteGroup])
       })
-      window.dispatchEvent(new CustomEvent('pixel-sprite-preview', { detail: { index: index } }))
+      previewSprite.style.setProperty('--sprite-x', (index % 8) * -32 + 'px')
+      previewSprite.style.setProperty('--sprite-y', Math.floor(index / 8) * -32 + 'px')
+      previewSprite.hidden = false
+      // pixel-particles.js answers through the shared detail: `shown` is false
+      // when every rail slot sits under this panel or motion is off.
+      var detail = { index: index }
+      window.dispatchEvent(new CustomEvent('pixel-sprite-preview', { detail: detail }))
+      syncPreview(detail.shown === false ? 'sprite.railCovered' : '')
     })
 
     document.addEventListener('keydown', function(event) {
@@ -767,6 +803,12 @@
   function readAnimationOff() {
     var stored = storedAnimationPreference()
     return stored === 'off' || (stored !== 'on' && systemReducesMotion())
+  }
+
+  // Why sprites are held still: the motion toggle, the system setting, or '' when they move.
+  function motionBlockerKey() {
+    if (storedAnimationPreference() === 'off') return 'sprite.motionOff'
+    return readAnimationOff() ? 'sprite.motionReduced' : ''
   }
 
   function writeAnimationPreference(value) {

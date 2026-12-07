@@ -73,6 +73,64 @@
   padding: 4px 14px 6px;
 }
 
+/* The pick always shows here at 2x, since the side rails may sit under this panel. */
+.pixel-sprite-test-stage {
+  display: flex;
+  min-height: 72px;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 14px 8px;
+}
+
+.pixel-sprite-test-stage .pixel-sprite-test-status {
+  min-height: 0;
+  padding: 0;
+}
+
+.pixel-sprite-test-preview {
+  display: grid;
+  width: 72px;
+  height: 72px;
+  flex-shrink: 0;
+  place-items: center;
+  border: 2px dashed var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-desk);
+}
+
+.pixel-sprite-test-preview-sprite {
+  display: block;
+  width: 64px;
+  height: 64px;
+  background-image: url('../img/toybox-sprites/atlas.png?v=platform-1');
+  background-position: calc(var(--sprite-x) * 2) calc(var(--sprite-y) * 2);
+  background-repeat: no-repeat;
+  background-size: 512px 1024px;
+  image-rendering: pixelated;
+}
+
+.pixel-sprite-test-preview-sprite[hidden] {
+  display: none;
+}
+
+.pixel-sprite-test-note {
+  margin-top: 2px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* A four-frame hop on whole art pixels; the motion toggle drops .is-moving. */
+@media (prefers-reduced-motion: no-preference) {
+  .pixel-sprite-test-preview.is-moving .pixel-sprite-test-preview-sprite {
+    animation: pixel-sprite-test-hop calc(var(--motion-base) * 4) var(--ease-pixel) infinite;
+  }
+}
+
+@keyframes pixel-sprite-test-hop {
+  50% { transform: translateY(-6px); }
+}
+
 .pixel-sprite-test-grid {
   display: grid;
   grid-template-columns: repeat(8, 1fr);

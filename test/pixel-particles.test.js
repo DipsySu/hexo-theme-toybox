@@ -13,6 +13,7 @@ function createRuntime(settings = {}) {
   const time = clock()
   const appended = []
   const styleProperties = new Map()
+  const elements = new Map()
   const draws = []
   let image
   let now = 0
@@ -57,7 +58,7 @@ function createRuntime(settings = {}) {
       assert.equal(tag, 'canvas')
       return canvas
     },
-    getElementById: id => id === 'recent-posts' ? {} : id === 'content-inner' ? content : null,
+    getElementById: id => id === 'recent-posts' ? {} : id === 'content-inner' ? content : elements.get(id) || null,
     querySelector: selector => settings.post && selector === '#body-wrap.post #post' ? {} : null
   }, true)
 
@@ -88,6 +89,7 @@ function createRuntime(settings = {}) {
     canvas,
     document,
     draws,
+    elements,
     get allocations() { return allocations },
     get drawCount() { return draws.length },
     image,
@@ -362,20 +364,58 @@ test('homepage encounters keep a steady 30 fps on a 60 Hz display', () => {
 
 test('sprite preview uses the same single-encounter lifecycle and honors motion controls', () => {
   const runtime = createRuntime()
-  const preview = event => runtime.window.emit('pixel-sprite-preview', event)
-  preview({ detail: { index: 88 } })
+  const preview = index => {
+    const detail = { index }
+    runtime.window.emit('pixel-sprite-preview', { detail })
+    return detail.shown
+  }
+  // Queued until the atlas arrives, then played.
+  assert.equal(preview(88), true)
   runtime.image.onload()
   assert.equal(runtime.canvas.dataset.encounter, 'preview')
   assert.equal(runtime.canvas.dataset.encounterSprite, '88')
   assert.equal(runtime.activeFrames.size, 1)
   assert.equal(runtime.appended.length, 1)
-  preview({ detail: { index: 123 } })
+  assert.equal(preview(123), false)
   assert.equal(runtime.canvas.dataset.encounterSprite, '88')
   runtime.storage.setItem('pixelAnim', 'off')
   runtime.window.emit('pixel-animation-toggle')
-  preview({ detail: { index: 89 } })
+  assert.equal(preview(89), false)
   assert.equal(runtime.canvas.dataset.encounter, '')
   assert.equal(runtime.activeFrames.size, 0)
+})
+
+test('sprite previews land on a rail slot the open lab leaves visible', () => {
+  const runtime = createRuntime()
+  runtime.image.onload()
+  const preview = index => {
+    const detail = { index }
+    runtime.window.emit('pixel-sprite-preview', { detail })
+    return detail.shown
+  }
+  const lab = { hidden: false, rect: { left: 900, right: 1440, top: 0, bottom: 900 } }
+  lab.getBoundingClientRect = () => lab.rect
+  runtime.elements.set('pixel-sprite-test-panel', lab)
+
+  // The lab covers the right rail: every preview picks the left one.
+  for (let index = 80; index < 90; index++) {
+    assert.equal(preview(index), true)
+    runtime.draws.length = 0
+    runtime.runFrame(5000 + index * 1000)
+    runtime.runFrame(5300 + index * 1000)
+    const [{ args }] = runtime.draws
+    assert.ok(args[5] + args[7] < lab.rect.left, `sprite ${index} drawn at ${args[5]}`)
+  }
+
+  // A full-screen lab (phones) hides every slot, so nothing plays.
+  lab.rect = { left: 0, right: 1440, top: 0, bottom: 900 }
+  assert.equal(preview(91), false)
+  assert.equal(runtime.canvas.dataset.encounterSprite, '89')
+
+  // A closed lab hides nothing.
+  lab.hidden = true
+  assert.equal(preview(92), true)
+  assert.equal(runtime.canvas.dataset.encounterSprite, '92')
 })
 
 test('phone-width article pages leave the canvas idle and skip the sprite atlas', () => {

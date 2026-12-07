@@ -163,3 +163,16 @@ test('without a stored choice the motion toggle follows the system setting', () 
   other.window.emit('storage', { key: 'toybox-locale' })
   assert.deepEqual(other.states, [false, true])
 })
+
+test('the sprite lab names what holds its preview still', () => {
+  const blocker = (stored, reducedMotion) => evaluate(section(ANIM, '  function storedAnimationPreference()', '  function writeAnimationPreference('), {
+    ANIMATION_KEY: 'pixelAnim',
+    animationPreference: null,
+    window: { localStorage: storage(stored), matchMedia: () => ({ matches: reducedMotion }) }
+  }, 'motionBlockerKey()')
+  assert.equal(blocker({ pixelAnim: 'off' }, false), 'sprite.motionOff')
+  assert.equal(blocker({ pixelAnim: 'off' }, true), 'sprite.motionOff')
+  assert.equal(blocker({}, true), 'sprite.motionReduced')
+  assert.equal(blocker({ pixelAnim: 'on' }, true), '')
+  assert.equal(blocker({}, false), '')
+})
