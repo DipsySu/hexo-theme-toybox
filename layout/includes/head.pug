@@ -14,11 +14,14 @@ meta(name='viewport' content='width=device-width, initial-scale=1.0, viewport-fi
 title=tabTitle
 meta(name='author' content=pageAuthor)
 meta(name='format-detection' content='telephone=no')
-meta(name='theme-color' content='#f8f6f1')
-script document.documentElement.classList.add('toybox-js')
 -
   var toyboxColorSettings = ((theme.toybox || {}).settings || {}).color_mode || {}
   var toyboxColorDefault = ['light', 'dark', 'auto'].indexOf(toyboxColorSettings.default) !== -1 ? toyboxColorSettings.default : 'auto'
+  // Browser UI colour per resolved theme: the skin's --color-surface (cartridge-tokens.css,
+  // paper-stage.css), which toybox-settings.js re-reads from the live styles after load.
+  var toyboxSurface = toyboxPaper ? { light: '#fffefa', dark: '#2d3835' } : { light: '#ffffff', dark: '#242a31' }
+meta(name='theme-color' content=toyboxSurface.light)
+script document.documentElement.classList.add('toybox-js')
 //- Pre-paint mirror of toybox-settings.js initialize()/applyColorMode(), which still runs later; the only restore of the saved aside layout.
 script.
   (function () {
@@ -30,6 +33,8 @@ script.
       var dark = mode === 'auto' ? Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) : mode === 'dark'
       root.setAttribute('data-toybox-color-mode', mode)
       root.setAttribute('data-theme', dark ? 'dark' : 'light')
+      var themeColor = document.querySelector('meta[name="theme-color"]')
+      if (themeColor) themeColor.setAttribute('content', dark ? '!{toyboxSurface.dark}' : '!{toyboxSurface.light}')
       var aside = read('toybox-aside')
       if (aside) root.classList.toggle('hide-aside', aside === 'hide')
     } catch (error) {}

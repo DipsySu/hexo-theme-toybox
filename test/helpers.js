@@ -201,6 +201,8 @@ function settingsRuntime (options = {}) {
   context.window = context
   // window events (storage, pageshow): emit them with context.emit(type, event).
   Object.assign(context, eventTarget())
+  // `surface` maps data-theme to the --color-surface value the styles resolve.
+  if (options.surface) context.getComputedStyle = () => ({ getPropertyValue: name => (name === '--color-surface' ? ' ' + (options.surface[attributes['data-theme']] || '') : '') })
   vm.runInNewContext(read('source/js/toybox-settings.js'), context, { filename: 'toybox-settings.js' })
   return { attributes, context, events, frames, lookups, media, observers, queries, root, storage: local, settings: context.ToyboxSettings }
 }

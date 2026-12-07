@@ -623,6 +623,15 @@
     })
   }
 
+  // The browser UI (address bar, status bar) takes the surface colour of the
+  // live skin, so it also follows custom skins and palette overrides.
+  function syncThemeColor () {
+    var meta = document.querySelector('meta[name="theme-color"]')
+    if (!meta || !document.body || typeof window.getComputedStyle !== 'function') return
+    var surface = window.getComputedStyle(document.body).getPropertyValue('--color-surface').trim()
+    if (surface && meta.getAttribute('content') !== surface) meta.setAttribute('content', surface)
+  }
+
   function applyColorMode (mode, persist) {
     currentMode = normalizeMode(mode)
     var resolved = resolvedMode(currentMode)
@@ -630,6 +639,7 @@
     if (ready && document.documentElement.getAttribute('data-theme') !== resolved) suppressTransitions()
     document.documentElement.dataset.toyboxColorMode = currentMode
     document.documentElement.setAttribute('data-theme', resolved)
+    syncThemeColor()
     if (persist !== false) {
       storage('setItem', 'toybox-color-mode', currentMode)
       if (currentMode === 'auto') storage('removeItem', 'theme')

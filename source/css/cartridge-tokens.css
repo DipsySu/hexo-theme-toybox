@@ -64,6 +64,9 @@ body.toybox-theme {
   --shadow-card: 0 3px 0 #101419, 0 10px 24px #0003;
   --shadow-panel: 0 16px 48px #0007;
 }
+/* Native controls, scrollbars and the canvas follow the resolved theme. */
+html[data-theme='light'] { color-scheme: light; }
+html[data-theme='dark'] { color-scheme: dark; }
 /* Motion: one duration scale and one set of curves for every transition and keyframe in the theme.
    Animate transform, opacity and colour; size changes are tweened with transforms (FLIP), not layout. */
 :root {
