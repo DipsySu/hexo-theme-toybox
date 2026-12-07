@@ -31,6 +31,9 @@
   var drawnSignature = null
   var viewportWidth = 0
   var viewportHeight = 0
+  // Device pixels per CSS pixel on the backing store, and per art pixel when drawn.
+  var canvasRatio = 1
+  var spriteScale = 1
   var currentKind = ''
   var homeSlots = []
   var encounter = null
@@ -167,7 +170,11 @@
     }
     canvas.style.width = viewportWidth + 'px'
     canvas.style.height = viewportHeight + 'px'
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    // Sprites are placed in device pixels: a whole-number scale keeps every art
+    // pixel the same width, which a CSS-pixel transform at 1.25x or 1.5x cannot.
+    canvasRatio = ratio
+    spriteScale = Math.max(1, Math.round(ratio))
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.imageSmoothingEnabled = false
     clearScene()
 
@@ -208,8 +215,8 @@
         spriteIndex: spriteIndex,
         x: side.min + random() * Math.max(0, side.max - side.min),
         y: compactHome ? compactHomeY : Math.max(76, Math.min(viewportHeight - 76, viewportHeight * yStep + yJitter)),
-        size: compactHome ? 32 : Math.round(34 + random() * 8),
-        alpha: compactHome ? 0.62 : 0.68 + random() * 0.16,
+        // Depth reads as opacity: scaling 32 px art by 34-42 px made pixel widths uneven.
+        alpha: compactHome ? 0.62 : 0.6 + random() * 0.24,
         phase: random() * Math.PI * 2,
         drift: 1.5 + random() * 1.5,
         speed: 0.45 + random() * 0.2
@@ -244,12 +251,14 @@
     }
   }
 
-  // A sprite as it lands on the canvas: rounded position and alpha.
-  function placeSprite(spriteIndex, x, y, size, alpha) {
+  // A sprite centred on (x, y) CSS px as it lands on the canvas: whole device
+  // pixels for the position and a whole-number multiple of its art for the size.
+  function placeSprite(spriteIndex, x, y, alpha) {
+    var size = CELL_SIZE * spriteScale
     return {
       spriteIndex: spriteIndex,
-      left: Math.round(x - size / 2),
-      top: Math.round(y - size / 2),
+      left: Math.round(x * canvasRatio - size / 2),
+      top: Math.round(y * canvasRatio - size / 2),
       size: size,
       alpha: Math.round(alpha * 100) / 100
     }
@@ -259,7 +268,7 @@
     var progress = Math.min(1, Math.max(0, time - encounter.start) / encounter.duration)
     var fade = Math.max(0, Math.min(1, progress / 0.15, (1 - progress) / 0.2))
     var hop = Math.abs(Math.sin(progress * Math.PI * 2)) * 10
-    return placeSprite(encounter.spriteIndex, encounter.x, encounter.y - hop, encounter.size, encounter.alpha * fade)
+    return placeSprite(encounter.spriteIndex, encounter.x, encounter.y - hop, encounter.alpha * fade)
   }
 
   function sceneAt(time, animated) {
@@ -274,7 +283,7 @@
         x += Math.sin(seconds * item.speed + item.phase) * item.drift
         y += Math.sin(seconds * item.speed * 1.35 + item.phase) * 5
       }
-      scene.push(placeSprite(item.spriteIndex, x, y, item.size, item.alpha))
+      scene.push(placeSprite(item.spriteIndex, x, y, item.alpha))
     })
     if (encounter && encounter.start !== null) scene.push(placeEncounter(time))
     return scene
@@ -282,7 +291,7 @@
 
   function clearScene() {
     if (!ctx) return
-    ctx.clearRect(0, 0, viewportWidth, viewportHeight)
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
     drawnSignature = ''
   }
 
@@ -366,7 +375,6 @@
       spriteIndex: kind === 'preview' ? spriteIndex : pool[Math.floor(encounterRandom() * pool.length)],
       x: slot.x,
       y: slot.y,
-      size: 32,
       alpha: 0.9,
       duration: ENCOUNTER_DURATION,
       start: null

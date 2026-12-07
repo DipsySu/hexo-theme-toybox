@@ -64,7 +64,7 @@ function createRuntime(settings = {}) {
   const context = eventTarget({
     Image: function Image() { image = this },
     console,
-    devicePixelRatio: 1,
+    devicePixelRatio: settings.devicePixelRatio || 1,
     document,
     innerHeight: height,
     innerWidth: width,
@@ -331,6 +331,22 @@ test('resizing reallocates the canvas only when its pixel size changes', () => {
   runtime.runFrame(32)
   assert.equal(runtime.allocations, allocations + 2)
   assert.equal(runtime.canvas.height, 700)
+})
+
+test('ambient sprites keep 32 px art on whole device pixels at every pixel ratio', () => {
+  for (const [ratio, size] of [[1, 32], [1.25, 32], [1.5, 64], [2, 64], [3, 64]]) {
+    const runtime = createPostRuntime({ devicePixelRatio: ratio })
+    runtime.image.onload()
+    for (let tick = 0; tick < 12; tick++) runtime.advance(100)
+
+    assert.equal(runtime.canvas.width, Math.round(1440 * Math.min(ratio, 2)))
+    assert.ok(runtime.draws.length >= 2)
+    runtime.draws.forEach(({ alpha, args: [, , , width, height, left, top, drawnWidth, drawnHeight] }) => {
+      assert.deepEqual([width, height, drawnWidth, drawnHeight], [32, 32, size, size], `ratio ${ratio}`)
+      assert.ok(Number.isInteger(left) && Number.isInteger(top), `ratio ${ratio}: ${left}, ${top}`)
+      assert.ok(alpha >= 0.6 && alpha <= 0.84)
+    })
+  }
 })
 
 test('homepage encounters keep a steady 30 fps on a 60 Hz display', () => {
