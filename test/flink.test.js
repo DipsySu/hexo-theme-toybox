@@ -6,7 +6,8 @@ const vm = require('node:vm')
 const { compile, read } = require('./helpers')
 
 const render = compile('layout/includes/page/flink.pug')
-const url = value => /^https?:\/\//.test(value) ? value : '/blog/' + value.replace(/^\//, '')
+// Like Hexo's url_for: links with a scheme, protocol-relative links and fragments pass through.
+const url = value => /^(?:#|\/\/|https?:)/.test(value) ? value : '/blog/' + value.replace(/^\//, '')
 const localGroups = [{ class_name: '', class_desc: '', link_list: [{ name: 'Local friend', link: 'https://local.test/', avatar: '/avatar.png', descr: 'Local description' }] }]
 const locals = page => ({
   page: { content: '<p>Page content</p>', ...page }, site: { data: { link: localGroups } },
@@ -34,6 +35,43 @@ test('local and content-only friend pages stay server-rendered without a remote 
   assert.match(html, /<p>Page content<\/p>/)
   assert.doesNotMatch(html, /data-flink-url|flink\.js/)
   assert.equal(render({ ...locals({}), site: { data: {} } }), '<div id="article-container"><div class="flink"><p>Page content</p></div></div>')
+})
+
+test('local friend lists escape their fields, drop unsafe links and keep the order before page content', () => {
+  const hostile = 'Quote" <b>bold</b> & \'apostrophe\''
+  const groups = [
+    { class_name: 'Friends', class_desc: '<em>Hand-written</em> notes', link_list: [
+      { name: hostile, descr: hostile, link: 'https://friend.test/?a=1&b="2"', avatar: '/img/friend.png' },
+      { name: 'Script', link: 'javascript:alert(1)', avatar: '/x.png' },
+      { name: 'Data', link: ' data:text/html,bad' },
+      { name: 'Relative', link: 'friend/' },
+      { name: 'Site page', link: '/about/' },
+      { name: 'Protocol-relative', link: '//cdn.friend.test/', avatar: 'https://cdn.friend.test/a.png' },
+      null
+    ] },
+    { link_list: null }
+  ]
+  const html = render({ ...locals({}), site: { data: { link: groups } }, markdown: text => `<h2>${text.slice(3)}</h2>` })
+
+  assert.ok(html.indexOf('<h2>Friends</h2><div class="flink-desc"><em>Hand-written</em> notes</div><div class="flink-list">') > 0)
+  assert.ok(html.indexOf('Site page') < html.indexOf('<p>Page content</p>'))
+  assert.doesNotMatch(html, /<b>|javascript:|data:text|Script|Data|Relative/)
+  const escaped = 'Quote&quot; &lt;b&gt;bold&lt;/b&gt; &amp; \'apostrophe\''
+  assert.ok(html.includes(`<a href="https://friend.test/?a=1&amp;b=&quot;2&quot;" title="${escaped}" target="_blank" rel="noopener noreferrer">`), html)
+  assert.ok(html.includes(`<div class="flink-item-name">${escaped}</div>`), html)
+  assert.ok(html.includes(`<div class="flink-item-desc" title="${escaped}">`), html)
+  // Site paths get the root; the fallback image comes from an attribute, not script text.
+  assert.ok(html.includes('<img class="no-lightbox" src="/blog/img/friend.png" data-fallback="/blog/fallback.png" onerror="this.onerror=null;this.src=this.dataset.fallback" alt='), html)
+  assert.ok(html.includes('<a href="/blog/about/"'), html)
+  assert.ok(html.includes('<a href="//cdn.friend.test/"'), html)
+  assert.ok(html.includes('src="https://cdn.friend.test/a.png"'), html)
+  assert.equal((html.match(/class="flink-list-item"/g) || []).length, 3)
+  assert.equal((html.match(/class="flink-list"/g) || []).length, 2)
+})
+
+test('local friends without an avatar show the fallback image', () => {
+  const html = render({ ...locals({}), site: { data: { link: [{ link_list: [{ name: 'No avatar', link: 'https://friend.test/' }] }] } } })
+  assert.match(html, /<img class="no-lightbox" src="\/blog\/fallback.png" data-fallback="\/blog\/fallback.png"[^>]* alt="No avatar"\/?>/)
 })
 
 class Element {
@@ -69,7 +107,7 @@ async function run (fetch, options = {}) {
       createDocumentFragment: () => new Element('#fragment')
     },
     fetch: source => { requests.push(source); return fetch(source) },
-    window: options.lazyload === false ? {} : { lazyLoadInstance: { update: () => { updates++ } } },
+    window: Object.assign(options.lazyload === false ? {} : { lazyLoadInstance: { update: () => { updates++ } } }, options.root ? { GLOBAL_CONFIG: { root: options.root } } : {}),
     console: { warn: (...args) => warnings.push(args) }
   })
   return { container, content, requests, warnings, updates }
@@ -102,6 +140,26 @@ test('absolute remote sources and lists without headings work without lazy loadi
   const link = find(result.container, node => node.target === '_blank')[0]
   assert.equal(link.href, 'https://blog.test/blog/friend/')
   assert.equal(find(link, node => node.tag === 'img')[0].src, 'https://blog.test/blog/fallback.png')
+})
+
+test('only this site\'s own friend list gets the site root on its site paths', async () => {
+  const friends = [{ link_list: [
+    { name: 'Own page', link: '/about/', avatar: '/img/a.png' },
+    { name: 'Rooted', link: '/blog/rooted/', avatar: '//cdn.test/b.png' },
+    { name: 'Relative', link: '../friend/', avatar: 'https://cdn.test/c.png' }
+  ] }]
+  const urls = result => find(result.container, node => node.target === '_blank').map(link => [link.href, find(link, node => node.tag === 'img')[0].src])
+
+  assert.deepEqual(urls(await run(response(friends), { root: '/blog/' })), [
+    ['https://blog.test/blog/about/', 'https://blog.test/blog/img/a.png'],
+    ['https://blog.test/blog/rooted/', 'https://cdn.test/b.png'],
+    ['https://blog.test/blog/friend/', 'https://cdn.test/c.png']
+  ])
+  assert.deepEqual(urls(await run(response(friends), { root: '/blog/', source: 'https://friends.test/list.json' })), [
+    ['https://blog.test/about/', 'https://blog.test/img/a.png'],
+    ['https://blog.test/blog/rooted/', 'https://cdn.test/b.png'],
+    ['https://blog.test/blog/friend/', 'https://cdn.test/c.png']
+  ])
 })
 
 test('remote friend labels stay text and unsafe links or avatars are not executed', async () => {
