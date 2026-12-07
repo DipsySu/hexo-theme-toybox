@@ -189,6 +189,12 @@ const btf = {
     else reveal()
   },
 
+  /**
+   * Article images open in Fancybox, fetched from the CDN only once a reader
+   * shows intent: pointing at, focusing or touching a wrapped image warms it up,
+   * and a click that arrives while it loads is held and replayed. If it fails or
+   * takes longer than 3 s, the click opens the full-size image instead.
+   */
   loadLightbox: ele => {
     const source = GLOBAL_CONFIG.lightbox
     if (!source || !ele.length) return
@@ -201,53 +207,77 @@ const btf = {
       }
     })
 
-    if (btf.lightboxReady) return
+    if (btf.lightboxListening) return
+    btf.lightboxListening = true
 
-    // Fancybox is only fetched on pages with images. While it loads, hold
-    // clicks on the wrapped images and replay them once it is bound; if it
-    // cannot load, the links simply open the full-size image.
-    let pending = true
+    const imageLink = e => e.target && e.target.closest && e.target.closest('a[data-fancybox]')
+    const intents = ['pointerover', 'focusin', 'touchstart']
+    // One warm-up per page: after a failure only clicks retry, so a blocked CDN
+    // is not hit again on every hover.
+    const warm = e => {
+      if (!imageLink(e)) return
+      intents.forEach(type => document.removeEventListener(type, warm, true))
+      btf.ensureLightbox().catch(() => {})
+    }
+    intents.forEach(type => document.addEventListener(type, warm, { capture: true, passive: true }))
+
+    let held = null
     document.addEventListener('click', e => {
-      const link = pending && e.target.closest && e.target.closest('a[data-fancybox]')
-      if (!link || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      const link = imageLink(e)
+      if (!link || btf.lightboxBound || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
       e.preventDefault()
-      btf.lightboxReady.then(() => typeof Fancybox === 'undefined' ? window.location.assign(link.href) : link.click())
+      // Only the latest held click is replayed.
+      held = link
+      const settle = open => {
+        clearTimeout(timer)
+        if (held !== link) return
+        held = null
+        open()
+      }
+      const openImage = () => window.location.assign(link.href)
+      const timer = setTimeout(() => settle(openImage), 3000)
+      btf.ensureLightbox().then(() => settle(() => link.click()), () => settle(openImage))
     }, true)
+  },
 
-    btf.lightboxReady = Promise.all([btf.loadCSS(source.css), btf.loadScript(source.js)])
-      .then(() => {
-        Fancybox.bind('[data-fancybox]', {
-          Hash: false,
-          Thumbs: {
-            showOnStart: false
-          },
-          Images: {
-            Panzoom: {
-              maxScale: 4
-            }
-          },
-          Carousel: {
-            transition: 'slide'
-          },
-          Toolbar: {
-            display: {
-              left: ['infobar'],
-              middle: [
-                'zoomIn',
-                'zoomOut',
-                'toggle1to1',
-                'rotateCCW',
-                'rotateCW',
-                'flipX',
-                'flipY'
-              ],
-              right: ['slideshow', 'thumbs', 'close']
-            }
+  // Fetches and binds Fancybox once; a failed attempt is forgotten so the next click can retry.
+  ensureLightbox: () => {
+    if (btf.lightboxReady) return btf.lightboxReady
+    const source = GLOBAL_CONFIG.lightbox
+    btf.lightboxReady = Promise.all([btf.loadCSS(source.css), btf.loadScript(source.js)]).then(() => {
+      Fancybox.bind('[data-fancybox]', {
+        Hash: false,
+        Thumbs: {
+          showOnStart: false
+        },
+        Images: {
+          Panzoom: {
+            maxScale: 4
           }
-        })
+        },
+        Carousel: {
+          transition: 'slide'
+        },
+        Toolbar: {
+          display: {
+            left: ['infobar'],
+            middle: [
+              'zoomIn',
+              'zoomOut',
+              'toggle1to1',
+              'rotateCCW',
+              'rotateCW',
+              'flipX',
+              'flipY'
+            ],
+            right: ['slideshow', 'thumbs', 'close']
+          }
+        }
       })
-      .catch(() => {})
-      .then(() => { pending = false })
+      btf.lightboxBound = true
+    })
+    btf.lightboxReady.catch(() => { btf.lightboxReady = null })
+    return btf.lightboxReady
   },
 
   updateAnchor: (anchor) => {

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const vm = require('node:vm')
 const yaml = require('js-yaml')
-const { classList, compile, evaluate, read, section, settingsRuntime } = require('./helpers')
+const { classList, clock, compile, evaluate, read, section, settingsRuntime } = require('./helpers')
 
 const utilsSource = read('source/js/utils.js')
 
@@ -15,7 +15,8 @@ function createUtils(globals = {}) {
     tagName: tagName.toUpperCase(),
     attributes: {},
     children: [],
-    setAttribute(name, value) { this.attributes[name] = value },
+    // href reflects like the DOM property the lightbox fallback reads.
+    setAttribute(name, value) { this.attributes[name] = value; if (name === 'href') this.href = value },
     appendChild(child) { this.children.push(child); child.parentNode = this },
     remove() { this.removed = true }
   })
@@ -24,7 +25,8 @@ function createUtils(globals = {}) {
     head: { appendChild: ele => appended.push(ele) },
     createElement: element,
     querySelectorAll: () => [],
-    addEventListener(type, listener) { (listeners[type] = listeners[type] || []).push(listener) }
+    addEventListener(type, listener) { (listeners[type] = listeners[type] || []).push(listener) },
+    removeEventListener(type, listener) { listeners[type] = (listeners[type] || []).filter(other => other !== listener) }
   }
   const context = Object.assign({ document, GLOBAL_CONFIG: {} }, globals)
   context.window = context
@@ -64,72 +66,118 @@ function lightboxImages(element, count) {
   })
 }
 
-test('lightbox loads Fancybox only for pages with images and binds it once', async () => {
+function lightboxRuntime(extra = {}) {
+  const lightbox = { css: 'https://cdn.example/fancybox.css', js: 'https://cdn.example/fancybox.js' }
+  const timers = clock()
+  const assigned = []
   const binds = []
-  const lightbox = { css: 'https://cdn.example/fancybox.css', js: 'https://cdn.example/fancybox.js' }
-  const { appended, btf, element } = createUtils({ GLOBAL_CONFIG: { lightbox }, Fancybox: { bind: (...args) => binds.push(args) } })
-
-  btf.loadLightbox([])
-  assert.equal(appended.length, 0)
-  assert.equal(btf.lightboxReady, undefined)
-
-  const images = lightboxImages(element, 2)
-  btf.loadLightbox(images)
-  btf.loadLightbox(images)
-  assert.deepEqual(appended.map(ele => ele.tagName), ['LINK', 'SCRIPT'])
-  assert.equal(images[0].parentNode.tagName, 'A')
-  assert.equal(images[0].parentNode.attributes.href, '/img/0.png')
-  assert.equal(images[1].parentNode.attributes['data-caption'], 'Shot 1')
-
-  appended.forEach(ele => ele.onload())
-  await btf.lightboxReady
-  assert.equal(binds.length, 1)
-  assert.equal(binds[0][0], '[data-fancybox]')
-})
-
-test('an image clicked while Fancybox is loading opens in the lightbox once it is ready', async () => {
-  const lightbox = { css: 'https://cdn.example/fancybox.css', js: 'https://cdn.example/fancybox.js' }
-  const { appended, btf, element, listeners } = createUtils({ GLOBAL_CONFIG: { lightbox }, Fancybox: { bind() {} } })
-  const images = lightboxImages(element, 1)
-  btf.loadLightbox(images)
-  const link = images[0].parentNode
+  const runtime = createUtils(Object.assign({
+    GLOBAL_CONFIG: { lightbox },
+    Fancybox: { bind: (...args) => binds.push(args) },
+    location: { assign: href => assigned.push(href) }
+  }, timers.globals, extra))
+  const images = lightboxImages(runtime.element, 2)
   const opened = []
-  link.click = () => opened.push(link.attributes.href)
+  const links = () => images.map(img => img.parentNode)
   let prevented = 0
-  const click = (extra = {}) => listeners.click.forEach(listener => listener(Object.assign({
+  const fire = (type, link, extra = {}) => (runtime.listeners[type] || []).slice().forEach(listener => listener(Object.assign({
+    type,
     button: 0,
     target: { closest: selector => selector === 'a[data-fancybox]' ? link : null },
     preventDefault() { prevented++ }
   }, extra)))
+  const load = (outcome = 'onload') => runtime.appended.forEach(ele => ele[ele.tagName === 'SCRIPT' ? outcome : 'onload']())
+  const settle = () => new Promise(resolve => setImmediate(resolve))
+  return Object.assign(runtime, { assigned, binds, fire, images, links, load, opened, prevented: () => prevented, settle, timers })
+}
 
-  click({ metaKey: true })
-  assert.equal(prevented, 0, 'modified clicks keep their browser behaviour')
-  click()
-  assert.equal(prevented, 1, 'an early click does not leave the article')
-  assert.deepEqual(opened, [])
+test('lightbox wraps article images but fetches Fancybox only when a reader shows intent', async () => {
+  const page = lightboxRuntime()
+  page.btf.loadLightbox([])
+  assert.equal(page.btf.lightboxListening, undefined)
 
-  appended.forEach(ele => ele.onload())
-  await btf.lightboxReady
-  await new Promise(resolve => setImmediate(resolve))
-  assert.deepEqual(opened, ['/img/0.png'], 'the held click is replayed into Fancybox')
+  page.btf.loadLightbox(page.images)
+  page.btf.loadLightbox(page.images)
+  assert.equal(page.images[0].parentNode.tagName, 'A')
+  assert.equal(page.images[0].parentNode.attributes.href, '/img/0.png')
+  assert.equal(page.images[1].parentNode.attributes['data-caption'], 'Shot 1')
+  assert.deepEqual(page.appended, [], 'nothing is downloaded for readers who never open an image')
+  assert.equal(page.listeners.click.length, 1, 'listeners are added once')
 
-  click()
-  assert.equal(prevented, 1, 'clicks pass straight to Fancybox once it is bound')
+  page.fire('pointerover', null)
+  assert.deepEqual(page.appended, [], 'moving over the text is not intent')
+  page.fire('pointerover', page.links()[0])
+  page.fire('focusin', page.links()[1])
+  assert.deepEqual(page.appended.map(ele => ele.tagName), ['LINK', 'SCRIPT'])
+  for (const type of ['pointerover', 'focusin', 'touchstart']) assert.deepEqual(page.listeners[type], [], `${type} warm-up is removed`)
+
+  page.load()
+  await page.btf.lightboxReady
+  assert.equal(page.binds.length, 1)
+  assert.equal(page.binds[0][0], '[data-fancybox]')
+  await page.btf.ensureLightbox()
+  assert.equal(page.binds.length, 1, 'Fancybox is bound once')
 })
 
-test('lightbox degrades to plain image links when Fancybox cannot load', async () => {
-  const lightbox = { css: 'https://cdn.example/fancybox.css', js: 'https://cdn.example/fancybox.js' }
-  const { appended, btf, element } = createUtils({ GLOBAL_CONFIG: { lightbox } })
-  const images = lightboxImages(element, 1)
-  assert.doesNotThrow(() => btf.loadLightbox(images))
-  appended[1].onerror()
-  appended[0].onload()
-  await btf.lightboxReady
-  assert.equal(images[0].parentNode.attributes['data-fancybox'], 'gallery')
+test('an image clicked while Fancybox is loading opens in the lightbox once it is ready', async () => {
+  const page = lightboxRuntime()
+  page.btf.loadLightbox(page.images)
+  const [first, second] = page.links()
+  first.click = () => page.opened.push('first')
+  second.click = () => page.opened.push('second')
+
+  page.fire('click', first, { metaKey: true })
+  assert.equal(page.prevented(), 0, 'modified clicks keep their browser behaviour')
+  assert.deepEqual(page.appended, [])
+  page.fire('click', first)
+  page.fire('click', second)
+  assert.equal(page.prevented(), 2, 'an early click does not leave the article')
+  assert.deepEqual(page.appended.map(ele => ele.tagName), ['LINK', 'SCRIPT'], 'a click is intent too')
+
+  page.load()
+  await page.settle()
+  assert.deepEqual(page.opened, ['second'], 'only the latest held click is replayed into Fancybox')
+  page.timers.advance(5000)
+  assert.deepEqual(page.assigned, [], 'the fallback timer is cleared')
+
+  page.fire('click', first)
+  assert.equal(page.prevented(), 2, 'clicks pass straight to Fancybox once it is bound')
+})
+
+test('lightbox opens the full-size image when Fancybox fails or is slow, and retries on the next click', async () => {
+  const failing = lightboxRuntime()
+  failing.btf.loadLightbox(failing.images)
+  failing.fire('click', failing.links()[0])
+  failing.load('onerror')
+  await failing.settle()
+  assert.deepEqual(failing.assigned, ['/img/0.png'])
+  assert.equal(failing.btf.lightboxReady, null, 'the failed attempt is forgotten')
+  failing.fire('click', failing.links()[1])
+  assert.equal(failing.appended.filter(ele => ele.tagName === 'SCRIPT').length, 2, 'the next click retries')
+
+  const slow = lightboxRuntime()
+  slow.btf.loadLightbox(slow.images)
+  slow.links()[0].click = () => slow.opened.push('late')
+  slow.fire('click', slow.links()[0])
+  slow.timers.advance(2999)
+  assert.deepEqual(slow.assigned, [])
+  slow.timers.advance(1)
+  assert.deepEqual(slow.assigned, ['/img/0.png'], 'a stalled CDN does not swallow the click')
+  slow.load()
+  await slow.settle()
+  assert.deepEqual(slow.opened, [], 'a late Fancybox does not open over the image')
+
+  const missing = lightboxRuntime({ Fancybox: undefined })
+  missing.btf.loadLightbox(missing.images)
+  missing.fire('click', missing.links()[0])
+  missing.load()
+  await missing.settle()
+  assert.deepEqual(missing.assigned, ['/img/0.png'], 'a script without Fancybox degrades to the plain link')
 
   const disabled = createUtils({ GLOBAL_CONFIG: { lightbox: null } })
   disabled.btf.loadLightbox(lightboxImages(disabled.element, 1))
   assert.equal(disabled.appended.length, 0)
+  assert.equal(disabled.listeners.click, undefined)
 })
 
 test('lazyload fallback shows real sources and stands in for later update() calls', () => {
