@@ -64,3 +64,18 @@ body.toybox-theme {
   --shadow-card: 0 3px 0 #101419, 0 10px 24px #0003;
   --shadow-panel: 0 16px 48px #0007;
 }
+/* Motion: one duration scale and one set of curves for every transition and keyframe in the theme.
+   Animate transform, opacity and colour; size changes are tweened with transforms (FLIP), not layout. */
+:root {
+  --motion-press: 100ms;  /* press feedback and toggles */
+  --motion-fast: 160ms;   /* colour, hover, overlays entering and leaving */
+  --motion-base: 240ms;   /* page flips, panels, drawers */
+  --motion-slow: 320ms;   /* cartridge size changes, tilt settling */
+  --ease-out: cubic-bezier(.2, .75, .25, 1);   /* entering, growing */
+  --ease-in: cubic-bezier(.4, 0, 1, 1);        /* leaving */
+  --ease-in-out: cubic-bezier(.45, 0, .25, 1); /* moving between two resting states */
+  --ease-pixel: steps(2, end);                 /* pixel marks: selection frame, cursor */
+}
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-press: .01ms; --motion-fast: .01ms; --motion-base: .01ms; --motion-slow: .01ms; }
+}
