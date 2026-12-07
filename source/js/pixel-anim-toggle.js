@@ -30,6 +30,23 @@
     return window.ToyboxSettings ? window.ToyboxSettings.bind(el, key, params, attribute) : el
   }
 
+  // Milliseconds until el's CSS transitions (or animations) finish, read from its computed style, so a
+  // timer waiting for them follows the motion tokens, the active skin and reduced motion.
+  function motionTime(el, kind) {
+    var style = el && window.getComputedStyle ? window.getComputedStyle(el) : null
+    if (!style) return 0
+    var durations = String(style[kind + 'Duration'] || '0s').split(',')
+    var delays = String(style[kind + 'Delay'] || '0s').split(',')
+    return durations.reduce(function(longest, duration, index) {
+      return Math.max(longest, cssTime(duration) + cssTime(delays[index % delays.length]))
+    }, 0)
+  }
+
+  function cssTime(value) {
+    var number = parseFloat(value) || 0
+    return /ms\s*$/.test(value) ? number : number * 1000
+  }
+
   // Colour and gradient thumbnails share the cover sizing rule in toybox-theme.css.
   function markCoverFallbacks() {
     document.querySelectorAll('.relatedPosts .cover, #pagination .cover').forEach(function(el) {
@@ -182,8 +199,8 @@
     var counter = deck.querySelector('.toybox-deck-counter')
     var numberButtons = Array.prototype.slice.call(deck.querySelectorAll('[data-toybox-index]'))
     var currentIndex = 0
-    var switching = false
     var switchTimer = 0
+    var lastKeyStep = 0
     var pointerStart = null
     var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -217,35 +234,33 @@
     }
 
     function selectIndex(nextIndex) {
-      if (switching || cards.length < 2 || nextIndex === currentIndex) return
+      nextIndex = (nextIndex + cards.length) % cards.length
+      if (cards.length < 2 || nextIndex === currentIndex) return
 
-      switching = true
-      window.clearTimeout(switchTimer)
       var previousCard = cards[currentIndex]
-      currentIndex = (nextIndex + cards.length) % cards.length
+      var settleDelay = motionTime(previousCard, 'transition')
+      currentIndex = nextIndex
       var selectedCard = cards[currentIndex]
 
+      // Marks a selection made on the rack (not the one rendered with the page). It only ever goes onto a
+      // card without it, so the paper skin's opening animation restarts without a forced reflow.
+      previousCard.classList.remove('is-toybox-selected')
+      selectedCard.classList.add('is-toybox-selected')
       setCartridgeCardMode(previousCard, false, cards.length)
       setCartridgeCardMode(selectedCard, true, cards.length)
       updateCounter()
       updateSlideState()
       bindToyboxText(stage, 'home.currentArticle', { title: ((selectedCard.querySelector('.article-title') || {}).textContent || '').trim() }, 'aria-label')
 
-      selectedCard.classList.remove('is-toybox-selected')
-      if (!reducedMotion) {
-        void selectedCard.offsetWidth
-        selectedCard.classList.add('is-toybox-selected')
-      }
-
       window.requestAnimationFrame(function() {
         centerSelected(selectedCard, reducedMotion ? 'auto' : 'smooth')
       })
 
+      // Switches never wait for each other; this only re-centres once the last one has settled.
+      window.clearTimeout(switchTimer)
       switchTimer = window.setTimeout(function() {
-        selectedCard.classList.remove('is-toybox-selected')
         centerSelected(selectedCard, reducedMotion ? 'auto' : 'smooth')
-        switching = false
-      }, reducedMotion ? 0 : 340)
+      }, settleDelay)
     }
 
     function select(direction) {
@@ -256,6 +271,10 @@
       if (!deck.isConnected || toyboxShortcutsBlocked(event)) return
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
         event.preventDefault()
+        // A held key steps at most every 120ms rather than at the keyboard's repeat rate.
+        var now = Date.now()
+        if (event.repeat && now - lastKeyStep < 120) return
+        lastKeyStep = now
         select(event.key === 'ArrowLeft' ? -1 : 1)
         return
       }
