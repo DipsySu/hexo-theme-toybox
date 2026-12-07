@@ -113,7 +113,6 @@ aside:
   enable: true
   hide: false
   button: true
-  position: left
 
 busuanzi:
   site_uv: false
@@ -146,7 +145,6 @@ lazyload:
   blur: true
 
 readmode: true
-display_mode: light
 rightside_scroll_percent: false
 rightside-bottom: 40px
 

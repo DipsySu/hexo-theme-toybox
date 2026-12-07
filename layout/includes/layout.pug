@@ -14,7 +14,10 @@
 - var toyboxPaper = theme.toybox && theme.toybox.appearance === 'paper'
 
 doctype html
-html(lang=config.language data-theme=theme.display_mode class=htmlClassHideAside)
+//- head.pug's pre-paint script resolves the visitor's color mode; without script the
+//- configured default applies, and auto (no way to read the system theme) starts light.
+- var toyboxInitialTheme = (((theme.toybox || {}).settings || {}).color_mode || {}).default === 'dark' ? 'dark' : 'light'
+html(lang=config.language data-theme=toyboxInitialTheme class=htmlClassHideAside)
   head
     include ./head.pug
   body(class=`toybox-theme ${toyboxViewClass}${toyboxCollectionView ? ' toybox-collection-view' : ''}${toyboxPaper ? ' toybox-paper' : ''}`)
