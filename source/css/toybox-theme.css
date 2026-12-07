@@ -391,6 +391,23 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
   body.toybox-theme #local-search .search-dialog { padding: 16px; }
   body.toybox-theme #rightside { right: 10px; }
 }
+/* Short viewports (landscape phones, 400% zoom): the pinned bar and the sticky reading toolbar would cover
+   up to 87% of the height, so both scroll away with the page and the sticky panels move up. */
+@media (max-height: 500px) {
+  body.toybox-theme #page-header.fixed #nav, body.toybox-post #page-header #nav { position: absolute; }
+  body.toybox-post { --reader-top: 16px; }
+  .toybox-reader-toolbar { position: static; }
+  body.toybox-post #article-container :is(h1,h2,h3,h4,h5,h6) { scroll-margin-top: 24px; }
+}
+@media (min-width: 901px) and (max-height: 500px) {
+  body.toybox-post #card-toc.pixel-manual-index { max-height: calc(100svh - 32px); }
+  body.toybox-post #card-toc .toc-content { max-height: calc(100svh - 84px); }
+  .toybox-collection-view .toybox-collection-rail { top: 16px; max-height: calc(100svh - 32px); }
+}
+@media (max-width: 900px) and (max-height: 500px) {
+  body.toybox-post #card-toc.pixel-manual-index { top: 8px; max-height: calc(100svh - 16px); }
+  body.toybox-post #card-toc .toc-content { max-height: calc(100svh - 100px); }
+}
 @media (prefers-reduced-motion: reduce) { body.toybox-theme *, body.toybox-theme *::before, body.toybox-theme *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 /* Print and PDF: the article and its copyright notice on white paper, without the page furniture.
    main.js switches lazy images to eager loading on beforeprint. */

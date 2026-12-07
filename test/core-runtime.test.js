@@ -240,6 +240,23 @@ test('the theme pins the navigation from the first frame and keeps Butterfly nav
   }
 })
 
+test('short viewports let the pinned bar and the reading toolbar scroll away', () => {
+  const css = read('source/css/toybox-theme.css')
+  const block = query => {
+    const start = css.indexOf(`@media ${query} {`)
+    assert.ok(start >= 0, query)
+    return css.slice(start, css.indexOf('\n}', start))
+  }
+  const short = block('(max-height: 500px)')
+  assert.match(short, /body\.toybox-theme #page-header\.fixed #nav, body\.toybox-post #page-header #nav \{ position: absolute; \}/, 'covers the first-frame .fixed pin too')
+  assert.match(short, /\.toybox-reader-toolbar \{ position: static; \}/)
+  assert.match(short, /scroll-margin-top: 24px/)
+  assert.doesNotMatch(short, /nav-visible|collection-rail/, 'the static mobile rail keeps max-height: none')
+  assert.match(block('(min-width: 901px) and (max-height: 500px)'), /collection-rail \{ top: 16px;/)
+  assert.match(block('(max-width: 900px) and (max-height: 500px)'), /#card-toc\.pixel-manual-index \{ top: 8px;/)
+  assert.ok(css.indexOf('@media (max-height: 500px)') > css.lastIndexOf('@media (max-width: 900px) {'), 'the overrides follow the rules they replace')
+})
+
 function drawerRuntime() {
   const focused = []
   const element = name => ({ name, classList: classList(), attributes: {}, setAttribute(key, value) { this.attributes[key] = value }, focus() { focused.push(name) } })
