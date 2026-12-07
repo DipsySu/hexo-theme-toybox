@@ -6,6 +6,7 @@ const vm = require('node:vm')
 const { compile, loadHexo, read } = require('./helpers')
 
 const { helpers } = loadHexo('scripts/helpers/collections.js')
+const excerptHelpers = loadHexo('scripts/helpers/excerpt.js').helpers
 const collectionUi = read('source/js/collection-ui.js')
 
 const text = (key, params) => helpers.toybox_text.call({ page: { lang: 'en' }, config: {}, _p: name => name }, key, params)
@@ -75,7 +76,7 @@ function locals (collection, page, extra = {}) {
     toybox_collection_links: () => helpers.toybox_collection_links.call(context(page)),
     date: (value, format) => format === 'YYYY' ? String(value.year()) : new Date(+value).toISOString().slice(0, 10),
     date_xml: value => new Date(+value).toISOString(),
-    strip_html: value => String(value).replace(/<[^>]+>/g, ''),
+    toybox_excerpt_text: excerptHelpers.toybox_excerpt_text,
     _p: key => key
   }, extra)
 }
@@ -175,6 +176,17 @@ test('archive ledger groups by year and index-style collections add excerpts', (
   assert.match(html, /<p class="toybox-ledger-excerpt">Alpha summary<\/p>/)
   assert.match(html, /<div class="toybox-ledger" id="archive"/)
   assert.match(html, /data-toybox-i18n="collection.allPostsOption"/)
+})
+
+test('ledger excerpts show entities as text, once escaped, without code', () => {
+  const entity = post('entity', '2026-05-01', { content: '<p>Use &lt;b&gt; &amp; &quot;quotes&quot;</p><figure class="highlight js"><table><tr><td class="gutter"><pre>1</pre></td><td class="code"><pre>code()</pre></td></tr></table></figure>' })
+  const long = post('long', '2026-04-01', { description: 'word '.repeat(60) })
+  const page = { archive: true, base: 'archives/', current: 1, total: 1, posts: [entity, long] }
+  const html = renderResults(locals(view(page), page, { collectionExcerpt: true }))
+  assert.match(html, /<p class="toybox-ledger-excerpt">Use &lt;b&gt; &amp; &quot;quotes&quot;<\/p>/)
+  assert.doesNotMatch(html, /&amp;lt;|&amp;amp;|code\(\)/)
+  const clipped = html.match(/<p class="toybox-ledger-excerpt">(word [^<]*)<\/p>/)[1]
+  assert.ok(clipped.endsWith('word…') && Array.from(clipped).length <= 160, clipped)
 })
 
 test('compact heading exposes breadcrumbs, true totals, and the active collection link', () => {

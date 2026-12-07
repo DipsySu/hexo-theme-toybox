@@ -6,11 +6,8 @@ mixin ledgerRow(article, options)
     var cover = coversEnabled && article.cover !== false && article.cover_type === 'img' ? toybox_cover(article) : ''
     var categories = !article.categories ? [] : Array.isArray(article.categories) ? article.categories : article.categories.data || []
     var primary = categories[0]
-    var excerpt = ''
-    if (options.excerpt) {
-      excerpt = article.description || strip_html(article.content || '')
-      if (excerpt.length > 160) excerpt = excerpt.substring(0, 160) + '…'
-    }
+    // Decoded plain text without code blocks; Pug escapes it once.
+    var excerpt = options.excerpt ? toybox_excerpt_text(article, 160) : ''
   li.toybox-ledger-row(class=cover ? '' : 'is-coverless')
     span.toybox-ledger-thumb(aria-hidden='true')
       if cover
