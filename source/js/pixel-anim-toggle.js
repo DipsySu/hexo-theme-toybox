@@ -202,8 +202,16 @@
     var switchTimer = 0
     var lastKeyStep = 0
     var rest = null
-    var pointerStart = null
+    var lastWidth = 0
+    var frame = 0
+    // True while the rack is scrolling itself, so only scrolling the visitor does picks a cartridge.
+    var selfScroll = false
+    var scrollIdleTimer = 0
+    var touching = false
+    var settleOnRelease = false
+    var scrollEndEvent = 'onscrollend' in window
     var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    var scrollBehavior = reducedMotion ? 'auto' : 'smooth'
 
     function updateCounter() {
       if (counter) {
@@ -228,15 +236,19 @@
       return { width: viewport.clientWidth, max: Math.max(0, viewport.scrollWidth - viewport.clientWidth), left: viewport.scrollLeft }
     }
 
-    // Scrolls so a card `width` wide whose left edge is at `left` sits in the middle of the rack.
-    function scrollToCentre(left, width, view, behavior) {
-      if (!viewport.scrollTo) return
-      var target = Math.max(0, Math.min(view.max, left - (view.width - width) / 2))
-      if (Math.abs(target - view.left) >= 1) viewport.scrollTo({ left: target, behavior: behavior || 'smooth' })
+    function clampLeft(left, view) {
+      return Math.max(0, Math.min(view.max, left))
+    }
+
+    function scrollRack(left, view, behavior) {
+      if (!viewport.scrollTo || Math.abs(left - view.left) < 1) return
+      selfScroll = true
+      viewport.scrollTo({ left: left, behavior: behavior })
     }
 
     function centerSelected(card, behavior) {
-      if (card) scrollToCentre(card.offsetLeft, card.offsetWidth, viewState(), behavior)
+      var view = viewState()
+      if (card) scrollRack(clampLeft(card.offsetLeft - (view.width - card.offsetWidth) / 2, view), view, behavior)
     }
 
     // The rack at rest: the selection is `featured` wide and every other cartridge `regular`. Kept until a
@@ -252,6 +264,11 @@
         }
       }
       return rest
+    }
+
+    // Where the rack rests with the cartridge at `index` selected and centred, as far as its ends allow.
+    function restingLeft(index, geometry, view) {
+      return clampLeft(geometry.start + index * (geometry.regular + geometry.gap) - (view.width - geometry.featured) / 2, view)
     }
 
     function selectIndex(nextIndex) {
@@ -273,22 +290,101 @@
       setCartridgeCardMode(previousCard, false, cards.length)
       setCartridgeCardMode(selectedCard, true, cards.length)
       updateCounter()
-      updateSlideState()
       bindToyboxText(stage, 'home.currentArticle', { title: ((selectedCard.querySelector('.article-title') || {}).textContent || '').trim() }, 'aria-label')
 
-      // Once settled, the new selection starts where its index puts it among regular-width cartridges.
-      scrollToCentre(geometry.start + currentIndex * (geometry.regular + geometry.gap), geometry.featured, view, reducedMotion ? 'auto' : 'smooth')
+      scrollRack(restingLeft(currentIndex, geometry, view), view, scrollBehavior)
 
       // Switches never wait for each other; this only corrects the centring once the last one has settled.
       window.clearTimeout(switchTimer)
       switchTimer = window.setTimeout(function() {
+        switchTimer = 0
         rest = null
-        centerSelected(selectedCard, reducedMotion ? 'auto' : 'smooth')
+        centerSelected(selectedCard, scrollBehavior)
       }, settleDelay)
     }
 
     function select(direction) {
       selectIndex((currentIndex + direction + cards.length) % cards.length)
+    }
+
+    // The cartridge the rack has come to rest on: the one whose resting position is nearest. Cartridges that
+    // rest at the same clamped end tie, and the one at that end of the rack wins.
+    function nearestIndex() {
+      var geometry = restGeometry()
+      var view = viewState()
+      var distances = cards.map(function(card, index) { return Math.abs(restingLeft(index, geometry, view) - view.left) })
+      var nearest = Math.min.apply(Math, distances)
+      var ties = []
+      distances.forEach(function(distance, index) { if (distance - nearest < 1) ties.push(index) })
+      if (ties.indexOf(currentIndex) !== -1) return currentIndex
+      return view.left > view.max / 2 ? ties[ties.length - 1] : ties[0]
+    }
+
+    function keyboardFocusInRack() {
+      var active = document.activeElement
+      if (!active || active === viewport || !viewport.contains(active)) return false
+      try { return active.matches(':focus-visible') } catch (error) { return true }
+    }
+
+    // After the visitor scrolls the rack, the counter, the lights and Ⓐ follow the cartridge it rests on.
+    // The rack's own scrolls are skipped, and so is scrolling that revealed keyboard focus: changing the
+    // selection there could hide the focused link.
+    function onScrollSettled() {
+      window.clearTimeout(scrollIdleTimer)
+      scrollIdleTimer = 0
+      settleOnRelease = false
+      if (selfScroll || switchTimer) {
+        selfScroll = false
+        return
+      }
+      if (cards.length < 2 || keyboardFocusInRack()) return
+      selectIndex(nearestIndex())
+    }
+
+    // Without scrollend, the rack counts as settled once it has not moved for 150ms with no finger on it.
+    function onScroll() {
+      window.clearTimeout(scrollIdleTimer)
+      scrollIdleTimer = window.setTimeout(function() {
+        scrollIdleTimer = 0
+        if (touching) settleOnRelease = true
+        else onScrollSettled()
+      }, 150)
+    }
+
+    function onTouchStart() {
+      touching = true
+    }
+
+    function onTouchEnd() {
+      touching = false
+      if (settleOnRelease) onScroll()
+    }
+
+    // Input on the rack means the visitor is scrolling it: stop treating the scroll as the rack's own, and
+    // drop the pending re-centring so it cannot pull the rack back.
+    function onRackInput() {
+      selfScroll = false
+      window.clearTimeout(switchTimer)
+      switchTimer = 0
+    }
+
+    // Vertical wheels over the rack scroll the page, not the rack.
+    function onRackWheel(event) {
+      if (event.deltaX || event.shiftKey) onRackInput()
+    }
+
+    // Mobile address bars resize the window as the page scrolls; only a change in the rack's width re-centres.
+    function recentre() {
+      frame = 0
+      var width = viewport.clientWidth
+      if (width === lastWidth) return
+      lastWidth = width
+      rest = null
+      centerSelected(cards[currentIndex], 'auto')
+    }
+
+    function onResize() {
+      if (!frame) frame = window.requestAnimationFrame(recentre)
     }
 
     function onKeydown(event) {
@@ -312,24 +408,6 @@
       }
     }
 
-    function onPointerDown(event) {
-      if (!event.isPrimary || event.pointerType === 'mouse') return
-      pointerStart = { x: event.clientX, y: event.clientY }
-    }
-
-    function onPointerUp(event) {
-      if (!pointerStart || !event.isPrimary) return
-      var deltaX = event.clientX - pointerStart.x
-      var deltaY = event.clientY - pointerStart.y
-      pointerStart = null
-      if (Math.abs(deltaX) < 42 || Math.abs(deltaX) <= Math.abs(deltaY)) return
-      select(deltaX > 0 ? -1 : 1)
-    }
-
-    function cancelPointer() {
-      pointerStart = null
-    }
-
     if (previousButton) previousButton.addEventListener('click', function() { select(-1) })
     if (nextButton) nextButton.addEventListener('click', function() { select(1) })
     numberButtons.forEach(function(button, index) {
@@ -340,27 +418,35 @@
       if (nextButton) nextButton.disabled = true
     }
     document.addEventListener('keydown', onKeydown)
-    var onResize = function() {
-      updateSlideState()
-      centerSelected(cards[currentIndex], 'auto')
-    }
     window.addEventListener('resize', onResize)
-    viewport.addEventListener('pointerdown', onPointerDown)
-    viewport.addEventListener('pointerup', onPointerUp)
-    viewport.addEventListener('pointercancel', cancelPointer)
+    viewport.addEventListener('pointerdown', onRackInput, { passive: true })
+    viewport.addEventListener('wheel', onRackWheel, { passive: true })
+    if (scrollEndEvent) {
+      viewport.addEventListener('scrollend', onScrollSettled)
+    } else {
+      viewport.addEventListener('scroll', onScroll, { passive: true })
+      viewport.addEventListener('touchstart', onTouchStart, { passive: true })
+      viewport.addEventListener('touchend', onTouchEnd, { passive: true })
+      viewport.addEventListener('touchcancel', onTouchEnd, { passive: true })
+    }
     updateCounter()
     updateSlideState()
     bindToyboxText(stage, 'home.currentArticle', { title: (((cards[0] && cards[0].querySelector('.article-title')) || {}).textContent || '').trim() }, 'aria-label')
-    window.requestAnimationFrame(function() { centerSelected(cards[0], 'auto') })
+    frame = window.requestAnimationFrame(recentre)
 
     toyboxCarouselCleanup = function() {
       document.removeEventListener('keydown', onKeydown)
       window.removeEventListener('resize', onResize)
-      viewport.removeEventListener('pointerdown', onPointerDown)
-      viewport.removeEventListener('pointerup', onPointerUp)
-      viewport.removeEventListener('pointercancel', cancelPointer)
+      viewport.removeEventListener('pointerdown', onRackInput)
+      viewport.removeEventListener('wheel', onRackWheel)
+      viewport.removeEventListener('scrollend', onScrollSettled)
+      viewport.removeEventListener('scroll', onScroll)
+      viewport.removeEventListener('touchstart', onTouchStart)
+      viewport.removeEventListener('touchend', onTouchEnd)
+      viewport.removeEventListener('touchcancel', onTouchEnd)
       window.clearTimeout(switchTimer)
-      pointerStart = null
+      window.clearTimeout(scrollIdleTimer)
+      if (frame) window.cancelAnimationFrame(frame)
       toyboxCarouselCleanup = null
     }
   }

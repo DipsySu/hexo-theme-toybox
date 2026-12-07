@@ -7,7 +7,7 @@ const ANIM = 'source/js/pixel-anim-toggle.js'
 
 // A rack of `count` cartridges laid out like home-toybox.css at <=1180px: 12px track padding, 18px gaps,
 // 200px cartridges and one 290px selection. Layout follows the classes, without transitions.
-function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () => 0 } = {}) {
+function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () => 0, scrollend = false } = {}) {
   const time = clock()
   const scrolls = []
   const cards = Array.from({ length: count }, (_, index) => {
@@ -49,6 +49,7 @@ function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () =
     innerWidth: 1000,
     matchMedia: () => ({ matches: false }),
     getComputedStyle: () => ({ transitionDuration: transition, transitionDelay: '0s' }),
+    ...(scrollend ? { onscrollend: null } : {}),
     ...time.globals
   })
   const context = { window, document, toyboxCarouselCleanup: null, Date: { now } }
@@ -136,4 +137,123 @@ test('a switch animates every size the selection changes, and titles keep one si
   assert.doesNotMatch(css, /toybox-featured \.article-title \{[^}]*(font-size|line-height)/)
   assert.match(css, /#recent-posts \.article-title \{[^}]*transition: color var\(--motion-fast\); \}/)
   assert.match(css, /\.is-toybox-selected \.content, [^{]*\.is-toybox-selected \.toybox-open-button \{ animation: toybox-detail-in var\(--motion-base\)/)
+})
+
+test('an address bar resize keeps the visitor in place; a new rack width re-centres once per frame', () => {
+  const shelf = rack()
+  shelf.next.emit('click')
+  shelf.time.advance(320)
+  shelf.scrolls.length = 0
+  shelf.viewport.scrollLeft = 400
+  shelf.window.emit('resize')
+  shelf.time.frame()
+  assert.deepEqual(shelf.scrolls, [])
+  shelf.viewport.clientWidth = 500
+  shelf.window.emit('resize')
+  shelf.window.emit('resize')
+  assert.equal(shelf.time.frames.size, 1)
+  shelf.time.frame()
+  // Card 1 sits at 230px and is 290px wide; a 500px rack centres it at 230 - (500 - 290) / 2.
+  assert.deepEqual(shelf.scrolls, [{ left: 125, behavior: 'auto' }])
+})
+
+test('the cartridge a visitor scrolls the rack to becomes the selection', () => {
+  const shelf = rack({ scrollend: true })
+  shelf.viewport.emit('pointerdown')
+  // Between the resting positions of card 1 (75px) and card 2 (293px), nearer card 2.
+  shelf.viewport.scrollLeft = 300
+  shelf.viewport.emit('scrollend')
+  assert.equal(shelf.featured(), 2)
+  assert.deepEqual(shelf.scrolls, [{ left: 293, behavior: 'smooth' }])
+  // The rack's own scroll ending, during the switch or after it, changes nothing.
+  shelf.viewport.emit('scrollend')
+  shelf.time.advance(320)
+  shelf.viewport.emit('scrollend')
+  assert.equal(shelf.featured(), 2)
+  assert.equal(shelf.scrolls.length, 1)
+})
+
+test('scrolls made by the rack itself never pick a cartridge, even when they end away from it', () => {
+  const shelf = rack({ scrollend: true })
+  shelf.next.emit('click')
+  shelf.viewport.emit('scrollend')
+  shelf.viewport.scrollLeft = 500
+  shelf.viewport.emit('scrollend')
+  assert.equal(shelf.featured(), 1, 'a scroll ending while the switch settles belongs to the switch')
+  shelf.time.advance(320)
+  assert.deepEqual(shelf.scrolls[1], { left: 75, behavior: 'smooth' })
+})
+
+test('scrolling the rack by hand drops the pending re-centring', () => {
+  const shelf = rack({ scrollend: true })
+  shelf.next.emit('click')
+  shelf.viewport.emit('wheel', { deltaY: 40 })
+  assert.equal(shelf.time.timers.size, 1, 'a vertical wheel scrolls the page, not the rack')
+  shelf.viewport.emit('wheel', { deltaX: 40 })
+  shelf.viewport.scrollLeft = 400
+  shelf.time.advance(320)
+  assert.equal(shelf.scrolls.length, 1, 'the rack is not pulled back to card 1')
+  shelf.viewport.emit('scrollend')
+  // 400px is 107px from card 2's resting position (293px) and 111px from card 3's (511px).
+  assert.equal(shelf.featured(), 2)
+})
+
+test('at either end of the rack the cartridge at that end wins over others resting there too', () => {
+  // In a 1000px rack, cards 0 and 1 both rest at 0 and cards 3 and 4 at the far end (186px).
+  const shelf = rack({ viewportWidth: 1000, scrollend: true })
+  shelf.viewport.emit('wheel', { deltaX: 40 })
+  shelf.viewport.scrollLeft = 186
+  shelf.viewport.emit('scrollend')
+  assert.equal(shelf.featured(), 4)
+  shelf.time.advance(320)
+  shelf.viewport.emit('wheel', { deltaX: 40 })
+  shelf.viewport.scrollLeft = 0
+  shelf.viewport.emit('scrollend')
+  assert.equal(shelf.featured(), 0)
+  shelf.buttons[3].emit('click')
+  shelf.time.advance(320)
+  shelf.viewport.emit('wheel', { deltaX: 40 })
+  shelf.viewport.emit('scrollend')
+  assert.equal(shelf.featured(), 3, 'a selection already resting there stays')
+})
+
+test('scrolling that reveals keyboard focus leaves the selection alone', () => {
+  const shelf = rack({ scrollend: true })
+  let keyboard = true
+  const link = { matches: selector => selector === ':focus-visible' && keyboard }
+  shelf.document.activeElement = link
+  shelf.viewport.contains = element => element === link
+  shelf.viewport.scrollLeft = 511
+  shelf.viewport.emit('scrollend')
+  assert.equal(shelf.featured(), 0)
+  keyboard = false
+  shelf.viewport.emit('scrollend')
+  assert.equal(shelf.featured(), 3)
+})
+
+test('without scrollend the rack settles 150ms after it stops, never under a finger', () => {
+  const shelf = rack()
+  shelf.viewport.emit('touchstart')
+  shelf.viewport.emit('pointerdown')
+  shelf.viewport.scrollLeft = 300
+  shelf.viewport.emit('scroll')
+  shelf.time.advance(150)
+  assert.equal(shelf.featured(), 0, 'a finger resting on the rack keeps it unsettled')
+  shelf.viewport.emit('touchend')
+  shelf.time.advance(149)
+  assert.equal(shelf.featured(), 0)
+  shelf.time.advance(1)
+  assert.equal(shelf.featured(), 2)
+})
+
+test('touch swipes scroll the rack natively, and cleanup removes every listener and pending frame', () => {
+  const shelf = rack()
+  assert.equal(shelf.viewport.events.has('pointerup'), false)
+  shelf.window.emit('resize')
+  shelf.context.toyboxCarouselCleanup()
+  assert.equal(shelf.time.frames.size, 0)
+  assert.equal(shelf.time.timers.size, 0)
+  for (const [type, listeners] of shelf.viewport.events) assert.equal(listeners.length, 0, type)
+  assert.equal(shelf.window.events.get('resize').length, 0)
+  assert.equal(shelf.document.events.get('keydown').length, 0)
 })
