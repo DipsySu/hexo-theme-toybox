@@ -310,6 +310,56 @@ test('the drawer is a named toggle that Escape closes and closed links cannot be
   assert.match(read('source/css/_global/function.styl'), /animation: sidebarItem var\(--motion-base\) var\(--ease-out\) both/)
 })
 
+test('printing loads every lazy image first and restores lazy loading afterwards', () => {
+  const listeners = {}
+  const image = (name, loading) => ({ name, attributes: { loading }, setAttribute (key, value) { this.attributes[key] = value } })
+  const images = [image('below the fold', 'lazy'), image('cover', 'eager'), image('far below', 'lazy')]
+  const context = {
+    window: { addEventListener: (type, listener) => { listeners[type] = listener } },
+    document: { querySelectorAll: selector => selector === 'img[loading="lazy"]' ? images.filter(img => img.attributes.loading === 'lazy') : [] }
+  }
+  evaluate(section('source/js/main.js', '  // Printing or saving a PDF', '  adjustMenu(true)'), context, '0')
+  listeners.beforeprint()
+  assert.deepEqual(images.map(img => img.attributes.loading), ['eager', 'eager', 'eager'])
+  listeners.afterprint()
+  assert.deepEqual(images.map(img => img.attributes.loading), ['lazy', 'eager', 'lazy'])
+  listeners.afterprint()
+  assert.deepEqual(images.map(img => img.attributes.loading), ['lazy', 'eager', 'lazy'], 'a second afterprint changes nothing')
+})
+
+test('print styles drop the page furniture, wrap code and print dark mode in the light palette', () => {
+  const css = read('source/css/toybox-theme.css')
+  const print = css.slice(css.indexOf('@media print {'))
+  const rules = [...print.matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, selector, body]) => ({ selector: selector.replace(/\/\*[\s\S]*?\*\//g, '').trim(), body }))
+  const hidden = rules.filter(rule => /display: none/.test(rule.body)).map(rule => rule.selector).join(', ')
+  for (const selector of ['#nav', '#rightside', '#footer', '#local-search', '#toybox-preferences-panel', '.exit-readmode', '.toybox-post-back', '.tag_share .social-share', '#pagination', '.relatedPosts', '.highlight-tools', 'figure.highlight .gutter']) {
+    assert.ok(hidden.includes(selector), selector + ' is printed')
+  }
+  assert.doesNotMatch(hidden, /post-copyright/, 'the copyright notice is kept')
+  assert.ok(rules.some(rule => rule.selector === 'body.toybox-theme #page-header' && /padding-top: 0 !important/.test(rule.body)), 'no blank band where the fixed nav was')
+  assert.ok(rules.some(rule => /white-space: pre-wrap !important; overflow-wrap: anywhere !important/.test(rule.body)), 'long code lines wrap')
+  for (const rule of rules.filter(rule => /break-inside: avoid/.test(rule.body))) {
+    assert.doesNotMatch(rule.selector, /highlight|pre/, 'a code block longer than a page must be allowed to split')
+  }
+
+  const declarations = (source, selector) => {
+    const start = source.indexOf(selector + ' {')
+    assert.ok(start >= 0, selector)
+    const body = source.slice(source.indexOf('{', start) + 1, source.indexOf('}', start))
+    return Object.fromEntries(body.split(';').map(item => item.trim()).filter(Boolean).map(item => [item.slice(0, item.indexOf(':')).trim(), item.slice(item.indexOf(':') + 1).trim()]))
+  }
+  const tokens = read('source/css/cartridge-tokens.css')
+  const light = declarations(tokens, '\nbody.toybox-theme')
+  const dark = declarations(tokens, "[data-theme='dark'] body.toybox-theme")
+  const printed = declarations(print, "[data-theme='dark'] body.toybox-theme")
+  assert.deepEqual(Object.keys(printed).sort(), Object.keys(dark).sort(), 'every dark token is reset for paper')
+  for (const name of Object.keys(dark)) assert.equal(printed[name], light[name], name + ' must mirror its light value')
+  const lightCode = declarations(css, '\nbody.toybox-post #article-container .highlight')
+  const printedCode = declarations(print, "[data-theme='dark'] body.toybox-post #article-container .highlight")
+  for (const name of Object.keys(printedCode)) assert.equal(printedCode[name], lightCode[name], name)
+  assert.match(print, /\[data-theme='dark'\] body\.toybox-post #article-container a, [^{]*\{ color: var\(--accent-secondary-depth\); \}/)
+})
+
 test('inline GLOBAL_CONFIG survives quotes, backslashes and closing script tags', () => {
   const hostile = 'It\'s "quoted" \\ </script><script>alert(1)</script>'
   const render = compile('layout/includes/head/config.pug')
