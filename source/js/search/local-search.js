@@ -329,8 +329,32 @@ class LocalSearch {
   const $searchDialog = document.querySelector('#local-search .search-dialog')
   const $loadDataItem = document.getElementById('loading-database')
   const $error = document.getElementById('search-error')
-  let previousFocus
+  const trigger = document.querySelector('#search-button > .search')
+  let previousFocus = null
   let previousOverflow = ''
+  let inertElements = []
+
+  // While the dialog is open the rest of the page leaves the tab order and the
+  // accessibility tree; elements that were inert already are left alone.
+  const setPageInert = inert => {
+    if (!inert) {
+      inertElements.forEach(el => el.removeAttribute('inert'))
+      inertElements = []
+      return
+    }
+    const host = $searchDialog.closest('body > *')
+    inertElements = Array.from(document.body.children).filter(el => el !== host && !el.hasAttribute('inert'))
+    inertElements.forEach(el => el.setAttribute('inert', ''))
+  }
+
+  // Back to the element that opened the dialog, or to the search button when that
+  // element is gone or hidden (Safari does not focus links on click).
+  const restoreFocus = () => {
+    const usable = el => el && el !== document.body && el.isConnected && el.getClientRects().length > 0
+    const target = usable(previousFocus) ? previousFocus : usable(trigger) ? trigger : null
+    previousFocus = null
+    if (target) target.focus({ preventScroll: true })
+  }
 
   const onDialogKeydown = event => {
     // While an IME composes, Esc cancels the candidate list instead of closing the dialog.
@@ -354,11 +378,13 @@ class LocalSearch {
 
   const openSearch = () => {
     if ($searchDialog.classList.contains('is-open')) return
-    if (window.ToyboxSettings) window.ToyboxSettings.closePanel()
+    // Taken before the settings panel closes, since closing it can move focus.
     previousFocus = document.activeElement
+    if (window.ToyboxSettings) window.ToyboxSettings.closePanel()
     previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     $searchMask.style.display = 'block'
+    setPageInert(true)
     $searchDialog.classList.add('is-open')
     $searchDialog.setAttribute('aria-hidden', 'false')
     document.addEventListener('keydown', onDialogKeydown)
@@ -373,7 +399,9 @@ class LocalSearch {
     $searchDialog.setAttribute('aria-hidden', 'true')
     $searchMask.style.display = 'none'
     document.removeEventListener('keydown', onDialogKeydown)
-    if (previousFocus && previousFocus.isConnected) previousFocus.focus()
+    // The page must be interactive again before focus can return to it.
+    setPageInert(false)
+    restoreFocus()
   }
 
   // Results are rebuilt from the whole index, so wait for a short typing pause.
@@ -414,7 +442,6 @@ class LocalSearch {
     else setTimeout(() => localSearch.fetchData(), 1500)
   }
 
-  const trigger = document.querySelector('#search-button > .search')
   if (trigger) trigger.addEventListener('click', openSearch)
   if (GLOBAL_CONFIG.localSearch.preload) {
     if (document.readyState === 'complete') preloadIndex()

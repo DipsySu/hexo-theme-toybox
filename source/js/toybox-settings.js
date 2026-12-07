@@ -619,7 +619,11 @@
   function setPanelOpen (open) {
     var panel = document.getElementById('toybox-preferences-panel')
     var button = document.getElementById('toybox-preferences-btn')
-    if (!panel || !button) return
+    if (!panel || !button || (!open && panel.hidden)) return
+    // Focus goes back to the gear only if it was in the closing panel (or nowhere): search,
+    // read mode and the sprite lab close the panel on their way in and place focus themselves.
+    var focused = document.activeElement
+    var returnFocus = !open && (!focused || focused === document.body || panel.contains(focused))
     panel.hidden = !open
     button.classList.toggle('is-active', open)
     button.setAttribute('aria-expanded', String(open))
@@ -627,8 +631,8 @@
       positionPanel(panel, button)
       var active = panel.querySelector('button.is-active') || panel.querySelector('button')
       if (active) active.focus()
-    } else {
-      button.focus()
+    } else if (returnFocus) {
+      button.focus({ preventScroll: true })
     }
   }
 
