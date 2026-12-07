@@ -38,7 +38,8 @@ hexo.extend.helper.register('related_posts', function (currentPost) {
     } else {
       result += `<div class="cover" style="background: ${cover}"></div>`
     }
-    const created = dateType === 'created'
+    // A post without an updated date (updated_option: empty) shows its publish date.
+    const created = dateType === 'created' || !post.updated
     result += `<div class="content is-center"><div class="date"><i class="${created ? 'far fa-calendar-alt' : 'fas fa-history'} fa-fw"></i> ${this.date(created ? post.date : post.updated, this.config.date_format)}</div>`
     result += `<div class="title">${title}</div>`
     result += '</div></a></div>'

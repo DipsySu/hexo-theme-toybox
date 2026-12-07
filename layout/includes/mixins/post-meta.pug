@@ -1,6 +1,8 @@
 //- Created/updated stamps for the article header and the home cards.
 mixin metaDates(item, type, prefix, iconClass)
-  - var kinds = type === 'both' ? ['date', 'updated'] : [type === 'updated' ? 'updated' : 'date']
+  //- With updated_option: empty a post may have no updated date; Hexo's date
+  //- helpers would print the build time, so show the publish date alone.
+  - var kinds = !item.updated ? ['date'] : type === 'both' ? ['date', 'updated'] : [type === 'updated' ? 'updated' : 'date']
   each kind, index in kinds
     - var key = kind === 'updated' ? 'post.updated' : 'post.created'
     - var label = toybox_text(key)

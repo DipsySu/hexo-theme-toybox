@@ -58,3 +58,14 @@ test('posts without shared tags render nothing', () => {
   assert.equal(helper.call(context(6), { path: current.path, tags: [] }), '')
   assert.equal(helper.call(context(6), { path: current.path, tags: [{ posts: [current] }] }), '')
 })
+
+test('the updated date falls back to the publish date when a post has none', () => {
+  const helper = loadHelper()
+  const current = post('current', 9)
+  const stale = post('stale', 4, { updated: undefined })
+  const edited = post('edited', 3)
+  const updatedContext = Object.assign(context(6), { theme: { related_post: { limit: 6, date_type: 'updated' } } })
+  const html = helper.call(updatedContext, { path: current.path, tags: [{ posts: [current, stale, edited] }] })
+  const dates = [...html.matchAll(/<div class="date"><i class="([^"]+)"><\/i> ([^<]*)<\/div>/g)].map(match => [match[1], match[2]])
+  assert.deepEqual(dates, [['far fa-calendar-alt fa-fw', '2026-01-04'], ['fas fa-history fa-fw', '2026-06-03']])
+})
