@@ -13,12 +13,27 @@ function createRuntime(settings = {}) {
   const time = clock()
   const appended = []
   const styleProperties = new Map()
+  const draws = []
   let image
-  let drawCount = 0
+  let now = 0
+  let allocations = 0
+  let backingWidth = 300
+  let backingHeight = 150
 
   const media = eventTarget({ matches: Boolean(settings.reducedMotion) }, true)
-  const context2d = { globalAlpha: 1, imageSmoothingEnabled: true, clearRect() {}, drawImage() { drawCount += 1 }, setTransform() {} }
+  const context2d = {
+    globalAlpha: 1,
+    imageSmoothingEnabled: true,
+    clearRect() {},
+    drawImage(...args) { draws.push({ alpha: this.globalAlpha, args }) },
+    setTransform() {}
+  }
   const canvas = {
+    // Each assignment reallocates the backing store, even with the same value.
+    get width() { return backingWidth },
+    set width(value) { backingWidth = value; allocations += 1 },
+    get height() { return backingHeight },
+    set height(value) { backingHeight = value; allocations += 1 },
     dataset: {},
     id: '',
     style: {
@@ -57,6 +72,7 @@ function createRuntime(settings = {}) {
     location: { pathname: settings.pathname || '/' },
     GLOBAL_CONFIG: { root: settings.root || '/' },
     matchMedia: () => media,
+    performance: { now: () => now },
     ...time.globals
   }, true)
   context.window = context
@@ -65,12 +81,15 @@ function createRuntime(settings = {}) {
 
   return {
     activeFrames: time.frames,
-    advance: time.advance,
+    // Timers and performance.now() share one clock unless a test holds time still.
+    advance: (ms, elapsed = ms) => { now += elapsed; time.advance(ms) },
     timers: time.timers,
     appended,
     canvas,
     document,
-    get drawCount() { return drawCount },
+    draws,
+    get allocations() { return allocations },
+    get drawCount() { return draws.length },
     image,
     media,
     storage: context.localStorage,
@@ -129,13 +148,15 @@ test('renders a static scene for reduced motion and honors an explicit animation
   runtime.image.onload()
   assert.ok(runtime.drawCount >= 2)
   assert.equal(runtime.activeFrames.size, 0)
+  assert.equal(runtime.timers.size, 0)
 
   runtime.storage.setItem('pixelAnim', 'on')
   runtime.window.emit('pixel-animation-toggle')
-  assert.equal(runtime.activeFrames.size, 1)
+  assert.equal(runtime.timers.size, 1)
 
   runtime.storage.setItem('pixelAnim', 'off')
   runtime.window.emit('pixel-animation-toggle')
+  assert.equal(runtime.timers.size, 0)
   assert.equal(runtime.activeFrames.size, 0)
 })
 
@@ -157,13 +178,13 @@ test('keeps one canvas alive across color-mode changes', () => {
 test('reacts when the system reduced-motion preference changes', () => {
   const runtime = createPostRuntime()
   runtime.image.onload()
-  assert.equal(runtime.activeFrames.size, 1)
+  assert.equal(runtime.timers.size, 1)
 
   runtime.media.emit('change', { matches: true })
-  assert.equal(runtime.activeFrames.size, 0)
+  assert.equal(runtime.timers.size, 0)
 
   runtime.media.emit('change', { matches: false })
-  assert.equal(runtime.activeFrames.size, 1)
+  assert.equal(runtime.timers.size, 1)
 })
 
 test('pagination arrival shows one brief sprite and then stops animating', () => {
@@ -256,13 +277,71 @@ test('article pages keep their ambient sprites and ignore homepage encounters', 
 
   assert.equal(runtime.canvas.dataset.pageKind, 'post')
   assert.equal(runtime.canvas.dataset.spriteCount, '2')
-  assert.equal(runtime.activeFrames.size, 1)
+  const [ambient] = runtime.timers.values()
+  assert.equal(ambient.delay, 100)
   runtime.dispatch('toybox:page-arrived')
   runtime.dispatch('toybox:reading-complete')
   assert.equal(runtime.canvas.dataset.encounter, '')
   assert.equal(runtime.canvas.dataset.spriteCount, '2')
-  assert.equal(runtime.activeFrames.size, 1)
-  assert.equal(runtime.timers.size, 0)
+  // Only the ambient drift timer: no animation frames, no idle encounter.
+  assert.equal(runtime.timers.size, 1)
+  assert.equal(runtime.activeFrames.size, 0)
+})
+
+test('article pages repaint only when a sprite lands on a new pixel', () => {
+  const runtime = createPostRuntime()
+  runtime.image.onload()
+  const settled = runtime.drawCount
+
+  // The timer keeps firing, but sprites still on the same pixels are not repainted.
+  for (let tick = 0; tick < 5; tick++) runtime.advance(100, 0)
+  assert.equal(runtime.drawCount, settled)
+  assert.equal(runtime.timers.size, 1)
+
+  // Over four seconds the drift reaches new whole pixels on only some ticks.
+  for (let tick = 0; tick < 40; tick++) runtime.advance(100)
+  const repaints = (runtime.drawCount - settled) / 2
+  assert.ok(repaints > 0)
+  assert.ok(repaints < 30, `${repaints} repaints in 40 ticks`)
+})
+
+test('a theme switch or a returning tab repaints the unchanged scene once', () => {
+  const runtime = createPostRuntime({ reducedMotion: true })
+  runtime.image.onload()
+  const settled = runtime.drawCount
+
+  runtime.dispatch('toybox:color-mode-change')
+  assert.equal(runtime.drawCount, settled + 2)
+  runtime.dispatch('visibilitychange')
+  assert.equal(runtime.drawCount, settled + 4)
+})
+
+test('resizing reallocates the canvas only when its pixel size changes', () => {
+  const runtime = createPostRuntime()
+  runtime.image.onload()
+  const allocations = runtime.allocations
+
+  runtime.window.emit('resize')
+  runtime.runFrame(16)
+  assert.equal(runtime.allocations, allocations)
+
+  runtime.window.innerHeight = 700
+  runtime.document.documentElement.clientHeight = 700
+  runtime.window.emit('resize')
+  runtime.runFrame(32)
+  assert.equal(runtime.allocations, allocations + 2)
+  assert.equal(runtime.canvas.height, 700)
+})
+
+test('homepage encounters keep a steady 30 fps on a 60 Hz display', () => {
+  const runtime = createRuntime()
+  runtime.image.onload()
+  runtime.dispatch('toybox:page-arrived')
+  const before = runtime.drawCount
+
+  // The fade-in changes alpha on every accepted frame, so each one paints.
+  for (let frame = 0; frame <= 16; frame++) runtime.runFrame(1000 + frame * 1000 / 60)
+  assert.equal(runtime.drawCount - before, 9)
 })
 
 test('sprite preview uses the same single-encounter lifecycle and honors motion controls', () => {
@@ -289,12 +368,14 @@ test('phone-width article pages leave the canvas idle and skip the sprite atlas'
   assert.equal(runtime.canvas.dataset.pageKind, 'post')
   assert.equal(runtime.canvas.dataset.spriteCount, '0')
   assert.equal(runtime.activeFrames.size, 0)
+  assert.equal(runtime.timers.size, 0)
   assert.equal(runtime.image.src, undefined)
 
   runtime.storage.setItem('pixelAnim', 'on')
   runtime.window.emit('pixel-animation-toggle', { detail: { enabled: true } })
   runtime.dispatch('visibilitychange')
   assert.equal(runtime.activeFrames.size, 0)
+  assert.equal(runtime.timers.size, 0)
 })
 
 test('reads the motion preference once instead of on every frame', () => {
@@ -305,14 +386,14 @@ test('reads the motion preference once instead of on every frame', () => {
   assert.ok(runtime.image.src.endsWith('img/toybox-sprites/atlas.png?v=platform-1'))
   runtime.image.onload()
 
-  for (let frame = 1; frame <= 30; frame++) runtime.runFrame(frame * 40)
+  for (let tick = 1; tick <= 30; tick++) runtime.advance(100)
   assert.equal(reads, 0)
-  assert.equal(runtime.activeFrames.size, 1)
+  assert.equal(runtime.timers.size, 1)
 
   runtime.storage.setItem('pixelAnim', 'off')
   runtime.window.emit('storage', { key: 'pixelAnim', newValue: 'off' })
-  assert.equal(runtime.activeFrames.size, 0)
+  assert.equal(runtime.timers.size, 0)
 
   runtime.window.emit('pixel-animation-toggle', { detail: { enabled: true } })
-  assert.equal(runtime.activeFrames.size, 1)
+  assert.equal(runtime.timers.size, 1)
 })
