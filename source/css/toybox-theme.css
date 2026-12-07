@@ -329,6 +329,12 @@ body.toybox-theme #local-search .search-result-stats, body.toybox-theme #loading
 /* The dialog is centred with translateX(-50%), so both keyframes keep it. */
 @keyframes search-appear { from { opacity: 0; transform: translate(-50%, 8px) scale(.98); } }
 @keyframes search-leave { to { opacity: 0; transform: translate(-50%, 8px) scale(.98); } }
+/* iOS Safari and WeChat zoom into a focused control set under 16px and never zoom back out.
+   Every touch device gets 16px controls (any-pointer also covers iPads with a trackpad);
+   mouse-only screens keep the denser sizes. */
+@media (any-pointer: coarse) {
+  .toybox-collection-view .toybox-select select, .toybox-collection-view .toybox-rail-picker select, .toybox-collection-pager .toybox-page-picker select, .toybox-collection-view .toybox-filter-input input, body.toybox-theme #local-search .local-search-box input { font-size: 16px; }
+}
 #pixel-particles-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; image-rendering: pixelated; }
 body.toybox-theme .pixel-cover-fallback { min-height: 100%; background-size: cover !important; background-position: center !important; }
 body.toybox-theme #sidebar-menus { background: var(--color-surface); color: var(--color-ink); }

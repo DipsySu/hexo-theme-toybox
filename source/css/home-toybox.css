@@ -108,8 +108,8 @@ body.toybox-home .toybox-page-step:active:not(:disabled) { transform: translateY
 .toybox-page-digits { display: flex; align-items: center; gap: 7px; color: var(--color-ink); font: 20px/1 var(--font-pixel); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .toybox-page-current { color: var(--accent-secondary-depth); }
 .toybox-page-divider, .toybox-page-total { color: var(--color-muted); }
-/* The transparent native select keeps keyboard and mobile picker behavior. */
-.toybox-library-pagination .toybox-page-picker select { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; opacity: 0; cursor: pointer; }
+/* The transparent native select keeps keyboard and mobile picker behavior; at 16px iOS does not zoom in when it takes focus. */
+.toybox-library-pagination .toybox-page-picker select { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; opacity: 0; font-size: 16px; cursor: pointer; }
 .toybox-library-pagination[aria-busy='true'] .toybox-page-controls { opacity: .55; pointer-events: none; }
 .toybox-resume { display: flex; align-items: center; min-width: 0; max-width: 390px; width: 100%; justify-self: center; }
 .toybox-resume[hidden] { display: none; }
