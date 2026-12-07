@@ -201,6 +201,7 @@
     var currentIndex = 0
     var switchTimer = 0
     var lastKeyStep = 0
+    var rest = null
     var pointerStart = null
     var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -223,22 +224,45 @@
       })
     }
 
+    function viewState() {
+      return { width: viewport.clientWidth, max: Math.max(0, viewport.scrollWidth - viewport.clientWidth), left: viewport.scrollLeft }
+    }
+
+    // Scrolls so a card `width` wide whose left edge is at `left` sits in the middle of the rack.
+    function scrollToCentre(left, width, view, behavior) {
+      if (!viewport.scrollTo) return
+      var target = Math.max(0, Math.min(view.max, left - (view.width - width) / 2))
+      if (Math.abs(target - view.left) >= 1) viewport.scrollTo({ left: target, behavior: behavior || 'smooth' })
+    }
+
     function centerSelected(card, behavior) {
-      if (!card || !viewport.scrollTo) return
-      var targetLeft = card.offsetLeft - (viewport.clientWidth - card.offsetWidth) / 2
-      var maxLeft = Math.max(0, viewport.scrollWidth - viewport.clientWidth)
-      viewport.scrollTo({
-        left: Math.max(0, Math.min(maxLeft, targetLeft)),
-        behavior: behavior || 'smooth'
-      })
+      if (card) scrollToCentre(card.offsetLeft, card.offsetWidth, viewState(), behavior)
+    }
+
+    // The rack at rest: the selection is `featured` wide and every other cartridge `regular`. Kept until a
+    // switch settles, so quick switches aim at the layout they lead to, not at a frame of the transition.
+    function restGeometry() {
+      if (!rest) {
+        var first = cards[0]
+        rest = {
+          start: first.offsetLeft,
+          gap: cards[1].offsetLeft - first.offsetLeft - first.offsetWidth,
+          featured: cards[currentIndex].offsetWidth,
+          regular: cards[currentIndex === 0 ? 1 : 0].offsetWidth
+        }
+      }
+      return rest
     }
 
     function selectIndex(nextIndex) {
       nextIndex = (nextIndex + cards.length) % cards.length
       if (cards.length < 2 || nextIndex === currentIndex) return
 
+      // Measure before any class changes, which would otherwise force a layout.
       var previousCard = cards[currentIndex]
       var settleDelay = motionTime(previousCard, 'transition')
+      var geometry = restGeometry()
+      var view = viewState()
       currentIndex = nextIndex
       var selectedCard = cards[currentIndex]
 
@@ -252,13 +276,13 @@
       updateSlideState()
       bindToyboxText(stage, 'home.currentArticle', { title: ((selectedCard.querySelector('.article-title') || {}).textContent || '').trim() }, 'aria-label')
 
-      window.requestAnimationFrame(function() {
-        centerSelected(selectedCard, reducedMotion ? 'auto' : 'smooth')
-      })
+      // Once settled, the new selection starts where its index puts it among regular-width cartridges.
+      scrollToCentre(geometry.start + currentIndex * (geometry.regular + geometry.gap), geometry.featured, view, reducedMotion ? 'auto' : 'smooth')
 
-      // Switches never wait for each other; this only re-centres once the last one has settled.
+      // Switches never wait for each other; this only corrects the centring once the last one has settled.
       window.clearTimeout(switchTimer)
       switchTimer = window.setTimeout(function() {
+        rest = null
         centerSelected(selectedCard, reducedMotion ? 'auto' : 'smooth')
       }, settleDelay)
     }

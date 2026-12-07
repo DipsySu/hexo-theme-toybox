@@ -5,19 +5,19 @@
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item.toybox-tilt-ready {
     transform: perspective(1000px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(0);
     transform-style: preserve-3d;
-    transition: transform 550ms cubic-bezier(.2,.8,.2,1), flex-grow 320ms cubic-bezier(.2,.75,.25,1), height 320ms cubic-bezier(.2,.75,.25,1), box-shadow 220ms;
+    transition: transform var(--motion-slow) var(--ease-out), flex-grow var(--motion-slow) var(--ease-out), flex-basis var(--motion-slow) var(--ease-out), height var(--motion-slow) var(--ease-out), box-shadow var(--motion-fast);
   }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item.is-tilting {
     --cartridge-edge: #ffffffa6;
     --cartridge-cast: #1d2c3c3d;
     z-index: 3;
     transform: perspective(1000px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(-5px);
-    transition-duration: 100ms, 320ms, 320ms, 220ms;
+    transition-duration: var(--motion-press), var(--motion-slow), var(--motion-slow), var(--motion-slow), var(--motion-fast);
     will-change: transform;
   }
   body.toybox-home:not(.toybox-paper) .toybox-tilt-ready .post_cover {
     transform: translateZ(0);
-    transition: transform 400ms cubic-bezier(.2,.8,.2,1);
+    transition: transform var(--motion-slow) var(--ease-out), flex-basis var(--motion-slow) var(--ease-out), height var(--motion-slow) var(--ease-out);
   }
   body.toybox-home:not(.toybox-paper) .is-tilting .post_cover { transform: translateZ(12px); }
   body.toybox-home:not(.toybox-paper) .toybox-tilt-ready .post_cover > a { position: relative; }
