@@ -260,7 +260,9 @@ body.toybox-post #article-container .highlight :is(.keyword,.selector-tag,.liter
 body.toybox-post #article-container .highlight :is(.string,.addition,.token.string) { color: var(--reader-code-string); }
 body.toybox-post #article-container .highlight :is(.number,.attr,.attribute,.token.number) { color: var(--reader-code-number); }
 [data-theme='dark'] body.toybox-post #article-container .highlight { --reader-code-keyword: #ff95b0; --reader-code-string: #85daa4; --reader-code-number: #ffcf62; }
-body.toybox-post #article-container .highlight pre { border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 0; }
+body.toybox-post #article-container .highlight pre:not([class*='language-']) { border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 0; }
+/* Prism keeps its own padding: pre.line-numbers reserves its left padding for the number column. */
+body.toybox-post #article-container .highlight pre[class*='language-'] { border: 0; border-radius: 0; box-shadow: none; margin: 0; }
 body.toybox-post #article-container .highlight table td { border: 0; padding: 12px 16px; }
 body.toybox-post #article-container .highlight .gutter { color: var(--color-muted); background: var(--color-surface-soft); }
 body.toybox-post #article-container .table-wrap { max-width: 100%; overflow: auto; }
