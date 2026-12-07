@@ -54,5 +54,6 @@ include ../mixins/post-meta.pug
           i.far.fa-eye.fa-fw.post-meta-icon
           span.post-meta-label(data-toybox-i18n="post.pageViews")=_p('post.page_pv')
           span=':'
+          //- Stepped pixel spin (static under reduced motion); additional-js.pug swaps in '--' if no count arrives.
           span#busuanzi_value_page_pv
-            i.fa-solid.fa-spinner.fa-spin
+            i.fa-solid.fa-spinner.fa-pulse(aria-hidden='true')

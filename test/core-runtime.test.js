@@ -286,3 +286,40 @@ test('theme scripts load in dependency order, third-party scripts never block in
     assert.doesNotMatch(html, /\sdefer\b/)
   }
 })
+
+test('busuanzi loads only on articles that show page views, and a missing count stops spinning', () => {
+  const locals = (post, busuanzi) => ({
+    theme: { asset: { utils: '/js/utils.js', main: '/js/main.js', busuanzi: '//busuanzi.example/b.js' }, busuanzi, local_search: { enable: false } },
+    toybox_asset: value => value,
+    is_home: () => !post,
+    is_post: () => post,
+    toyboxCollectionView: false
+  })
+  const scripts = compile('layout/includes/additional-js.pug')
+  const preconnect = compile('layout/includes/head/preconnect.pug')
+  const all = { site_uv: true, site_pv: true, page_pv: true }
+  // No template renders the site counters, so they no longer pull busuanzi into every page.
+  for (const options of [locals(false, all), locals(true, { site_uv: true, site_pv: true })]) {
+    assert.doesNotMatch(scripts(options), /busuanzi|toyboxPagePvFallback/)
+    assert.doesNotMatch(preconnect(options), /busuanzi/)
+  }
+  assert.match(preconnect(locals(true, all)), /<link rel="preconnect" href="https:\/\/busuanzi\.ibruce\.info"\/?>/)
+  const post = scripts(locals(true, all))
+  assert.match(post, /<script async(="async")? src="\/\/busuanzi\.example\/b\.js" onerror="toyboxPagePvFallback\(\)"><\/script>/)
+
+  // The JSONP may never call back: '--' after 8s or on error, but never over a count that arrived.
+  const fallback = post.split('<script>').map(part => part.split('</script>')[0]).find(code => code.includes('function toyboxPagePvFallback'))
+  const value = { textContent: '' }
+  const timers = []
+  const context = { document: { getElementById: id => id === 'busuanzi_value_page_pv' ? value : null }, setTimeout: (callback, delay) => timers.push({ callback, delay }) }
+  vm.runInNewContext(fallback, context)
+  assert.deepEqual(timers.map(timer => timer.delay), [8000])
+  assert.equal(value.textContent, '')
+  timers[0].callback()
+  assert.equal(value.textContent, '--')
+  value.textContent = '1024'
+  context.toyboxPagePvFallback()
+  assert.equal(value.textContent, '1024')
+  context.document.getElementById = () => null
+  assert.doesNotThrow(() => context.toyboxPagePvFallback())
+})

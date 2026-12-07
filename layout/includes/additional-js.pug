@@ -12,8 +12,18 @@ div
   if is_home()
     script(src=toybox_asset('/js/cartridge-tilt.js'))
 
-  if theme.busuanzi.site_uv || theme.busuanzi.site_pv || theme.busuanzi.page_pv
-    script(async src=toybox_asset(theme.asset.busuanzi))
+  //- Only the article header shows a busuanzi count (page_pv); no template renders
+  //- site_uv/site_pv, so other pages skip the third-party script entirely.
+  if theme.busuanzi.page_pv && is_post()
+    //- The count comes back by JSONP, which never calls back when busuanzi is blocked
+    //- or slow (onerror only covers the loader): show '--' after 8s instead of a spinner.
+    script.
+      function toyboxPagePvFallback () {
+        var value = document.getElementById('busuanzi_value_page_pv')
+        if (value && !value.textContent.trim()) value.textContent = '--'
+      }
+      setTimeout(toyboxPagePvFallback, 8000)
+    script(async src=toybox_asset(theme.asset.busuanzi) onerror='toyboxPagePvFallback()')
 
   if theme.local_search.enable
     include ./third-party/search/local-search.pug
