@@ -17,7 +17,7 @@ body.toybox-theme {
   --color-surface-soft: #edf2f6;
   --color-surface-muted: #e5ebf0;
   --color-ink: #202633;
-  --color-muted: #697586;
+  --color-muted: #5e6b7c; /* 4.5:1 or more on every light surface, code blocks and slot lights included */
   --color-border: #d9e0e7;
   --color-border-strong: #aab7c4;
   --accent-primary: #ef4b43;
