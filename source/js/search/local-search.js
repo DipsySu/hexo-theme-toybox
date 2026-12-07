@@ -330,9 +330,34 @@ class LocalSearch {
   const $loadDataItem = document.getElementById('loading-database')
   const $error = document.getElementById('search-error')
   const trigger = document.querySelector('#search-button > .search')
+  const root = document.documentElement
   let previousFocus = null
-  let previousOverflow = ''
   let inertElements = []
+  let unlockScroll = null
+  let hideTimer = 0
+
+  // Stop the page scrolling without shifting it sideways when a classic scrollbar goes
+  // away: keep its gutter, or, where the gutter goes too (no scrollbar-gutter support,
+  // ::-webkit-scrollbar styled scrollbars), pad the body by the width it gave back.
+  // The root's box is measured because Chromium only updates its clientWidth next frame.
+  const lockScroll = () => {
+    const { body } = document
+    const saved = [root.style.overflow, root.style.scrollbarGutter, body.style.paddingRight]
+    const width = () => root.getBoundingClientRect().width
+    const before = width()
+    if (window.innerWidth - before > 0.5) root.style.scrollbarGutter = 'stable'
+    root.style.overflow = 'hidden'
+    const gap = width() - before
+    if (gap > 0.5) {
+      root.style.scrollbarGutter = saved[1]
+      body.style.paddingRight = gap + 'px'
+    }
+    return () => {
+      root.style.overflow = saved[0]
+      root.style.scrollbarGutter = saved[1]
+      body.style.paddingRight = saved[2]
+    }
+  }
 
   // While the dialog is open the rest of the page leaves the tab order and the
   // accessibility tree; elements that were inert already are left alone.
@@ -376,15 +401,26 @@ class LocalSearch {
     }
   }
 
+  const hideDialog = () => {
+    clearTimeout(hideTimer)
+    $searchDialog.removeEventListener('animationend', onExitEnd)
+    $searchDialog.classList.remove('is-open', 'is-closing')
+    $searchDialog.removeAttribute('inert')
+  }
+  const onExitEnd = event => {
+    if (event.target === $searchDialog) hideDialog()
+  }
+
   const openSearch = () => {
-    if ($searchDialog.classList.contains('is-open')) return
+    if ($searchDialog.classList.contains('is-open') && !$searchDialog.classList.contains('is-closing')) return
+    hideDialog()
     // Taken before the settings panel closes, since closing it can move focus.
     previousFocus = document.activeElement
     if (window.ToyboxSettings) window.ToyboxSettings.closePanel()
-    previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    $searchMask.style.display = 'block'
+    unlockScroll = lockScroll()
     setPageInert(true)
+    // Shows the mask and hides the animated canvases under its blur (toybox-theme.css).
+    root.classList.add('toybox-search-open')
     $searchDialog.classList.add('is-open')
     $searchDialog.setAttribute('aria-hidden', 'false')
     document.addEventListener('keydown', onDialogKeydown)
@@ -393,15 +429,21 @@ class LocalSearch {
   }
 
   const closeSearch = () => {
-    if (!$searchDialog.classList.contains('is-open')) return
-    document.body.style.overflow = previousOverflow
-    $searchDialog.classList.remove('is-open')
-    $searchDialog.setAttribute('aria-hidden', 'true')
-    $searchMask.style.display = 'none'
+    if (!$searchDialog.classList.contains('is-open') || $searchDialog.classList.contains('is-closing')) return
     document.removeEventListener('keydown', onDialogKeydown)
+    $searchDialog.setAttribute('aria-hidden', 'true')
+    root.classList.remove('toybox-search-open')
+    unlockScroll()
     // The page must be interactive again before focus can return to it.
     setPageInert(false)
     restoreFocus()
+    // Play the exit animation, then hide. The fallback timer follows the animation's
+    // computed (token) duration in case animationend never arrives.
+    $searchDialog.setAttribute('inert', '')
+    $searchDialog.classList.add('is-closing')
+    $searchDialog.addEventListener('animationend', onExitEnd)
+    const duration = parseFloat(getComputedStyle($searchDialog).animationDuration) || 0
+    hideTimer = setTimeout(hideDialog, duration * 1000 + 50)
   }
 
   // Results are rebuilt from the whole index, so wait for a short typing pause.

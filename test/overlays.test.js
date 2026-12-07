@@ -112,7 +112,7 @@ test('the gear gets focus back only when focus was inside the closing panel', ()
 })
 
 // source/js/search/local-search.js (the dialog wiring) over a fake page.
-function searchRuntime ({ closePanel } = {}) {
+function searchRuntime ({ closePanel, gutter = true } = {}) {
   const document = fakeDocument()
   const { body, make } = document
   const timers = clock()
@@ -136,6 +136,13 @@ function searchRuntime ({ closePanel } = {}) {
   body.append(sidebar, bodyWrap, rightside, alreadyInert, host)
   dialog.closest = selector => selector === 'body > *' ? host : null
   dialog.querySelectorAll = () => [closeButton, input]
+  // The page is 1024px wide inside the window; with the default innerWidth of 1040 that is
+  // a 16px classic scrollbar, which hiding the overflow gives back unless the gutter stays.
+  const root = document.documentElement
+  root.getBoundingClientRect = () => {
+    const keepsGutter = gutter && root.style.scrollbarGutter === 'stable'
+    return { width: root.style.overflow === 'hidden' && !keepsGutter ? context.innerWidth : 1024 }
+  }
   const byId = {
     'local-search-stats-wrap': make('DIV'),
     'search-mask': mask,
@@ -164,6 +171,8 @@ function searchRuntime ({ closePanel } = {}) {
     location: { origin: 'https://example.test', href: 'https://example.test/' },
     navigator: {},
     dispatchEvent () {},
+    innerWidth: 1040,
+    getComputedStyle: el => ({ animationDuration: el.classList.contains('is-closing') ? '0.16s' : '0s' }),
     fetch: (url, options) => { requests.push({ url, options }); return new Promise(() => {}) },
     GLOBAL_CONFIG: { localSearch: { path: '/search.json', top_n_per_article: 1, preload: false, languages: { hits_empty: '', hits_stats: '' } } },
     ToyboxSettings: { closePanel: closePanel || (() => {}) }
@@ -210,4 +219,68 @@ test('search falls back to its trigger when the opener was the page or has gone 
   opener.visible = false
   closeButton.emit('click')
   assert.equal(document.activeElement, trigger)
+})
+
+test('search fades out before hiding and locks scrolling without moving the page', () => {
+  const { document, timers, dialog, trigger, key } = searchRuntime()
+  const root = document.documentElement
+  // fetchData keeps its own 12s abort timer running; only the exit timer matters here.
+  const exitTimers = () => [...timers.timers.values()].filter(timer => timer.delay !== 12000)
+  trigger.emit('click')
+  assert.equal(root.classList.contains('toybox-search-open'), true)
+  // A 16px classic scrollbar: its gutter is kept so nothing shifts sideways.
+  assert.equal(root.style.overflow, 'hidden')
+  assert.equal(root.style.scrollbarGutter, 'stable')
+  assert.equal(document.body.style.paddingRight, undefined)
+
+  key('Escape')
+  assert.equal(root.classList.contains('toybox-search-open'), false)
+  assert.equal(root.style.overflow, undefined)
+  assert.equal(root.style.scrollbarGutter, undefined)
+  assert.equal(dialog.classList.contains('is-closing'), true)
+  assert.equal(dialog.classList.contains('is-open'), true)
+  assert.equal(dialog.hasAttribute('inert'), true)
+  dialog.emit('animationend', { target: {} })
+  assert.equal(dialog.classList.contains('is-open'), true, 'a descendant animation does not end the exit')
+  dialog.emit('animationend', { target: dialog })
+  assert.equal(dialog.classList.contains('is-open'), false)
+  assert.equal(dialog.classList.contains('is-closing'), false)
+  assert.equal(dialog.hasAttribute('inert'), false)
+  assert.equal(exitTimers().length, 0)
+
+  // Without animationend the timer, sized from the computed animation duration, hides it.
+  trigger.emit('click')
+  key('Escape')
+  assert.deepEqual(exitTimers().map(timer => timer.delay), [210])
+  timers.advance(210)
+  assert.equal(dialog.classList.contains('is-open'), false)
+
+  // Reopening mid-exit cancels the pending hide.
+  trigger.emit('click')
+  key('Escape')
+  trigger.emit('click')
+  assert.equal(dialog.classList.contains('is-closing'), false)
+  timers.advance(500)
+  assert.equal(dialog.classList.contains('is-open'), true)
+  assert.equal(dialog.hasAttribute('inert'), false)
+})
+
+test('search pads the body by the scrollbar width where the gutter is not kept', () => {
+  const { document, trigger, closeButton } = searchRuntime({ gutter: false })
+  document.body.style.paddingRight = '4px'
+  trigger.emit('click')
+  assert.equal(document.documentElement.style.overflow, 'hidden')
+  assert.equal(document.body.style.paddingRight, '16px')
+  assert.equal(document.documentElement.style.scrollbarGutter, undefined)
+  closeButton.emit('click')
+  assert.equal(document.body.style.paddingRight, '4px')
+})
+
+test('search adds no gutter when the page has no classic scrollbar', () => {
+  const { context, document, trigger } = searchRuntime()
+  context.innerWidth = 1024
+  trigger.emit('click')
+  assert.equal(document.documentElement.style.overflow, 'hidden')
+  assert.equal(document.documentElement.style.scrollbarGutter, undefined)
+  assert.equal(document.body.style.paddingRight, undefined)
 })
