@@ -95,7 +95,7 @@ toybox:
 图片懒加载（`lazyload.field: site`）使用浏览器原生的 `loading="lazy"`，图片保留真实
 `src`，不依赖任何脚本。它只处理没有声明加载方式的图片：带有 `loading` 属性或
 `data-no-lazy` 属性的 `<img>` 保持原样交给浏览器。导航图标、侧栏头像、文章头的书套
-封面和首页舞台上的前五张卡带封面随页面直接加载（第一张带 `fetchpriority="high"`），
+封面和首页舞台上的前两张卡带封面随页面直接加载（第一张带 `fetchpriority="high"`），
 其余卡带封面使用原生 `loading="lazy"`。旧的 `lazyload.placeholder`、`lazyload.blur`
 与 `asset.lazyload` 已不再生效，可以删除。
 
