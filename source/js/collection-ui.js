@@ -66,9 +66,14 @@
       input.focus()
     }
 
-    input.addEventListener('input', function () { filter(true) })
+    // Pinyin and other IMEs fire input for every intermediate state: filter the committed text.
+    input.addEventListener('input', function (event) {
+      if (!event.isComposing) filter(true)
+    })
+    input.addEventListener('compositionend', function () { filter(true) })
     input.addEventListener('keydown', function (event) {
-      if (event.key !== 'Escape' || !input.value) return
+      // While an IME composes, Esc cancels the candidate list instead of clearing the filter.
+      if (event.key !== 'Escape' || !input.value || event.isComposing || event.keyCode === 229) return
       event.preventDefault()
       event.stopPropagation()
       resetFilter()

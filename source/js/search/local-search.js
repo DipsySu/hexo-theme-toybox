@@ -333,6 +333,8 @@ class LocalSearch {
   let previousOverflow = ''
 
   const onDialogKeydown = event => {
+    // While an IME composes, Esc cancels the candidate list instead of closing the dialog.
+    if (event.isComposing || event.keyCode === 229) return
     if (event.key === 'Escape') {
       event.preventDefault()
       closeSearch()
@@ -376,10 +378,15 @@ class LocalSearch {
 
   // Results are rebuilt from the whole index, so wait for a short typing pause.
   let inputTimer = 0
-  input.addEventListener('input', () => {
+  const scheduleSearch = () => {
     clearTimeout(inputTimer)
     inputTimer = setTimeout(inputEventFunction, 120)
+  }
+  // Pinyin and other IMEs fire input for every intermediate state: search the committed text.
+  input.addEventListener('input', event => {
+    if (!event.isComposing) scheduleSearch()
   })
+  input.addEventListener('compositionend', scheduleSearch)
   document.querySelector('#local-search .search-close-button').addEventListener('click', closeSearch)
   document.getElementById('search-retry').addEventListener('click', () => localSearch.fetchData())
   $searchMask.addEventListener('click', closeSearch)
