@@ -1,14 +1,37 @@
 'use strict'
 
-// Focus, inertness and Esc handling of the settings panel and the search dialog,
-// run against a small fake DOM.
+// Focus, inertness and Esc handling of the settings panel, the search dialog and the
+// other page layers, run against a small fake DOM.
 const assert = require('node:assert/strict')
 const vm = require('node:vm')
 const test = require('node:test')
-const { CustomEvent, classList, clock, eventTarget, read, storage } = require('./helpers')
+const { CustomEvent, classList, clock, eventTarget, read, section, storage } = require('./helpers')
+
+// A key event as the page handlers see it.
+function escape (extra = {}) {
+  return Object.assign({ key: 'Escape', defaultPrevented: false, preventDefault () { this.defaultPrevented = true } }, extra)
+}
 
 function fakeDocument () {
   const document = eventTarget({ readyState: 'complete', activeElement: null, dispatchEvent () {} })
+  // Capture listeners run before the bubbling ones, as for a key event aimed at an element.
+  const capture = new Map()
+  const bubble = { add: document.addEventListener, remove: document.removeEventListener, emit: document.emit }
+  const capturing = options => options === true || Boolean(options && options.capture)
+  Object.assign(document, {
+    addEventListener (type, fn, options) {
+      if (capturing(options)) capture.set(type, [...(capture.get(type) || []), fn])
+      else bubble.add(type, fn)
+    },
+    removeEventListener (type, fn, options) {
+      if (capturing(options)) capture.set(type, (capture.get(type) || []).filter(other => other !== fn))
+      else bubble.remove(type, fn)
+    },
+    emit (type, event = { type }) {
+      for (const fn of capture.get(type) || []) fn(event)
+      bubble.emit(type, event)
+    }
+  })
   const make = (tag, props = {}) => {
     const attributes = {}
     const el = eventTarget(Object.assign({
@@ -59,9 +82,10 @@ function settingsRuntime () {
   const outside = make('A')
   body.append(button, panel, outside)
   const byId = { 'toybox-preferences-btn': button, 'toybox-preferences-close': close, 'toybox-preferences-panel': panel }
+  const found = {}
   Object.assign(document, {
     getElementById: id => byId[id] || null,
-    querySelector: () => null,
+    querySelector: selector => found[selector] || null,
     querySelectorAll: () => []
   })
   const context = eventTarget({
@@ -78,7 +102,7 @@ function settingsRuntime () {
   })
   context.window = context
   vm.runInNewContext(read('source/js/toybox-settings.js'), context, { filename: 'toybox-settings.js' })
-  return { document, button, close, option, panel, outside, settings: context.ToyboxSettings }
+  return { document, found, button, close, option, panel, outside, settings: context.ToyboxSettings }
 }
 
 test('closing an already hidden settings panel leaves focus where it is', () => {
@@ -109,6 +133,21 @@ test('the gear gets focus back only when focus was inside the closing panel', ()
   assert.equal(panel.hidden, true)
   assert.equal(button.getAttribute('aria-expanded'), 'false')
   assert.equal(document.activeElement, outside)
+})
+
+test('Esc closes the settings panel unless a layer above it has the key', () => {
+  const { document, found, button, panel } = settingsRuntime()
+  button.emit('click')
+  document.emit('keydown', escape({ defaultPrevented: true }))
+  assert.equal(panel.hidden, false, 'search handled this Esc first')
+  found['.fancybox__container'] = {}
+  document.emit('keydown', escape())
+  assert.equal(panel.hidden, false, 'the lightbox closes first')
+  delete found['.fancybox__container']
+  const event = escape()
+  document.emit('keydown', event)
+  assert.equal(panel.hidden, true)
+  assert.equal(event.defaultPrevented, true, 'handlers registered later leave it alone')
 })
 
 // source/js/search/local-search.js (the dialog wiring) over a fake page.
@@ -304,4 +343,81 @@ test('search downloads its index once the pointer, a finger or focus reaches the
   assert.equal(saver.requests.length, 0)
   saver.trigger.emit('click')
   assert.equal(saver.requests.length, 1)
+})
+
+test('Esc in search closes only the search: page handlers see it handled', () => {
+  const { document, dialog, trigger, key } = searchRuntime()
+  // Like main.js, registered when the page loads, long before the dialog opens.
+  const seen = []
+  document.addEventListener('keydown', event => seen.push(event.defaultPrevented))
+  trigger.emit('click')
+  assert.equal(key('Escape').defaultPrevented, true)
+  assert.deepEqual(seen, [true])
+  assert.equal(dialog.getAttribute('aria-hidden'), 'true')
+
+  // While an IME composes, Esc belongs to the candidate list.
+  trigger.emit('click')
+  assert.equal(key('Escape', { isComposing: true }).defaultPrevented, false)
+  assert.equal(dialog.getAttribute('aria-hidden'), 'false')
+})
+
+// The Esc listener main.js registers first, over a fake page.
+function mainEscape ({ readMode = false, toc = false, panelOpen = false, lightbox = false } = {}) {
+  const calls = []
+  const listeners = []
+  const document = {
+    addEventListener: (type, fn) => listeners.push(fn),
+    getElementById: id => id === 'toybox-preferences-panel' ? { hidden: !panelOpen } : null,
+    querySelector: selector => ({
+      '.fancybox__container': lightbox && {},
+      '.exit-readmode': readMode && { click: () => calls.push('exit read mode') },
+      '#card-toc.is-open': toc && {}
+    })[selector] || null
+  }
+  const window = { mobileToc: { close: restoreFocus => calls.push(['close toc', restoreFocus]) } }
+  vm.runInNewContext(section('source/js/main.js', '  // One Esc closes one layer.', '  /**\n   * table overflow'), { document, window })
+  assert.equal(listeners.length, 1)
+  const press = extra => { const event = escape(extra); listeners[0](event); return event }
+  return { calls, press }
+}
+
+test('main.js leaves Esc to the lightbox, search and an open settings panel', () => {
+  for (const options of [{ lightbox: true }, { panelOpen: true }]) {
+    const { calls, press } = mainEscape(Object.assign({ readMode: true, toc: true }, options))
+    assert.equal(press().defaultPrevented, false)
+    assert.deepEqual(calls, [], JSON.stringify(options))
+  }
+  const handled = mainEscape({ readMode: true })
+  handled.press({ defaultPrevented: true })
+  assert.deepEqual(handled.calls, [])
+
+  const reading = mainEscape({ readMode: true, toc: true })
+  assert.equal(reading.press().defaultPrevented, true)
+  assert.deepEqual(reading.calls, ['exit read mode'])
+  const contents = mainEscape({ toc: true })
+  assert.equal(contents.press().defaultPrevented, true)
+  assert.deepEqual(contents.calls, [['close toc', true]])
+  const idle = mainEscape()
+  assert.equal(idle.press().defaultPrevented, false)
+  assert.deepEqual(idle.calls, [])
+})
+
+test('the sprite lab closes on Esc unless the lightbox or another layer has it', () => {
+  const listeners = []
+  const found = {}
+  const closed = []
+  const document = { addEventListener: (type, fn) => listeners.push(fn), querySelector: selector => found[selector] || null }
+  const panel = { hidden: false }
+  const closeButton = { click: () => closed.push(true) }
+  vm.runInNewContext(section('source/js/pixel-anim-toggle.js', '    // Esc closes the lab', '    return panel\n'), { document, panel, closeButton })
+  const press = extra => { const event = escape(extra); listeners.forEach(fn => fn(event)); return event }
+  press({ defaultPrevented: true })
+  found['.fancybox__container'] = {}
+  press()
+  assert.deepEqual(closed, [])
+  delete found['.fancybox__container']
+  assert.equal(press().defaultPrevented, true)
+  assert.deepEqual(closed, [true])
+  panel.hidden = true
+  assert.equal(press().defaultPrevented, false)
 })

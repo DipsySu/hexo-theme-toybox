@@ -444,11 +444,18 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   })
 
+  // One Esc closes one layer. The lightbox and search come first (search marks the key
+  // handled); this listener runs before the settings panel's, so it waits for an open panel.
   document.addEventListener('keydown', function (event) {
-    if (event.key !== 'Escape') return
+    if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('.fancybox__container')) return
+    const panel = document.getElementById('toybox-preferences-panel')
+    if (panel && !panel.hidden) return
     const exit = document.querySelector('.exit-readmode')
+    const toc = window.mobileToc && document.querySelector('#card-toc.is-open')
+    if (!exit && !toc) return
+    event.preventDefault()
     if (exit) exit.click()
-    else if (window.mobileToc && document.querySelector('#card-toc.is-open')) window.mobileToc.close(true)
+    else window.mobileToc.close(true)
   })
 
   /**

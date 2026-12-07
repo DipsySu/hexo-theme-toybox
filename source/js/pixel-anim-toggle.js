@@ -704,8 +704,10 @@
       window.dispatchEvent(new CustomEvent('pixel-sprite-preview', { detail: { index: index } }))
     })
 
+    // Esc closes the lab unless a layer above it (the lightbox) has the key.
     document.addEventListener('keydown', function(event) {
-      if (event.key !== 'Escape' || panel.hidden) return
+      if (event.key !== 'Escape' || panel.hidden || event.defaultPrevented || document.querySelector('.fancybox__container')) return
+      event.preventDefault()
       closeButton.click()
     })
     return panel

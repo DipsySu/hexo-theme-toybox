@@ -424,14 +424,15 @@ class LocalSearch {
     root.classList.add('toybox-search-open')
     $searchDialog.classList.add('is-open')
     $searchDialog.setAttribute('aria-hidden', 'false')
-    document.addEventListener('keydown', onDialogKeydown)
+    // Capture phase: the modal sees Esc before the page's handlers, which skip a handled key.
+    document.addEventListener('keydown', onDialogKeydown, true)
     input.focus()
     localSearch.fetchData()
   }
 
   const closeSearch = () => {
     if (!$searchDialog.classList.contains('is-open') || $searchDialog.classList.contains('is-closing')) return
-    document.removeEventListener('keydown', onDialogKeydown)
+    document.removeEventListener('keydown', onDialogKeydown, true)
     $searchDialog.setAttribute('aria-hidden', 'true')
     root.classList.remove('toybox-search-open')
     unlockScroll()

@@ -659,8 +659,11 @@
     panel.querySelectorAll('[data-toybox-locale]').forEach(function (button) {
       button.addEventListener('click', function () { applyLocale(button.dataset.toyboxLocale, true) })
     })
+    // Esc closes the panel unless a layer above it (search, the lightbox) has the key.
     document.addEventListener('keydown', function (event) {
-      if (event.key === 'Escape' && !panel.hidden) setPanelOpen(false)
+      if (event.key !== 'Escape' || panel.hidden || event.defaultPrevented || document.querySelector('.fancybox__container')) return
+      event.preventDefault()
+      setPanelOpen(false)
     })
     window.addEventListener('resize', function () {
       if (!panel.hidden) positionPanel(panel, openButton)
