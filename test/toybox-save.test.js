@@ -277,6 +277,33 @@ test('completing the saved article clears it once and greets one homepage return
   assert.equal(home.events[0].detail.path, '/blog/posts/a/')
 })
 
+test('a glance at another article keeps the save; finishing its replacement hands it back', () => {
+  const earlier = record({ progress: 60, cover: '/blog/img/a.webp' })
+  const glance = createRuntime({ pathname: '/blog/posts/b/', storage: { [SAVE_KEY]: earlier } })
+  glance.update(4)
+  glance.advance(1000)
+  glance.fire('pagehide')
+  assert.deepEqual(glance.save(), JSON.parse(earlier))
+
+  const reader = createRuntime({ pathname: '/blog/posts/b/', storage: { [SAVE_KEY]: earlier } })
+  reader.update(5)
+  reader.advance(1000)
+  assert.equal(reader.save().path, '/blog/posts/b/')
+  // Once the slot is this article's, it follows the reader back up.
+  reader.update(2)
+  reader.advance(1000)
+  assert.equal(reader.save().progress, 2)
+  reader.update(99)
+  assert.deepEqual(reader.save(), JSON.parse(earlier))
+  assert.deepEqual(reader.events.map(event => event.type), ['toybox:reading-complete'])
+
+  // An empty slot takes any progress.
+  const fresh = createRuntime({ pathname: '/blog/posts/b/' })
+  fresh.update(1)
+  fresh.advance(1000)
+  assert.equal(fresh.save().progress, 1)
+})
+
 test('restores only explicit resume links on the matching article', async () => {
   const storage = { [SAVE_KEY]: record({ anchorId: 'part-2', anchorRatio: 0.5 }) }
   const headings = [['part-1', 400], ['part-2', 1000]]

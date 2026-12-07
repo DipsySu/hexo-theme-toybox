@@ -7,6 +7,9 @@
 
   var VERSION = 1
   var COMPLETE_PROGRESS = 98
+  // The one save slot moves to another article only once that one is really
+  // being read, not after a glance.
+  var REPLACE_PROGRESS = 5
   var WRITE_DELAY = 1000
   var RESTORE_WAIT = 1500
   // After the jump, late images keep moving the saved spot: follow them until
@@ -258,6 +261,9 @@
     if (!next) return
 
     var state = next.state
+    var current = readSave()
+    var replacing = Boolean(current) && normPath(current.path) !== normPath(state.path)
+    if (replacing && next.progress < REPLACE_PROGRESS) return
     var record = { version: VERSION, path: state.path, title: state.title, progress: next.progress, updatedAt: Date.now() }
     if (state.cover) record.cover = state.cover
     var connected = state.article.isConnected !== false
@@ -273,7 +279,10 @@
       record.blockCount = block.blockCount
     }
     record = validRecord(record)
-    if (record) writeSave(record)
+    if (!record) return
+    // Kept so that finishing this article hands the slot back (complete()).
+    if (replacing) state.previous = current
+    writeSave(record)
   }
 
   function clearMarker() {
@@ -388,6 +397,7 @@
       cover: articleCover(),
       restoring: false,
       completed: false,
+      previous: null,
       cancelRestore: null
     }
     if (window.location.hash === RESUME_HASH) restore(reading)
@@ -398,7 +408,9 @@
     state.completed = true
     if (pending && pending.state === state) pending = null
     var saved = readSave()
-    if (saved && normPath(saved.path) === normPath(state.path)) writeSave(null)
+    // The save this article replaced on this visit, if any, comes back.
+    if (saved && normPath(saved.path) === normPath(state.path)) writeSave(state.previous)
+    state.previous = null
     try {
       window.sessionStorage.setItem(completionKey(), JSON.stringify({ path: state.path, at: Date.now() }))
     } catch (error) {}
