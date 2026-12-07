@@ -4,6 +4,8 @@
   const ogOption = {
     type: is_post() ? 'article' : 'website',
     image: coverVal ? full_url_for(coverVal) : '',
+    // Prose only: Hexo's fallback summary keeps code line numbers.
+    description: toybox_meta_description(page),
     // Same URL as the canonical link: no trailing index.html.
     url: urlNoIndex(null, false, config.pretty_urls.trailing_html)
   }

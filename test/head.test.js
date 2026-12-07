@@ -95,6 +95,7 @@ test('canonical and og:url use the slash form of the URL even when permalinks ke
     toybox_cover: () => '/img/sleeve.jpg',
     full_url_for: value => 'https://example.com' + value,
     urlNoIndex: (url, trailingIndex, trailingHtml) => urlNoIndex.call({ url: 'https://example.com/2026/01/02/post/index.html' }, url, trailingIndex, trailingHtml),
+    toybox_meta_description: () => 'Summary',
     open_graph: value => { options = value; return '' }
   })
   assert.equal(options.url, 'https://example.com/2026/01/02/post/')

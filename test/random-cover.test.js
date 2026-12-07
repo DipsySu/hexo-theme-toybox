@@ -74,6 +74,7 @@ test('social previews and the share widget use the sleeve artwork', () => {
     toybox_asset: value => value,
     config: { pretty_urls: { trailing_index: true, trailing_html: true } },
     urlNoIndex: () => 'https://example.com/post/',
+    toybox_meta_description: () => 'Summary',
     open_graph: options => `<meta property="og:image" content="${options.image}">`
   }
   const og = compile('layout/includes/head/Open_Graph.pug')(locals)
