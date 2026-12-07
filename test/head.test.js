@@ -119,6 +119,42 @@ test('one theme-color meta follows the resolved theme and the live skin surface'
   assert.match(tokens, /html\[data-theme='dark'\] \{ color-scheme: dark; \}/)
 })
 
+// The one-line rules of a stylesheet (media-wrapped ones too) as selector lists and declaration maps.
+function cssRules (css) {
+  return [...css.matchAll(/([^{};\n]+?)\s*\{([^{}]*)\}/g)].map(([, selectors, body]) => ({
+    selectors: selectors.trim().split(/\s*,\s*/),
+    declarations: Object.fromEntries(body.split(';').map(part => part.trim()).filter(Boolean).map(part => [part.slice(0, part.indexOf(':')).trim(), part.slice(part.indexOf(':') + 1).trim()]))
+  }))
+}
+
+test('viewport-fit=cover comes with safe-area insets that are zero on screens without them', () => {
+  assert.match(head, /meta\(name='viewport' content='[^']*viewport-fit=cover/)
+  const rules = cssRules(read('source/css/toybox-theme.css'))
+  const insets = rules.filter(rule => Object.values(rule.declarations).some(value => value.includes('safe-area-inset')))
+  // Bare env() values only, each on its own side: nothing moves where every inset is 0.
+  for (const rule of insets) {
+    for (const [property, value] of Object.entries(rule.declarations)) {
+      const side = (value.match(/^env\(safe-area-inset-(top|right|bottom|left)\)$/) || [])[1]
+      assert.equal(side, property.split('-')[1], `${rule.selectors.join(', ')} { ${property}: ${value} }`)
+    }
+  }
+  const inset = (selector, ...properties) => properties.every(property => insets.some(rule => rule.selectors.includes(selector) && property in rule.declarations))
+
+  // The in-flow page keeps out of the notches and the home indicator.
+  assert.ok(inset('body.toybox-theme #body-wrap', 'padding-left', 'padding-right', 'padding-bottom'))
+  // Every fixed state of the nav, and only those, moves its contents in (the in-flow nav already sits in #body-wrap).
+  const fixedNav = new Set(rules.filter(rule => rule.declarations.position === 'fixed').flatMap(rule => rule.selectors).filter(selector => / #nav$/.test(selector)))
+  assert.ok(fixedNav.size >= 2)
+  const navInsets = (child, property) => new Set(insets.filter(rule => property in rule.declarations).flatMap(rule => rule.selectors).filter(selector => selector.endsWith(' ' + child)).map(selector => selector.slice(0, -child.length - 1)))
+  assert.deepEqual(navInsets('#blog-info', 'margin-left'), fixedNav)
+  assert.deepEqual(navInsets('#menus', 'margin-right'), fixedNav)
+  // Controls pinned to an edge.
+  assert.ok(inset('body.toybox-theme #rightside', 'margin-right', 'margin-bottom'))
+  assert.ok(inset('body.toybox-post .exit-readmode', 'margin-top', 'margin-right'))
+  assert.ok(inset('body.toybox-theme #sidebar-menus', 'padding-right', 'padding-bottom'))
+  assert.ok(inset('body.toybox-post #card-toc.pixel-manual-index', 'margin-right'))
+})
+
 test('head renders the bootstrap before one bundled stylesheet and gates home-only assets', () => {
   const bootstrap = head.indexOf('script.')
   const firstStylesheet = head.indexOf("link(rel='stylesheet'")
