@@ -6,7 +6,8 @@
   let localSearch
   if (theme.local_search.enable) {
     localSearch = {
-      path: theme.local_search.CDN || config.root + config.search.path,
+      // config.search exists only with hexo-generator-searchdb (scripts/events/local-search.js warns).
+      path: theme.local_search.CDN || config.root + ((config.search && config.search.path) || 'search.json'),
       preload: theme.local_search.preload,
       top_n_per_article: theme.local_search.top_n_per_article,
       unescape: theme.local_search.unescape,

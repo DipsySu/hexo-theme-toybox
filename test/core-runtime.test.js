@@ -286,6 +286,28 @@ test('the code-block toolbar follows syntax_highlighter on Hexo 7+ and the enabl
   assert.equal(plugin({}), null)
 })
 
+test('local search without hexo-generator-searchdb still renders pages and warns once per run', () => {
+  let rendered
+  assert.doesNotThrow(() => { rendered = runConfigScript({ config: { root: '/blog/' } }).config })
+  assert.equal(rendered.localSearch.path, '/blog/search.json')
+  const cdn = runConfigScript({ theme: configTheme({ local_search: { enable: true, CDN: 'https://cdn.example/search.xml' } }), config: { root: '/' } })
+  assert.equal(cdn.config.localSearch.path, 'https://cdn.example/search.xml')
+
+  const warnings = (theme, config) => {
+    const messages = []
+    const { filters } = loadHexo('scripts/events/local-search.js', { theme: { config: theme }, config, log: { warn: message => messages.push(message) } })
+    filters.before_generate()
+    filters.before_generate()
+    return messages
+  }
+  const missing = warnings({ local_search: { enable: true } }, {})
+  assert.equal(missing.length, 1)
+  assert.match(missing[0], /hexo-generator-searchdb/)
+  assert.deepEqual(warnings({ local_search: { enable: true } }, { search: { path: 'search.json' } }), [])
+  assert.deepEqual(warnings({ local_search: { enable: true, CDN: 'https://cdn.example/search.xml' } }, {}), [])
+  assert.deepEqual(warnings({ local_search: { enable: false } }, {}), [])
+})
+
 test('the runtime UI language defaults to the site language unless the theme sets one', () => {
   const locale = (language, configured, page = {}) => runConfigScript({
     theme: configTheme({ toybox: { settings: { locale: { default: configured } } } }),
