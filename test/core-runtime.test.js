@@ -266,11 +266,19 @@ test('theme scripts load in dependency order, third-party scripts never block in
 
   const homeHtml = page(true)
   const postHtml = page(false)
+  // The article share widget is included by post.pug, after the article.
+  const shareHtml = compile('layout/includes/third-party/share/share-js.pug')({
+    page: {},
+    theme: { avatar: { img: '/img/avatar.png' }, sharejs: { sites: 'qq' }, asset: { sharejs_css: 'https://cdn.example/share.css', sharejs: 'https://cdn.example/share.js' } },
+    full_url_for: value => 'https://example.com' + value,
+    toybox_asset: value => value
+  })
+  assert.match(shareHtml, /<script async(="async")? src="https:\/\/cdn\.example\/share\.js"><\/script>/)
   // Settings before the reading save, the save before the sprites, the sprites before the controls.
   assert.match(homeHtml, /\/js\/utils\.js[\s\S]*\/js\/main\.js[\s\S]*toybox-settings\.js[\s\S]*toybox-save\.js[\s\S]*pixel-particles\.js[\s\S]*pixel-anim-toggle\.js/)
   assert.match(homeHtml, /\/js\/cartridge-tilt\.js/)
   assert.doesNotMatch(postHtml, /cartridge-tilt/)
-  for (const html of [homeHtml, postHtml]) {
+  for (const html of [homeHtml, postHtml, shareHtml]) {
     assert.doesNotMatch(html, /fancybox|lazyload|pixel-sprite-assets|typed|subtitle/i)
     // DOMContentLoaded, where theme init runs, waits for sync and defer scripts: no CDN script may be either.
     const external = html.match(/<script\b[^>]*\ssrc="(?:https?:)?\/\/[^>]*>/g) || []

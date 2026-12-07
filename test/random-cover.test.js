@@ -77,7 +77,8 @@ test('social previews and the share widget use the sleeve artwork', () => {
   const og = compile('layout/includes/head/Open_Graph.pug')(locals)
   const share = compile('layout/includes/third-party/share/share-js.pug')(locals)
   assert.match(og, /content="https:\/\/example\.com\/img\/sleeve\.jpg"/)
-  assert.match(share, /data-image="\/img\/sleeve\.jpg"/)
+  // Weibo and QQ need an absolute share image URL.
+  assert.match(share, /data-image="https:\/\/example\.com\/img\/sleeve\.jpg"/)
   locals.page = { cover: false }
   assert.match(compile('layout/includes/head/Open_Graph.pug')(locals), /\/img\/avatar\.png/)
 })
