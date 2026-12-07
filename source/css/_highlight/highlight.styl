@@ -135,6 +135,18 @@ $code-block
       &:hover
         color: $theme-color
 
+  // Hold the post toolbar's 44px (toybox-theme.css) until main.js inserts it, so code blocks
+  // do not jump down when theme scripts run late. Its own rule: older engines drop a whole
+  // selector list over :has(), and they simply skip this one.
+  if $highlight_enable && (hexo-config('highlight_copy') || hexo-config('highlight_lang') || hexo-config('highlight_shrink') != 'none')
+    .toybox-js body.toybox-post & figure.highlight:not(:has(> .highlight-tools))::before
+      display: block
+      box-sizing: border-box
+      height: 44px
+      border-bottom: 1px solid var(--color-border)
+      background: var(--color-surface-soft)
+      content: ''
+
   .gutter
     -webkit-user-select: none
     user-select: none
