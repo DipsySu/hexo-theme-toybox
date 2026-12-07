@@ -312,25 +312,33 @@ body.toybox-theme #search-mask { display: block; visibility: hidden; opacity: 0;
 html.toybox-search-open body.toybox-theme #search-mask { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity var(--motion-fast) var(--ease-out); }
 /* Once the mask is opaque, animated canvases under it stop forcing the blur to be recomputed every frame. */
 html.toybox-search-open #pixel-particles-canvas, html.toybox-search-open #pacman-canvas { visibility: hidden; transition: visibility 0s linear var(--motion-fast); }
-body.toybox-theme #local-search .search-dialog { top: max(32px, 12svh); left: 50%; transform: translateX(-50%); width: min(680px, calc(100% - 32px)); max-height: calc(100svh - 64px); height: auto; margin: 0; padding: 24px; overflow-y: auto; background: var(--color-surface); border: 1px solid var(--color-border); border-top: 4px solid var(--accent-secondary); border-radius: 8px; box-shadow: var(--shadow-panel); }
+/* A column held 32px off the bottom whatever its top; the results take the height left under the search box
+   and are the one thing that scrolls. Each svh value follows a vh fallback. */
+body.toybox-theme #local-search .search-dialog { top: max(32px, 12vh); top: max(32px, 12svh); left: 50%; transform: translateX(-50%); flex-direction: column; width: min(680px, calc(100% - 32px)); max-height: calc(100vh - max(32px, 12vh) - 32px); max-height: calc(100svh - max(32px, 12svh) - 32px); height: auto; margin: 0; padding: 24px; overflow-y: auto; overscroll-behavior: contain; background: var(--color-surface); border: 1px solid var(--color-border); border-top: 4px solid var(--accent-secondary); border-radius: 8px; box-shadow: var(--shadow-panel); }
 body.toybox-theme #local-search .search-nav { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; font-size: 20px; font-weight: 700; }
 body.toybox-theme #local-search .search-close-button { margin-left: auto; width: 44px; height: 44px; padding: 0; color: var(--color-muted); }
 body.toybox-theme #local-search .local-search-box input { min-height: 52px; padding: 12px 16px; border: 1px solid var(--color-border-strong); border-radius: 6px; background: var(--color-desk); color: var(--color-ink); font: inherit; }
 body.toybox-theme #local-search .local-search-box input:focus { outline: 2px solid var(--accent-secondary); outline-offset: 2px; }
 body.toybox-theme #local-search hr { border: 0; border-top: 1px solid var(--color-border); margin: 20px 0; }
-body.toybox-theme #local-search .search-result-list { max-height: 55svh; overflow-y: auto; }
+body.toybox-theme #local-search .search-wrap { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+body.toybox-theme #local-search #local-search-results { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 body.toybox-theme #local-search .local-search-hit-item { padding: 16px 0; border-bottom: 1px solid var(--color-border); }
 body.toybox-theme #local-search .search-result-title { font-size: 17px; color: var(--color-ink); }
 body.toybox-theme #local-search .search-result { margin: 8px 0 0; font-size: 14px; color: var(--color-muted); }
 body.toybox-theme #local-search .search-keyword { color: var(--accent-primary); background: transparent; }
 body.toybox-theme #local-search .search-result-stats, body.toybox-theme #loading-database { margin-top: 16px; color: var(--color-muted); font-size: 13px; }
-#search-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0; color: var(--accent-primary); font-size: 14px; }
+#search-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 0; color: var(--accent-primary); font-size: 14px; }
 #search-error[hidden], #loading-database[hidden] { display: none; }
-#local-search .search-dialog.is-open { display: block; animation: search-appear var(--motion-fast) var(--ease-out); }
+#local-search .search-dialog.is-open { display: flex; animation: search-appear var(--motion-fast) var(--ease-out); }
 #local-search .search-dialog.is-closing { pointer-events: none; animation: search-leave var(--motion-fast) var(--ease-in) forwards; }
 /* The dialog is centred with translateX(-50%), so both keyframes keep it. */
 @keyframes search-appear { from { opacity: 0; transform: translate(-50%, 8px) scale(.98); } }
 @keyframes search-leave { to { opacity: 0; transform: translate(-50%, 8px) scale(.98); } }
+/* Too short to split (phones held sideways): the whole dialog scrolls instead of a sliver of results. */
+@media (max-height: 500px) {
+  body.toybox-theme #local-search .search-dialog { top: 8px; max-height: calc(100vh - 16px); max-height: calc(100svh - 16px); }
+  body.toybox-theme #local-search .search-wrap, body.toybox-theme #local-search #local-search-results { flex: none; }
+}
 /* iOS Safari and WeChat zoom into a focused control set under 16px and never zoom back out.
    Every touch device gets 16px controls (any-pointer also covers iPads with a trackpad);
    mouse-only screens keep the denser sizes. */
