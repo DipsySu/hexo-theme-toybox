@@ -30,21 +30,27 @@ class LocalSearch {
     })
   }
 
+  // Lower-case without changing the length: 'İ'.toLowerCase() is two code units,
+  // which would shift every hit after it away from the original text.
+  static fold (value) {
+    return String(value).replace(/İ/g, 'i').toLowerCase()
+  }
+
   getIndexByWord (words, text, caseSensitive = false) {
     const index = []
     const included = new Set()
 
     if (!caseSensitive) {
-      text = text.toLowerCase()
+      text = LocalSearch.fold(text)
     }
     words.forEach(word => {
+      if (!caseSensitive) {
+        word = LocalSearch.fold(word)
+      }
       const wordLen = word.length
       if (wordLen === 0) return
       let startPosition = 0
       let position = -1
-      if (!caseSensitive) {
-        word = word.toLowerCase()
-      }
       while ((position = text.indexOf(word, startPosition)) > -1) {
         index.push({ position, word })
         included.add(word)
@@ -112,8 +118,8 @@ class LocalSearch {
 
   getResultItems (keywords) {
     const resultItems = []
-    // Entries carry lower-cased copies, so only the keywords need folding here.
-    const words = keywords.map(word => word.toLowerCase())
+    // Entries carry folded copies, so only the keywords need folding here.
+    const words = keywords.map(LocalSearch.fold)
     this.datas.forEach(({ title, content, url, titleLc, contentLc }) => {
       // The number of different keywords included in the article.
       const [indexOfTitle, keysOfTitle] = this.getIndexByWord(words, titleLc, true)
@@ -128,12 +134,16 @@ class LocalSearch {
 
       let slicesOfContent = []
       while (indexOfContent.length !== 0) {
+        const remaining = indexOfContent.length
         const item = indexOfContent[0]
         const { position } = item
         // Cut out 120 characters. The maxlength of .search-input is 80.
         const start = Math.max(0, position - 20)
         const end = Math.min(content.length, position + 100)
-        slicesOfContent.push(this.mergeIntoSlice(start, end, indexOfContent))
+        const slice = this.mergeIntoSlice(start, end, indexOfContent)
+        // Every pass must consume a hit; one that cannot fit its own slice is dropped.
+        if (indexOfContent.length === remaining) indexOfContent.shift()
+        else slicesOfContent.push(slice)
       }
 
       // Sort slices in content by included keywords' count and hits' count
@@ -208,8 +218,8 @@ class LocalSearch {
             title,
             content,
             url: url.href,
-            titleLc: title.toLowerCase(),
-            contentLc: content.toLowerCase()
+            titleLc: LocalSearch.fold(title),
+            contentLc: LocalSearch.fold(content)
           }
         }).filter(Boolean)
         this.isfetched = true
@@ -281,7 +291,7 @@ class LocalSearch {
 
   const inputEventFunction = () => {
     if (!localSearch.isfetched) return
-    const searchText = input.value.trim().toLowerCase()
+    const searchText = LocalSearch.fold(input.value.trim())
     const keywords = searchText.split(/[-\s]+/)
     const container = document.getElementById('local-search-results')
     let resultItems = []

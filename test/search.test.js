@@ -10,7 +10,14 @@ function searchFixture(fetch) {
   const events = []
   const context = { fetch, Event, AbortController, setTimeout, clearTimeout, URL, location: { origin: 'https://example.test' }, window: { dispatchEvent: event => events.push(event.type) } }
   vm.runInNewContext(source + '\nthis.Search = LocalSearch', context)
-  return { search: new context.Search({ path: '/search.json' }), events }
+  const search = new context.Search({ path: '/search.json' })
+  // Runs a query inside the vm with a watchdog, so a hang fails the test instead of freezing it.
+  const query = keywords => {
+    context.keywords = keywords
+    context.search = search
+    return vm.runInContext('search.getResultItems(keywords)', context, { timeout: 1000 })
+  }
+  return { search, events, query }
 }
 
 test('search retries after a network failure without getting stuck loading', async () => {
@@ -93,4 +100,17 @@ test('search matches any letter case and highlights the original text', async ()
   assert.match(results[0].item, /<mark class="search-keyword">Gradient<\/mark>/)
   assert.match(results[0].item, /Linear<mark class="search-keyword">Gradient<\/mark>/)
   assert.equal(results[0].includedCount, 1)
+})
+
+test('lower-casing that changes length (İ) neither hangs the search nor shifts highlights', async () => {
+  const { search, query } = searchFixture(async () => ({ ok: true, text: async () => JSON.stringify([
+    { title: 'İzmir notes', content: 'İİİ abc', url: '/izmir/' },
+    { title: 'Trip', content: 'Visit İstanbul now', url: '/trip/' }
+  ]) }))
+  await search.fetchData()
+  assert.equal(search.datas[0].contentLc.length, search.datas[0].content.length)
+  assert.equal(query(['abc']).length, 1)
+  const [trip] = query(['İSTANBUL'])
+  assert.match(trip.item, /Visit <mark class="search-keyword">İstanbul<\/mark> now/)
+  assert.match(query(['izmir'])[0].item, /<mark class="search-keyword">İzmir<\/mark> notes/)
 })
