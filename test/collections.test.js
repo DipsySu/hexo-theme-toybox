@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const vm = require('node:vm')
-const { compile, loadHexo, read } = require('./helpers')
+const { compile, loadHexo, read, section } = require('./helpers')
 
 const { helpers } = loadHexo('scripts/helpers/collections.js')
 const collectionUi = read('source/js/collection-ui.js')
@@ -371,8 +371,7 @@ test('destination pickers commit keyboard steps on Enter and retain native point
     options: destinations.map(value => ({ value })),
     get value () { return destinations[this.selectedIndex] },
     set value (value) { this.selectedIndex = destinations.indexOf(value) },
-    addEventListener (event, callback) { this.listeners[event] = callback },
-    closest () { return null }
+    addEventListener (event, callback) { this.listeners[event] = callback }
   }
   const runtime = {
     document: { readyState: 'complete', querySelectorAll: selector => selector === 'select[data-toybox-destination]' ? [select] : [] },
@@ -398,4 +397,14 @@ test('destination pickers commit keyboard steps on Enter and retain native point
   select.value = destinations[2]
   select.listeners.change()
   assert.deepEqual(assigned, [destinations[1], destinations[2]])
+})
+
+test('the mobile rail shows its picker from the first paint, not once the script has run', () => {
+  const mobile = section('source/css/toybox-theme.css', '@media (max-width: 900px) {', '\n}\n')
+  assert.match(mobile, /html\.toybox-js \.toybox-collection-view \.toybox-rail-list { display: none; }/)
+  assert.match(mobile, /html\.toybox-js \.toybox-collection-view \.toybox-rail-picker { display: block;/)
+  assert.doesNotMatch(read('source/css/toybox-theme.css') + collectionUi, /is-enhanced/)
+  assert.match(read('layout/includes/head.pug'), /^script document\.documentElement\.classList\.add\('toybox-js'\)$/m)
+  // Until collection-ui.js binds it the select cannot navigate, so it is rendered disabled.
+  assert.match(read('layout/includes/collection/rail.pug'), /select#toybox-rail-select\(data-toybox-destination disabled\)/)
 })

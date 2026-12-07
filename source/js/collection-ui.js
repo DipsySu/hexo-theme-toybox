@@ -129,8 +129,6 @@
     })
     window.addEventListener('pageshow', function () { select.value = initial })
     select.disabled = false
-    var rail = select.closest('.toybox-collection-rail')
-    if (rail) rail.classList.add('is-enhanced')
   }
 
   function initialize () {

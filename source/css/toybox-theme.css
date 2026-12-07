@@ -168,8 +168,10 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
   .toybox-collection-view .toybox-rail-list { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; border-left: 0; }
   .toybox-collection-view .toybox-rail-link { margin: 0; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 6px; }
   .toybox-collection-view .toybox-rail-link.is-current { border-color: var(--accent-primary); }
-  .toybox-collection-view .toybox-collection-rail.is-enhanced .toybox-rail-list { display: none; }
-  .toybox-collection-view .toybox-collection-rail.is-enhanced .toybox-rail-picker { display: block; flex: 1 1 240px; }
+  /* Swapped before first paint (head.pug sets toybox-js), not after collection-ui.js runs, so the
+     content below does not jump up; the select stays disabled until the script binds it. */
+  html.toybox-js .toybox-collection-view .toybox-rail-list { display: none; }
+  html.toybox-js .toybox-collection-view .toybox-rail-picker { display: block; flex: 1 1 240px; }
 }
 @media (max-width: 680px) {
   body.toybox-theme #page-site-info.toybox-collection-head #site-title { font-size: 24px; }
