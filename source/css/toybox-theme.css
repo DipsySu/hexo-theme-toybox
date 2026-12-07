@@ -4,6 +4,8 @@ body.toybox-theme * { box-sizing: border-box; letter-spacing: 0; }
 body.toybox-theme a { color: inherit; text-decoration: none; }
 body.toybox-theme a:hover { color: var(--accent-primary); }
 body.toybox-theme :focus-visible { outline: 3px solid var(--accent-secondary); outline-offset: 4px; }
+/* Scrolling and clipping boxes cut off anything drawn outside them, so their rings sit inside the control. */
+body.toybox-theme .toybox-collection-nav :focus-visible, body.toybox-theme .toybox-collection-rail :focus-visible, body.toybox-theme #card-toc .toc-content :focus-visible, body.toybox-theme #local-search .search-result-list :focus-visible, body.toybox-theme .highlight-tools :focus-visible { outline-offset: -3px; }
 /* The key-cap reset skips Fancybox's own buttons (f-button, f-thumbs__slide__button). `body` plus the
    attribute test keeps the old body.toybox-theme button specificity, so component rules still win. */
 body button:not([class^='f-']) { min-height: 44px; border: 1px solid var(--color-border); border-radius: 6px; padding: 8px 14px; background: var(--color-surface); box-shadow: var(--shadow-control); color: var(--color-ink); cursor: pointer; font: inherit; transition: background var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out); }
