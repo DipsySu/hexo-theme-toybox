@@ -9,13 +9,19 @@
   var COMPLETE_PROGRESS = 98
   var WRITE_DELAY = 1000
   var RESTORE_WAIT = 1500
+  // After the jump, late images keep moving the saved spot: follow them until
+  // the layout has been quiet this long, or the limit passes.
+  var SETTLE_QUIET = 1000
+  var SETTLE_LIMIT = 3000
+  var BLOCK_LIMIT = 100000
   var COMPLETION_TTL = 30 * 60 * 1000
   var TEXT_LIMIT = 160
   var RESUME_HASH = '#toybox-resume'
   var IMAGE_PATH = /\.(?:avif|gif|jpe?g|png|svg|webp)$/i
   var CONTROL_CHARS = /[\u0000-\u001f\u007f]/
-  var INTERRUPT_EVENTS = ['wheel', 'touchstart', 'keydown']
-  var NAVIGATION_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Spacebar']
+  var INTERRUPT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+  // Keys that move the page or focus; others (shortcuts, typing) keep the restore.
+  var NAVIGATION_KEYS = ['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End', ' ', 'Spacebar', 'Tab', 'Enter']
 
   var reading = null
   var pending = null
@@ -47,6 +53,10 @@
 
   function isNumberBetween(value, min, max) {
     return typeof value === 'number' && isFinite(value) && value >= min && value <= max
+  }
+
+  function isIntegerBetween(value, min, max) {
+    return isNumberBetween(value, min, max) && Math.floor(value) === value
   }
 
   function validAnchor(id) {
@@ -112,6 +122,12 @@
       record.anchorId = value.anchorId
       record.anchorRatio = value.anchorRatio
     }
+    if (value.blockIndex !== undefined) {
+      if (!isIntegerBetween(value.blockCount, 1, BLOCK_LIMIT) || !isIntegerBetween(value.blockIndex, 0, value.blockCount - 1) || !isNumberBetween(value.blockRatio, 0, 1)) return null
+      record.blockIndex = value.blockIndex
+      record.blockRatio = value.blockRatio
+      record.blockCount = value.blockCount
+    }
     return record
   }
 
@@ -147,7 +163,8 @@
   }
 
   // Position is stored as heading + fraction of that section so it survives
-  // font, viewport and image layout changes better than a pixel offset.
+  // font, viewport and image layout changes better than a pixel offset; the
+  // finer block anchor below is preferred while the article is unchanged.
   function sectionPosition(article) {
     var line = readingLine()
     var headings = headingsOf(article)
@@ -167,9 +184,44 @@
     return { anchorId: headings[current].id, anchorRatio: Math.round(ratio * 10000) / 10000 }
   }
 
+  function blocksOf(article) {
+    return article.children ? Array.prototype.slice.call(article.children) : []
+  }
+
+  // Hidden blocks (display: none) report an empty box.
+  function shown(box) {
+    return box.width > 0 || box.height > 0
+  }
+
+  // The top-level block (paragraph, figure, code...) under the reading line
+  // and the fraction of it above the line. Unlike a heading section, a block
+  // keeps its meaning while images elsewhere in the article are still loading.
+  function blockPosition(article) {
+    var line = readingLine()
+    var blocks = blocksOf(article)
+    var current = -1
+    var box = null
+    for (var index = 0; index < blocks.length; index++) {
+      var next = blocks[index].getBoundingClientRect()
+      if (!shown(next)) continue
+      if (next.top > line) break
+      current = index
+      box = next
+    }
+    if (current < 0) return null
+    var ratio = box.height > 0 ? Math.max(0, Math.min(1, (line - box.top) / box.height)) : 0
+    return { blockIndex: current, blockRatio: Math.round(ratio * 10000) / 10000, blockCount: blocks.length }
+  }
+
   function restoreTop(article, saved) {
     var scrollY = window.pageYOffset || window.scrollY || 0
     var line = readingLine()
+    // The block anchor holds only while the article has the same blocks.
+    if (saved.blockIndex !== undefined) {
+      var blocks = blocksOf(article)
+      var box = blocks.length === saved.blockCount ? blocks[saved.blockIndex].getBoundingClientRect() : null
+      if (box && shown(box)) return scrollY + box.top + box.height * saved.blockRatio - line
+    }
     if (saved.anchorId) {
       var headings = headingsOf(article)
       for (var index = 0; index < headings.length; index++) {
@@ -208,10 +260,17 @@
     var state = next.state
     var record = { version: VERSION, path: state.path, title: state.title, progress: next.progress, updatedAt: Date.now() }
     if (state.cover) record.cover = state.cover
-    var position = state.article.isConnected === false ? null : sectionPosition(state.article)
-    if (position) {
-      record.anchorId = position.anchorId
-      record.anchorRatio = position.anchorRatio
+    var connected = state.article.isConnected !== false
+    var section = connected ? sectionPosition(state.article) : null
+    if (section) {
+      record.anchorId = section.anchorId
+      record.anchorRatio = section.anchorRatio
+    }
+    var block = connected ? blockPosition(state.article) : null
+    if (block) {
+      record.blockIndex = block.blockIndex
+      record.blockRatio = block.blockRatio
+      record.blockCount = block.blockCount
     }
     record = validRecord(record)
     if (record) writeSave(record)
@@ -224,8 +283,11 @@
     } catch (error) {}
   }
 
-  // One restore attempt per explicit resume link: wait for fonts (bounded),
-  // then scroll once. Any reader input cancels the pending jump.
+  // One restore per explicit resume link: wait for fonts (bounded) and jump,
+  // then follow the saved spot while late images resize the page, until the
+  // layout has been quiet for SETTLE_QUIET, SETTLE_LIMIT passes or the reader
+  // takes over. trackProgress ignores progress until then. Without
+  // ResizeObserver it jumps once.
   function restore(state) {
     var saved = readSave()
     if (!saved || normPath(saved.path) !== normPath(state.path)) {
@@ -234,14 +296,23 @@
     }
 
     var done = false
-    var settled = false
+    var started = false
+    var jumped = false
+    var frame = 0
+    var observer = null
     var waitTimer = 0
+    var quietTimer = 0
+    var limitTimer = 0
     state.restoring = true
 
     function finish() {
       if (done) return
       done = true
       window.clearTimeout(waitTimer)
+      window.clearTimeout(quietTimer)
+      window.clearTimeout(limitTimer)
+      if (frame) window.cancelAnimationFrame(frame)
+      if (observer) observer.disconnect()
       INTERRUPT_EVENTS.forEach(function (type) {
         window.removeEventListener(type, interrupt, true)
       })
@@ -256,18 +327,45 @@
     }
 
     function apply() {
+      frame = 0
       if (done) return
-      if (reading === state && state.article.isConnected !== false && window.location.hash === RESUME_HASH && normPath(window.location.pathname) === normPath(state.path)) {
-        var top = restoreTop(state.article, saved)
-        if (isFinite(top)) window.scrollTo({ top: Math.max(0, Math.round(top)), left: 0, behavior: 'auto' })
+      // The reader left the article, or followed another link before the jump.
+      // The marker goes with the jump: scripts may rewrite the hash afterwards
+      // (anchor.auto_update) without the reader doing anything.
+      if (reading !== state || state.article.isConnected === false || normPath(window.location.pathname) !== normPath(state.path) || (!jumped && window.location.hash !== RESUME_HASH)) return finish()
+      var top = restoreTop(state.article, saved)
+      if (isFinite(top)) window.scrollTo({ top: Math.max(0, Math.round(top)), left: 0, behavior: 'auto' })
+      if (!jumped) {
+        jumped = true
+        clearMarker()
       }
-      finish()
+      if (!observer) return finish()
+      window.clearTimeout(quietTimer)
+      quietTimer = window.setTimeout(finish, SETTLE_QUIET)
+    }
+
+    function schedule() {
+      if (started && !done && !frame) frame = window.requestAnimationFrame(apply)
+    }
+
+    // Images loading in or above the article resize it, or the page around it.
+    function follow() {
+      if (typeof window.ResizeObserver !== 'function') return
+      try {
+        observer = new window.ResizeObserver(schedule)
+        observer.observe(state.article)
+        if (document.body) observer.observe(document.body)
+        limitTimer = window.setTimeout(finish, SETTLE_LIMIT)
+      } catch (error) {
+        observer = null
+      }
     }
 
     function layoutReady() {
-      if (settled || done) return
-      settled = true
-      window.requestAnimationFrame(apply)
+      if (started || done) return
+      started = true
+      follow()
+      schedule()
     }
 
     INTERRUPT_EVENTS.forEach(function (type) {
