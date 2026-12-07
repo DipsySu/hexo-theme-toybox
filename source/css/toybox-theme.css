@@ -253,7 +253,7 @@ body.toybox-post #article-container .highlight-tools { min-height: 44px; height:
 body.toybox-post #article-container .highlight-tools button { width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; font-size: 14px; }
 body.toybox-post #article-container .highlight-tools .expand { left: 0; }
 body.toybox-post #article-container .highlight-tools .copy-button { right: 0; }
-body.toybox-post #article-container .highlight-tools .copy-notice { right: 48px; }
+body.toybox-post #article-container .highlight-tools .copy-notice { right: 48px; pointer-events: none; transition: opacity var(--motion-fast) var(--ease-out); }
 body.toybox-post #article-container .highlight-tools .expand + .code-lang { left: 44px; }
 body.toybox-post #article-container .highlight { --hl-color: var(--color-ink); --hl-bg: var(--color-surface-soft); --hlnumber-bg: var(--color-surface-soft); --hlnumber-color: var(--color-muted); --reader-code-keyword: #a32954; --reader-code-string: #256640; --reader-code-number: #825910; background: var(--hl-bg); color: var(--hl-color); }
 body.toybox-post #article-container .highlight :is(.comment,.quote,.token.comment) { color: var(--color-muted); }

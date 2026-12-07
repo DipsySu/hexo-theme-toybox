@@ -446,6 +446,80 @@ test('btf.relativeDate converts the stamps under a root, keeps old dates and rel
   assert.doesNotMatch(read('source/css/_layout/head.styl') + read('layout/includes/head/noscript.pug'), /\btime\b/, 'dates are never hidden while waiting for scripts')
 })
 
+function copyRuntime({ clipboard, exec = true } = {}) {
+  const timers = clock()
+  const { settings } = settingsRuntime()
+  settings.applyLocale('en', false)
+  const figureClasses = classList()
+  const reads = []
+  const execs = []
+  const node = { get innerText () { reads.push(figureClasses.contains('copy-true')); return 'let a = 1\nlet b = 2' } }
+  const figure = { classList: figureClasses, querySelector: selector => selector === 'table .code pre' ? node : null }
+  const notice = { textContent: '', style: {} }
+  const selection = { ranges: [], removeAllRanges () { this.ranges = [] }, addRange (range) { this.ranges.push(range) } }
+  const context = Object.assign({
+    isPrismjs: false,
+    GLOBAL_CONFIG: { copy: { success: '复制成功', noSupport: '浏览器不支持' } },
+    navigator: clipboard ? { clipboard } : {},
+    ToyboxSettings: settings,
+    getSelection: () => selection,
+    document: {
+      createRange: () => ({ selectNodeContents (target) { this.target = target } }),
+      execCommand: command => {
+        execs.push({ command, shown: figureClasses.contains('copy-true'), selected: selection.ranges[0].target === node })
+        return exec
+      }
+    }
+  }, timers.globals)
+  context.window = context
+  const tools = evaluate(section('source/js/main.js', '    // Copy feedback says', '    const highlightShrinkFn'), context, '({ copyCode, showCopyNotice })')
+  const click = async () => tools.showCopyNotice(notice, await tools.copyCode(figure))
+  return { click, context, execs, figureClasses, notice, reads, timers }
+}
+
+test('code copy reports success only when the copy worked, in the picked language', async () => {
+  const written = []
+  const page = copyRuntime({ clipboard: { writeText: text => { written.push(text); return Promise.resolve() } } })
+  await page.click()
+  assert.deepEqual(written, ['let a = 1\nlet b = 2'])
+  assert.deepEqual(page.reads, [true], 'collapsed code is rendered while it is read')
+  assert.equal(page.figureClasses.contains('copy-true'), false)
+  assert.equal(page.notice.textContent, '', 'emptied first so a repeated message is announced again')
+  page.timers.frame()
+  assert.equal(page.notice.textContent, 'Copied')
+  assert.equal(page.notice.style.opacity, 1)
+
+  page.timers.advance(1000)
+  await page.click()
+  page.timers.frame()
+  page.timers.advance(1000)
+  assert.equal(page.notice.style.opacity, 1, 'a second click restarts the timer instead of hiding early')
+  page.timers.advance(200)
+  assert.equal(page.notice.style.opacity, 0)
+
+  const denied = copyRuntime({ clipboard: { writeText: () => Promise.reject(new Error('denied')) } })
+  await denied.click()
+  denied.timers.frame()
+  assert.deepEqual(denied.execs, [{ command: 'copy', shown: true, selected: true }], 'a rejected clipboard write falls back to execCommand')
+  assert.equal(denied.notice.textContent, 'Copied')
+
+  const failing = copyRuntime({ exec: false })
+  await failing.click()
+  failing.timers.frame()
+  assert.equal(failing.notice.textContent, 'Copy failed', 'execCommand returning false is a failure')
+  assert.equal(failing.notice.style.opacity, 1, 'the failure is visible')
+  failing.timers.advance(2400)
+  assert.equal(failing.notice.style.opacity, 0)
+
+  const legacy = copyRuntime({ exec: false })
+  legacy.context.ToyboxSettings = undefined
+  await legacy.click()
+  legacy.timers.frame()
+  assert.equal(legacy.notice.textContent, '浏览器不支持', 'GLOBAL_CONFIG.copy is the fallback without toybox-settings.js')
+
+  assert.match(read('source/js/main.js'), /highlightCopyFn\(this, e\.target\)/)
+})
+
 test('printing loads every lazy image first and restores lazy loading afterwards', () => {
   const listeners = {}
   const image = (name, loading) => ({ name, attributes: { loading }, setAttribute (key, value) { this.attributes[key] = value } })

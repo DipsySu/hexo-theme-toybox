@@ -70,31 +70,50 @@ document.addEventListener('DOMContentLoaded', function () {
     const highlightShrinkEle = isHighlightShrink !== undefined ? `<button type="button" class="fas fa-angle-down expand ${highlightShrinkClass}" aria-label="展开或收起代码" title="展开或收起代码" data-toybox-i18n-title="post.toggleCode" data-toybox-i18n-aria="post.toggleCode" aria-expanded="${isHighlightShrink !== true}"></button>` : ''
     const highlightCopyEle = highlightCopy ? '<div class="copy-notice" role="status"></div><button type="button" class="fas fa-copy copy-button" aria-label="复制代码" title="复制代码" data-toybox-i18n-title="post.copyCode" data-toybox-i18n-aria="post.copyCode"></button>' : ''
 
-    const copy = ctx => {
-      if (document.queryCommandSupported && document.queryCommandSupported('copy')) {
-        document.execCommand('copy')
-        const prevEle = ctx.previousElementSibling
-        prevEle.textContent = GLOBAL_CONFIG.copy.success
-        prevEle.style.opacity = 1
-        setTimeout(() => { prevEle.style.opacity = 0 }, 700)
-      } else {
-        ctx.previousElementSibling.textContent = GLOBAL_CONFIG.copy.noSupport
+    // Copy feedback says "copied" only when the copy worked: the clipboard API
+    // first, execCommand as the fallback. The notice is emptied and refilled on
+    // the next frame so screen readers announce a repeat, each click restarts
+    // its timer, and the text follows the language picker.
+    const copyCode = $figure => {
+      const node = $figure.querySelector(isPrismjs ? 'pre code' : 'table .code pre')
+      if (!node) return Promise.resolve(false)
+      // copy-true (highlight.styl) renders collapsed code while it is read.
+      const whileShown = read => {
+        $figure.classList.add('copy-true')
+        try { return read() } finally { $figure.classList.remove('copy-true') }
       }
+      const execCopy = () => whileShown(() => {
+        const selection = window.getSelection()
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        selection.removeAllRanges()
+        selection.addRange(range)
+        let ok = false
+        try { ok = document.execCommand('copy') } catch (error) {}
+        selection.removeAllRanges()
+        return ok
+      })
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(whileShown(() => node.innerText)).then(() => true, execCopy)
+      }
+      return Promise.resolve(execCopy())
+    }
+
+    const showCopyNotice = (notice, ok) => {
+      const settings = window.ToyboxSettings
+      const text = settings ? settings.t(ok ? 'post.copied' : 'post.copyFailed') : GLOBAL_CONFIG.copy[ok ? 'success' : 'noSupport']
+      clearTimeout(notice.toyboxTimer)
+      notice.textContent = ''
+      window.requestAnimationFrame(() => {
+        notice.textContent = text
+        notice.style.opacity = 1
+      })
+      notice.toyboxTimer = setTimeout(() => { notice.style.opacity = 0 }, ok ? 1200 : 2400)
     }
 
     // click events
-    const highlightCopyFn = (ele) => {
-      const $buttonParent = ele.parentNode
-      $buttonParent.classList.add('copy-true')
-      const selection = window.getSelection()
-      const range = document.createRange()
-      const preCodeSelector = isPrismjs ? 'pre code' : 'table .code pre'
-      range.selectNodeContents($buttonParent.querySelectorAll(`${preCodeSelector}`)[0])
-      selection.removeAllRanges()
-      selection.addRange(range)
-      copy(ele.lastChild)
-      selection.removeAllRanges()
-      $buttonParent.classList.remove('copy-true')
+    const highlightCopyFn = (ele, button) => {
+      copyCode(ele.parentNode).then(ok => showCopyNotice(button.previousElementSibling, ok))
     }
 
     const highlightShrinkFn = (ele) => {
@@ -111,7 +130,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const highlightToolsFn = function (e) {
       const $target = e.target.classList
       if ($target.contains('expand')) highlightShrinkFn(this)
-      else if ($target.contains('copy-button')) highlightCopyFn(this)
+      else if ($target.contains('copy-button')) highlightCopyFn(this, e.target)
     }
 
     const expandCode = function () {
