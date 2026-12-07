@@ -28,6 +28,25 @@ test('articles without contents or reading mode omit unavailable controls', () =
   assert.match(html, /<p>Body<\/p>/)
 })
 
+test('article headers without sleeve art are marked coverless without :has()', () => {
+  const header = page => compile('layout/includes/header/post-info.pug')({
+    page: { title: 'Title', categories: { data: [] }, content: '', ...page },
+    theme: { post_edit: { enable: false }, post_meta: { post: { date_type: false, categories: false } }, wordcount: { enable: false }, busuanzi: { page_pv: false } },
+    url_for: value => value,
+    toybox_cover: page => page.cover,
+    toybox_text: key => key,
+    _p: key => key
+  })
+  assert.match(header({ cover: false }), /<div class="is-coverless" id="post-info">/)
+  assert.match(header({ cover: '#46bfce' }), /<div class="is-coverless" id="post-info">/)
+  const covered = header({ cover: '/img/sleeve.png', cover_type: 'img' })
+  assert.match(covered, /<div id="post-info">/)
+  assert.match(covered, /class="pixel-article-sleeve-art" src="\/img\/sleeve\.png"/)
+  const css = read('source/css/toybox-theme.css')
+  assert.doesNotMatch(css, /#post-info:not\(:has\(/)
+  assert.match(css, /#post-info\.is-coverless > #post-meta \{ grid-column: 1 \/ -1; \}/)
+})
+
 test('post navigation is distinct from library pagination and honors the project root', () => {
   const html = compile('layout/includes/pagination.pug')({ is_post: () => true, theme: { post_pagination: 1 }, page: { prev: { title: 'Previous', path: 'prev/' }, next: { title: 'Next', path: 'next/' } }, url_for: value => '/project/' + value })
   assert.match(html, /data-toybox-i18n="post.previous"/)

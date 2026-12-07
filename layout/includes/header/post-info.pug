@@ -1,6 +1,7 @@
 include ../mixins/post-meta.pug
 
-#post-info
+//- is-coverless (same test as the sleeve art below) gives the title and meta the whole row without :has().
+#post-info(class=page.cover && page.cover_type === 'img' ? false : 'is-coverless')
   a.toybox-post-back(href=url_for('/'))
     i.fas.fa-arrow-left(aria-hidden='true')
     span(data-toybox-i18n='home.library') 文章库

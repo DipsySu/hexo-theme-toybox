@@ -210,8 +210,9 @@ body.toybox-theme #body-wrap #post-info #post-meta { grid-column: 2; color: var(
 body.toybox-theme #body-wrap #post-info #post-meta a { color: var(--accent-secondary-depth); }
 body.toybox-theme #body-wrap #post-info .meta-secondline > .post-meta-separator:first-child { display: none; }
 body.toybox-theme #body-wrap #post-info .post-meta-pv-cv { display: inline-block; }
-body.toybox-theme #body-wrap #post-info:not(:has(.pixel-article-sleeve-art)) { grid-template-columns: 1fr; }
-body.toybox-theme #body-wrap #post-info:not(:has(.pixel-article-sleeve-art)) > * { grid-column: 1; }
+body.toybox-theme #body-wrap #post-info.is-coverless { grid-template-columns: minmax(0, 1fr); }
+/* The #post-meta selector outranks the grid-column: 2 rule above, which the > * selector cannot. */
+body.toybox-theme #body-wrap #post-info.is-coverless > *, body.toybox-theme #body-wrap #post-info.is-coverless > #post-meta { grid-column: 1 / -1; }
 body.toybox-post #content-inner.layout { max-width: 1048px; padding-top: 0; transition: none; }
 body.toybox-post #body-wrap.post #content-inner > #post { box-shadow: none; transition: none; }
 .toybox-reader-toolbar { position: sticky; top: var(--reader-nav-height); z-index: 20; display: flex; align-items: center; gap: 16px; min-height: 64px; margin-bottom: 32px; border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
