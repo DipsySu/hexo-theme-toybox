@@ -1,12 +1,3 @@
-// vanilla-lazyload loads async (additional-js.pug) and builds its instance from these
-// options as soon as it arrives, so theme init never waits on the CDN. Anything using
-// window.lazyLoadInstance must tolerate it arriving late, or (CDN blocked) being
-// replaced by btf.lazyloadFallback.
-if (GLOBAL_CONFIG.islazyload) {
-  window.lazyLoadOptions = { elements_selector: 'img', threshold: 0, data_src: 'lazy-src' }
-  window.addEventListener('LazyLoad::Initialized', e => { window.lazyLoadInstance = e.detail.instance }, { once: true })
-}
-
 document.addEventListener('DOMContentLoaded', function () {
   let headerContentWidth, $nav
   let mobileSidebarOpen = false

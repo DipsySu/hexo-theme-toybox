@@ -137,30 +137,13 @@ const btf = {
 
   assets: new Map(),
 
-  /**
-   * Runs when the async vanilla-lazyload script fails (CDN blocked or down):
-   * show the real sources with native lazy loading, and stand in for
-   * window.lazyLoadInstance so later update() calls reveal new images too.
-   */
-  lazyloadFallback: () => {
-    const reveal = () => {
-      document.querySelectorAll('img[data-lazy-src]').forEach(img => {
-        img.loading = 'lazy'
-        img.src = img.dataset.lazySrc
-        img.removeAttribute('data-lazy-src')
-      })
-    }
-    window.lazyLoadInstance = window.lazyLoadInstance || { update: reveal }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', reveal)
-    else reveal()
-  },
-
   loadLightbox: ele => {
     const source = GLOBAL_CONFIG.lightbox
     if (!source || !ele.length) return
 
     ele.forEach(i => {
       if (i.parentNode.tagName !== 'A') {
+        // data-lazy-src only appears in pages cached from before native lazy loading.
         const dataSrc = i.dataset.lazySrc || i.src
         const dataCaption = i.title || i.alt || ''
         btf.wrap(i, 'a', { href: dataSrc, 'data-fancybox': 'gallery', 'data-caption': dataCaption, 'data-thumb': dataSrc })

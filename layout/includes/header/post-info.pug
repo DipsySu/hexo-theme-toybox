@@ -5,7 +5,8 @@ include ../mixins/post-meta.pug
     i.fas.fa-arrow-left(aria-hidden='true')
     span(data-toybox-i18n='home.library') 文章库
   if page.cover && page.cover_type === 'img'
-    img.pixel-article-sleeve-art(src=url_for(toybox_cover(page)) width='168' height='176' alt='')
+    //- Above the fold on every article: an explicit loading keeps the lazyload filter off it.
+    img.pixel-article-sleeve-art(src=url_for(toybox_cover(page)) width='168' height='176' alt='' loading='eager')
   h1.post-title= page.title || _p('no_title')
     if theme.post_edit.enable
       a.post-edit-link(href=theme.post_edit.url + page.source title=_p('post.edit') target="_blank")

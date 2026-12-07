@@ -1,10 +1,6 @@
 div
   script(src=toybox_asset(theme.asset.utils))
   script(src=toybox_asset(theme.asset.main))
-
-  if theme.lazyload.enable
-    script(async src=toybox_asset(theme.asset.lazyload) onerror='btf.lazyloadFallback()')
-
   script(src=toybox_asset('/js/toybox-settings.js'))
   script(src=toybox_asset('/js/toybox-save.js'))
   if toyboxCollectionView
