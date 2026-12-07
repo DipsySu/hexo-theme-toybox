@@ -367,12 +367,17 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
   .pixel-manual-body { grid-template-columns: minmax(0,1fr); }
   .toybox-article-footer { margin-left: 0; }
   body.toybox-post .toybox-reader-toc { display: grid; place-items: center; }
-  /* The contents overlay stays rendered (even with the aside hidden) so it can fade and rise both ways; visibility follows the fade out. */
-  body.toybox-post #card-toc.pixel-manual-index { display: block !important; position: fixed; right: 16px; top: 156px; z-index: 100; width: min(340px, calc(100% - 32px)); padding: 16px; max-height: calc(100svh - 180px); background: var(--color-surface); border: 1px solid var(--color-border); border-top: 3px solid var(--accent-secondary); border-radius: 6px; box-shadow: var(--shadow-panel); opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(8px); transition: opacity var(--motion-fast) var(--ease-in), transform var(--motion-fast) var(--ease-in), visibility 0s linear var(--motion-fast); }
+  /* The contents overlay stays rendered (even with the aside hidden) so it can fade and rise both ways; visibility follows the fade out.
+     It is a column whose list takes the height left under the headline and scrolls, so zoomed text never runs off the screen. */
+  body.toybox-post #card-toc.pixel-manual-index { display: flex !important; flex-direction: column; position: fixed; right: 16px; top: 156px; z-index: 100; width: min(340px, calc(100% - 32px)); padding: 16px; max-height: calc(100vh - 168px); max-height: calc(100dvh - 168px); background: var(--color-surface); border: 1px solid var(--color-border); border-top: 3px solid var(--accent-secondary); border-radius: 6px; box-shadow: var(--shadow-panel); opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(8px); transition: opacity var(--motion-fast) var(--ease-in), transform var(--motion-fast) var(--ease-in), visibility 0s linear var(--motion-fast); }
   body.toybox-post #card-toc.pixel-manual-index.is-open { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition-timing-function: var(--ease-out); transition-delay: 0s; }
-  body.toybox-post #card-toc .toc-content { max-height: calc(100svh - 264px); }
+  body.toybox-post #card-toc .toc-content { flex: 1 1 auto; min-height: 0; max-height: none; }
   body.toybox-post #card-toc .item-headline { margin-bottom: 8px; }
   body.toybox-post .toybox-toc-close { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; padding: 0; border: 0; box-shadow: none; }
+}
+/* Phones held sideways: the contents overlay uses the full height instead of starting under the toolbar. */
+@media (max-width: 900px) and (max-height: 600px) {
+  body.toybox-post #card-toc.pixel-manual-index { top: 8px; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
 }
 @media (max-width: 680px) {
   body.toybox-theme #page-header #nav { padding: 0 16px; gap: 8px; }

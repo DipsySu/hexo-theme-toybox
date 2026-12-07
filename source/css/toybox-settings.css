@@ -1,9 +1,10 @@
-/* Preferences use the same controls and materials as the navigation. */
+/* Preferences use the same controls and materials as the navigation. The panel scrolls inside the
+   viewport (positionPanel keeps it 12px from the edges) so a phone held sideways reaches every control. */
 #toybox-preferences-panel[hidden] { display: none; }
 /* Grows out of the gear it hangs from; closing stays instant so `hidden` remains the panel's only state. */
 #toybox-preferences-panel:not([hidden]) { transform-origin: top right; animation: toybox-panel-in var(--motion-fast) var(--ease-out); }
 @keyframes toybox-panel-in { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
-#toybox-preferences-panel { position: fixed; top: var(--toybox-preferences-top, 112px); left: var(--toybox-preferences-left, auto); z-index: 115; width: min(400px, calc(100vw - 32px)); padding: 20px; overflow: hidden; border: 1px solid var(--color-border); border-top: 4px solid var(--accent-warning); border-radius: 8px; background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-panel); }
+#toybox-preferences-panel { position: fixed; top: var(--toybox-preferences-top, 112px); left: var(--toybox-preferences-left, auto); z-index: 115; width: min(400px, calc(100vw - 32px)); max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px); padding: 20px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; border: 1px solid var(--color-border); border-top: 4px solid var(--accent-warning); border-radius: 8px; background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-panel); }
 .toybox-preferences-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
 .toybox-preferences-header h2 { margin: 0; font-size: 20px; line-height: 1.4; }
 #toybox-preferences-close { width: 44px; height: 44px; padding: 0; }
