@@ -51,12 +51,34 @@ test('search shares in-flight requests and reuses a successfully parsed index', 
 
 test('search escapes index content and rejects script URLs', async () => {
   const { search } = searchFixture(async () => ({ ok: true, text: async () => JSON.stringify([
-    { title: '<img src=x>', url: '/post/' },
+    { title: '<img src=x>', content: 'An &lt;img onerror&gt; probe', url: '/post/' },
     { title: 'Bad', url: 'javascript:alert(1)' }
   ]) }))
   await search.fetchData()
   assert.equal(search.datas.length, 1)
-  assert.equal(search.datas[0].title, '&lt;img src=x&gt;')
+  assert.equal(search.datas[0].title, '<img src=x>')
+  const [hit] = search.getResultItems(['img'])
+  assert.match(hit.item, /&lt;<mark class="search-keyword">img<\/mark> src=x&gt;/)
+  assert.match(hit.item, /An &lt;<mark class="search-keyword">img<\/mark> onerror&gt; probe/)
+  assert.doesNotMatch(hit.item, /<img/)
+  const [plain] = search.getResultItems(['probe'])
+  assert.match(plain.item, /<span class="search-result-title">&lt;img src=x&gt;<\/span>/)
+})
+
+test('search decodes the HTML index once so code symbols match and entity names do not', async () => {
+  const { search } = searchFixture(async () => ({ ok: true, text: async () => JSON.stringify([
+    { title: 'Shifts &amp; arrows', content: '<p>a &lt;&lt; 2 &amp;&amp; b =&gt; c</p>\n<pre>if (x) &#123; y &#125; &#x2F;&#x2F; done</pre>', url: '/code/' },
+    { title: 'Speech', content: 'He said &quot;hi&quot; &amp;lt;b&amp;gt; &#39;ok&#39;', url: '/speech/' }
+  ]) }))
+  await search.fetchData()
+  assert.equal(search.datas[0].title, 'Shifts & arrows')
+  assert.equal(search.datas[0].content, 'a << 2 && b => c\nif (x) { y } // done')
+  // One decoding pass only: an escaped entity in the article stays visible as written.
+  assert.equal(search.datas[1].content, `He said "hi" &lt;b&gt; 'ok'`)
+  for (const symbol of ['<<', '&&', '=>', '{', '//']) assert.equal(search.getResultItems([symbol]).length, 1, symbol)
+  for (const name of ['quot', '125', '#x2f', 'amp']) assert.equal(search.getResultItems([name]).length, 0, name)
+  assert.match(search.getResultItems(['=>'])[0].item, /b <mark class="search-keyword">=&gt;<\/mark> c/)
+  assert.match(search.getResultItems(['said'])[0].item, /He <mark class="search-keyword">said<\/mark> &quot;hi&quot; &amp;lt;b&amp;gt; &#39;ok&#39;/)
 })
 
 test('search matches any letter case and highlights the original text', async () => {

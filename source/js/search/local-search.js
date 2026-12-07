@@ -7,14 +7,27 @@
 class LocalSearch {
   constructor ({
     path = '',
-    unescape = false,
     top_n_per_article = 1
   }) {
     this.path = path
-    this.unescape = unescape
     this.top_n_per_article = top_n_per_article
     this.isfetched = false
     this.datas = null
+  }
+
+  static escape (value) {
+    return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]))
+  }
+
+  // The index holds HTML text (`&lt;`, `&#123;`, `&#x2F;`...). Decode it once, without
+  // the DOM, so code symbols can be searched and entity names never match.
+  static decode (value) {
+    const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', copy: '©', reg: '®', trade: '™', hellip: '…', mdash: '—', ndash: '–', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»', middot: '·', bull: '•', times: '×', divide: '÷', deg: '°' }
+    return String(value).replace(/&(#\d+|#x[\da-f]+|[a-z]+\d*);/gi, (entity, name) => {
+      if (name[0] !== '#') return Object.prototype.hasOwnProperty.call(named, name) ? named[name] : entity
+      const code = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10)
+      return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : entity
+    })
   }
 
   getIndexByWord (words, text, caseSensitive = false) {
@@ -25,11 +38,6 @@ class LocalSearch {
       text = text.toLowerCase()
     }
     words.forEach(word => {
-      if (this.unescape) {
-        const div = document.createElement('div')
-        div.innerText = word
-        word = div.innerHTML
-      }
       const wordLen = word.length
       if (wordLen === 0) return
       let startPosition = 0
@@ -88,16 +96,17 @@ class LocalSearch {
     }
   }
 
-  // Highlight title and content
+  // Highlight title and content; the index is plain text, so every piece is escaped here.
   highlightKeyword (val, slice) {
+    const escape = LocalSearch.escape
     let result = ''
     let index = slice.start
     for (const { position, length } of slice.hits) {
-      result += val.substring(index, position)
+      result += escape(val.substring(index, position))
       index = position + length
-      result += `<mark class="search-keyword">${val.substr(position, length)}</mark>`
+      result += `<mark class="search-keyword">${escape(val.substring(position, index))}</mark>`
     }
-    result += val.substring(index, slice.end)
+    result += escape(val.substring(index, slice.end))
     return result
   }
 
@@ -115,7 +124,7 @@ class LocalSearch {
       const hitCount = indexOfTitle.length + indexOfContent.length
       if (hitCount === 0) return
 
-      const titleHtml = indexOfTitle.length ? this.highlightKeyword(title, this.mergeIntoSlice(0, title.length, indexOfTitle)) : title
+      const titleHtml = indexOfTitle.length ? this.highlightKeyword(title, this.mergeIntoSlice(0, title.length, indexOfTitle)) : LocalSearch.escape(title)
 
       let slicesOfContent = []
       while (indexOfContent.length !== 0) {
@@ -171,7 +180,6 @@ class LocalSearch {
     window.dispatchEvent(new Event('search:loading'))
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 12000)
-    const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]))
     this.request = fetch(this.path, { signal: controller.signal })
       .then(response => {
         if (!response.ok) throw new Error('Search index unavailable')
@@ -193,8 +201,9 @@ class LocalSearch {
         this.datas = entries.filter(data => data && data.title && data.url).map(data => {
           const url = new URL(data.url, location.origin)
           if (!/^https?:$/.test(url.protocol)) return null
-          const title = escape(String(data.title).trim())
-          const content = escape(String(data.content || '').trim().replace(/<[^>]+>/g, ''))
+          // Plain text from here on: tags are stripped before decoding so `&lt;div&gt;` stays text.
+          const title = LocalSearch.decode(String(data.title)).trim()
+          const content = LocalSearch.decode(String(data.content || '').replace(/<[^>]+>/g, '')).trim()
           return {
             title,
             content,
@@ -261,11 +270,10 @@ class LocalSearch {
 
 ;(() => {
 // Search
-  const { path, top_n_per_article, unescape, languages } = GLOBAL_CONFIG.localSearch
+  const { path, top_n_per_article, languages } = GLOBAL_CONFIG.localSearch
   const localSearch = new LocalSearch({
     path,
-    top_n_per_article,
-    unescape
+    top_n_per_article
   })
 
   const input = document.querySelector('#local-search-input input')
