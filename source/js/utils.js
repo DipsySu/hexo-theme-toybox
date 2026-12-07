@@ -41,6 +41,9 @@ const btf = {
     return dateSuffix.just
   },
 
+  // Scripted scrolling jumps instead of gliding when the reader asks for reduced motion.
+  scrollBehavior: () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
+
   scrollToDest: (pos, time = 500) => {
     const currentPos = window.pageYOffset
     const isNavFixed = document.getElementById('page-header').classList.contains('fixed')

@@ -233,8 +233,12 @@ document.addEventListener('DOMContentLoaded', function () {
           document.body.classList.add('toybox-toc-open')
           window.mobileToc.trigger = trigger
           document.querySelectorAll('[data-reader-action="toc"]').forEach(button => button.setAttribute('aria-expanded', 'true'))
-          const firstLink = $cardToc.querySelector('.toc-link')
-          firstLink && firstLink.focus({ preventScroll: true })
+          // Open on the current section: the box is not followed while the panel is closed.
+          const link = $cardToc.querySelector('.toc-link.active') || $cardToc.querySelector('.toc-link')
+          if (link) {
+            autoScrollToc(link, 'auto')
+            link.focus({ preventScroll: true })
+          }
         },
         close: (restoreFocus = false) => {
           $cardTocLayout.classList.remove('is-open')
@@ -260,15 +264,21 @@ document.addEventListener('DOMContentLoaded', function () {
         }
       })
 
-      autoScrollToc = item => {
-        const activePosition = item.getBoundingClientRect().top
-        const sidebarScrollTop = $cardToc.scrollTop
-        if (activePosition > (document.documentElement.clientHeight - 100)) {
-          $cardToc.scrollTop = sidebarScrollTop + 150
+      // Centre the active entry when it is outside the contents box (null: back to the top).
+      // Measured against the box, not the viewport; scrollIntoView would move the page too.
+      autoScrollToc = (item, behavior = btf.scrollBehavior()) => {
+        if (window.innerWidth <= 900 && !$cardTocLayout.classList.contains('is-open')) return
+        let top = 0
+        if (item) {
+          const box = $cardToc.getBoundingClientRect()
+          const rect = item.getBoundingClientRect()
+          if (rect.top >= box.top && rect.bottom <= box.bottom) return
+          top = $cardToc.scrollTop + rect.top - box.top - ($cardToc.clientHeight - rect.height) / 2
         }
-        if (activePosition < 100) {
-          $cardToc.scrollTop = sidebarScrollTop - 150
-        }
+        top = Math.max(0, top)
+        // Element.scrollTo is missing from pre-2017 engines (old in-app browsers).
+        if ($cardToc.scrollTo) $cardToc.scrollTo({ top, behavior })
+        else $cardToc.scrollTop = top
       }
     }
 
@@ -297,6 +307,7 @@ document.addEventListener('DOMContentLoaded', function () {
         $cardToc.querySelectorAll('.active').forEach(i => { i.classList.remove('active') })
 
         if (currentId === '') {
+          autoScrollToc(null)
           return
         }
 

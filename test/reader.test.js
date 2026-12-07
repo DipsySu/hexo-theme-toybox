@@ -99,11 +99,12 @@ test('highlight tools recognize the configured Highlight.js identifier and expos
 
 test('contents follow the visible heading and clear the active state at the top', () => {
   const active = new Set()
-  const links = ['first', 'second'].map(id => ({ getAttribute: () => '#' + id, classList: { add: () => active.add(id), remove: () => active.delete(id) } }))
+  const followed = []
+  const links = ['first', 'second'].map(id => ({ id, getAttribute: () => '#' + id, classList: { add: () => active.add(id), remove: () => active.delete(id) } }))
   const context = {
     list: [{ id: 'first', top: 500 }, { id: 'second', top: 1200 }], detectItem: '', isToc: true, isExpand: true, isAnchor: false,
     $tocLink: links, $cardToc: { querySelectorAll: () => links }, btf: { getEleTop: node => node.top },
-    window: { getComputedStyle: () => ({ scrollMarginTop: '180px' }) }, setTimeout: fn => fn(), autoScrollToc() {}
+    window: { getComputedStyle: () => ({ scrollMarginTop: '180px' }) }, setTimeout: fn => fn(), autoScrollToc: item => followed.push(item && item.id)
   }
   const find = evaluate(section('source/js/main.js', '    const findHeadPosition = function (top)', '    // main of scroll'), context, 'findHeadPosition')
   find(330)
@@ -112,4 +113,50 @@ test('contents follow the visible heading and clear the active state at the top'
   assert.deepEqual([...active], ['second'])
   find(0)
   assert.equal(active.size, 0)
+  assert.deepEqual(followed, ['first', 'second', null], 'back at the top, the contents box returns to its start')
+})
+
+function contentsBox({ scrollTop = 0, open = false, width = 1200, reduced = false } = {}) {
+  const calls = []
+  const $cardToc = {
+    scrollTop,
+    clientHeight: 400,
+    getBoundingClientRect: () => ({ top: 200, bottom: 600 }),
+    scrollTo: options => calls.push({ ...options })
+  }
+  const context = {
+    $cardToc,
+    $cardTocLayout: { classList: { contains: name => name === 'is-open' && open } },
+    btf: { scrollBehavior: () => reduced ? 'auto' : 'smooth' },
+    window: { innerWidth: width }
+  }
+  const follow = evaluate('var autoScrollToc\n' + section('source/js/main.js', '      autoScrollToc = (item', '\n    }\n\n    // find head position'), context, 'autoScrollToc')
+  const entry = (top, height = 44) => ({ getBoundingClientRect: () => ({ top, bottom: top + height, height }) })
+  return { calls, follow, entry, $cardToc }
+}
+
+test('contents scroll inside their own box, centring an entry that left it in either direction', () => {
+  const box = contentsBox({ scrollTop: 900 })
+  box.follow(box.entry(300))
+  assert.deepEqual(box.calls, [], 'a visible entry is left alone')
+  box.follow(box.entry(-500))
+  assert.deepEqual(box.calls.at(-1), { top: 900 - 700 - 178, behavior: 'smooth' }, 'reading backwards brings the entry back, however far')
+  box.follow(box.entry(2600))
+  assert.deepEqual(box.calls.at(-1), { top: 900 + 2400 - 178, behavior: 'smooth' })
+  box.follow(null)
+  assert.deepEqual(box.calls.at(-1), { top: 0, behavior: 'smooth' })
+
+  const reduced = contentsBox({ scrollTop: 100, reduced: true })
+  reduced.follow(reduced.entry(-50))
+  assert.deepEqual(reduced.calls, [{ top: 0, behavior: 'auto' }], 'never above the top, and no glide with reduced motion')
+})
+
+test('the closed mobile contents panel is not scrolled; opening it catches up', () => {
+  const closed = contentsBox({ width: 600 })
+  closed.follow(closed.entry(2600))
+  assert.deepEqual(closed.calls, [])
+  const open = contentsBox({ width: 600, open: true })
+  open.follow(open.entry(2600), 'auto')
+  assert.equal(open.calls[0].behavior, 'auto')
+  assert.match(section('source/js/main.js', '      window.mobileToc = {', '        close:'), /\.toc-link\.active[\s\S]*autoScrollToc\(link, 'auto'\)[\s\S]*link\.focus/)
 })
