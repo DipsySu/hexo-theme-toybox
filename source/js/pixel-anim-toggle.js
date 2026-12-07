@@ -601,11 +601,16 @@
     window.addEventListener('resize', scheduleReadingProgress, { passive: true })
   }
 
-  function syncAnimButtonState(btn, off) {
+  // With the system reduced-motion setting on, card tilt and CSS transitions
+  // stay reduced whatever the toggle says, so the tooltip mentions it.
+  function syncAnimButtonState(btn, off, reduced) {
     var labelKey = off ? 'rightside.motionOff' : 'rightside.motionOn'
+    var titleKey = off
+      ? (reduced ? 'rightside.motionOffReduced' : 'rightside.motionOff')
+      : (reduced ? 'rightside.motionOnReduced' : 'rightside.motionOn')
     btn.classList.toggle('anim-off', off)
     btn.setAttribute('aria-pressed', String(!off))
-    bindToyboxText(btn, labelKey, null, 'title')
+    bindToyboxText(btn, titleKey, null, 'title')
     bindToyboxText(btn, off ? 'rightside.enableMotion' : 'rightside.disableMotion', null, 'aria-label')
     bindToyboxText(btn.querySelector('.toybox-action-label'), labelKey)
   }
@@ -744,13 +749,24 @@
   }
 
   // Storage can be blocked entirely or refuse writes; the toggle then keeps its choice in memory.
-  function readAnimationOff() {
-    if (animationPreference !== null) return animationPreference === 'off'
+  function storedAnimationPreference() {
+    if (animationPreference !== null) return animationPreference
     try {
-      return window.localStorage.getItem(ANIMATION_KEY) === 'off'
+      return window.localStorage.getItem(ANIMATION_KEY)
     } catch (error) {
-      return false
+      return null
     }
+  }
+
+  function systemReducesMotion() {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  }
+
+  // A stored 'on' or 'off' wins; without one the system setting decides, the
+  // same rule pixel-particles.js and pixel-dino.js apply.
+  function readAnimationOff() {
+    var stored = storedAnimationPreference()
+    return stored === 'off' || (stored !== 'on' && systemReducesMotion())
   }
 
   function writeAnimationPreference(value) {
@@ -766,16 +782,25 @@
   function syncBtn() {
     var b = document.getElementById('pixel-anim-btn')
     if (!b) return
-    syncAnimButtonState(b, readAnimationOff())
+    var refresh = function() { syncAnimButtonState(b, readAnimationOff(), systemReducesMotion()) }
+    refresh()
     if (b.dataset.pixelToggleBound) return
     b.dataset.pixelToggleBound = 'true'
     b.addEventListener('click', function() {
       var wasOff = readAnimationOff()
       writeAnimationPreference(wasOff ? 'on' : 'off')
-      syncAnimButtonState(b, !wasOff)
+      syncAnimButtonState(b, !wasOff, systemReducesMotion())
       window.dispatchEvent(new CustomEvent('pixel-animation-toggle', {
         detail: { enabled: wasOff }
       }))
+    })
+    // Without a stored choice the button follows the system setting live, and
+    // a choice made in another tab shows up here too.
+    var query = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (query && query.addEventListener) query.addEventListener('change', refresh)
+    else if (query && query.addListener) query.addListener(refresh)
+    window.addEventListener('storage', function(event) {
+      if (event.key === ANIMATION_KEY || event.key === null) refresh()
     })
   }
 

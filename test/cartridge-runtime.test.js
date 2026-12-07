@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { CustomEvent, classList, evaluate, loadHexo, section, storage } = require('./helpers')
+const { CustomEvent, classList, evaluate, eventTarget, loadHexo, section, storage } = require('./helpers')
 const ANIM = 'source/js/pixel-anim-toggle.js'
 
 function guard(panels = []) {
@@ -94,21 +94,25 @@ test('sidebar toggles even when browser storage is unavailable', () => {
   assert.equal(pressed, 'false')
 })
 
-function motionToggle(localStorage) {
+function motionToggle(localStorage, reducedMotion) {
   const states = []
+  const titles = []
   const events = []
   let click
   const button = { dataset: {}, addEventListener: (_, handler) => { click = handler } }
+  const media = eventTarget({ matches: Boolean(reducedMotion) })
+  const window = eventTarget({ localStorage, dispatchEvent: event => events.push(event.detail.enabled) })
+  if (reducedMotion !== undefined) window.matchMedia = () => media
   const context = {
     ANIMATION_KEY: 'pixelAnim',
     animationPreference: null,
-    syncAnimButtonState: (_, off) => states.push(off),
+    syncAnimButtonState: (_, off, reduced) => { states.push(off); titles.push(reduced) },
     document: { getElementById: () => button },
-    window: { localStorage, dispatchEvent: event => events.push(event.detail.enabled) },
+    window,
     CustomEvent
   }
-  evaluate(section(ANIM, '  function readAnimationOff()', '  // 把路径归一化'), context, 'syncBtn')()
-  return { states, events, click: () => click() }
+  evaluate(section(ANIM, '  function storedAnimationPreference()', '  // 把路径归一化'), context, 'syncBtn')()
+  return { states, titles, events, media, window, click: () => click() }
 }
 
 test('the motion toggle keeps working when browser storage is blocked', () => {
@@ -127,4 +131,35 @@ test('the motion toggle keeps working when browser storage is blocked', () => {
   toggle.click()
   assert.deepEqual(toggle.states, [true, false])
   assert.equal(local.values.get('pixelAnim'), 'on')
+})
+
+test('without a stored choice the motion toggle follows the system setting', () => {
+  // Reduced motion and nothing stored: the button shows what the sprites do (off),
+  // and one click turns motion on.
+  const local = storage()
+  const toggle = motionToggle(local, true)
+  assert.deepEqual(toggle.states, [true])
+  toggle.click()
+  assert.equal(local.values.get('pixelAnim'), 'on')
+  assert.deepEqual(toggle.states, [true, false])
+  assert.deepEqual(toggle.events, [true])
+  assert.deepEqual(toggle.titles, [true, true])
+
+  // The system setting changes live while nothing is stored, but never overrides a choice.
+  const live = motionToggle(storage(), true)
+  live.media.matches = false
+  live.media.emit('change')
+  assert.deepEqual(live.states, [true, false])
+  assert.deepEqual(live.titles, [true, false])
+  const chosen = motionToggle(storage({ pixelAnim: 'on' }), true)
+  chosen.media.emit('change')
+  assert.deepEqual(chosen.states, [false, false])
+
+  // A choice made in another tab refreshes the button.
+  const shared = storage()
+  const other = motionToggle(shared, false)
+  shared.setItem('pixelAnim', 'off')
+  other.window.emit('storage', { key: 'pixelAnim' })
+  other.window.emit('storage', { key: 'toybox-locale' })
+  assert.deepEqual(other.states, [false, true])
 })
