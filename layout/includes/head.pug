@@ -37,7 +37,8 @@ script.
 
 include ./head/Open_Graph.pug
 !=favicon_tag(theme.favicon || config.favicon)
-link(rel='canonical' href=urlNoIndex(null, config.pretty_urls.trailing_index, config.pretty_urls.trailing_html))
+//- Always the slash form the site's own links use, even when permalinks keep index.html.
+link(rel='canonical' href=urlNoIndex(null, false, config.pretty_urls.trailing_html))
 include ./head/preconnect.pug
 
 if is_home() || toyboxCollectionView
