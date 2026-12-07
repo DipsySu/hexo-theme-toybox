@@ -343,21 +343,26 @@ document.addEventListener('DOMContentLoaded', function () {
   /**
    * Rightside
    */
+  // Keeps the paragraph being read in place across a layout switch. Browser scroll
+  // anchoring is paused meanwhile so the two corrections do not add up.
+  const preservePosition = change => {
+    const article = document.getElementById('article-container')
+    const blocks = article ? Array.from(article.querySelectorAll('p, h1, h2, h3, h4, h5, h6, pre, img')) : []
+    const anchor = blocks.find(node => {
+      const rect = node.getBoundingClientRect()
+      return rect.top >= 180 && rect.top < window.innerHeight
+    }) || blocks.find(node => node.getBoundingClientRect().bottom > 180)
+    const top = anchor && anchor.getBoundingClientRect().top
+    document.body.style.overflowAnchor = 'none'
+    change()
+    if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - top)
+    window.requestAnimationFrame(() => { document.body.style.overflowAnchor = '' })
+  }
+
   const rightSideFn = {
     switchReadMode: (trigger) => { // read-mode
       const $body = document.body
       if ($body.classList.contains('read-mode')) return
-      const preservePosition = change => {
-        const article = document.getElementById('article-container')
-        const blocks = article ? Array.from(article.querySelectorAll('p, h1, h2, h3, h4, h5, h6, pre, img')) : []
-        const anchor = blocks.find(node => {
-          const rect = node.getBoundingClientRect()
-          return rect.top >= 180 && rect.top < window.innerHeight
-        }) || blocks.find(node => node.getBoundingClientRect().bottom > 180)
-        const top = anchor && anchor.getBoundingClientRect().top
-        change()
-        if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - top)
-      }
       window.mobileToc && window.mobileToc.close()
       preservePosition(() => $body.classList.add('read-mode'))
       const newEle = document.createElement('button')
@@ -385,7 +390,7 @@ document.addEventListener('DOMContentLoaded', function () {
     hideAsideBtn: button => { // Hide aside
       const $htmlDom = document.documentElement.classList
       const saveStatus = $htmlDom.contains('hide-aside') ? 'show' : 'hide'
-      $htmlDom.toggle('hide-aside')
+      preservePosition(() => $htmlDom.toggle('hide-aside'))
       try { window.localStorage.setItem('toybox-aside', saveStatus) } catch (error) {}
       button && button.setAttribute('aria-pressed', String(saveStatus === 'hide'))
     },

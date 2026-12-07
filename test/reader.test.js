@@ -69,24 +69,57 @@ test('reading progress is bounded, completes only at the end and skips unchanged
   assert.ok(saves.every(([path, , article]) => path === '/post/' && article))
 })
 
+// preservePosition plus the rightside actions, over a fake page whose anchor
+// paragraph moves with `layout()`.
+function rightsideActions(layout, extra = {}) {
+  const scrolls = []
+  const anchoring = []
+  const frames = []
+  const style = { set overflowAnchor(value) { anchoring.push(value) } }
+  const anchor = { getBoundingClientRect: () => layout() }
+  const body = Object.assign({ style }, extra.body)
+  const context = {
+    document: Object.assign({ body, getElementById: id => id === 'article-container' ? { querySelectorAll: () => [anchor] } : null }, extra.document),
+    window: Object.assign({ innerHeight: 900, scrollBy: (_, offset) => scrolls.push(offset), requestAnimationFrame: fn => frames.push(fn) }, extra.window)
+  }
+  const actions = evaluate(section('source/js/main.js', '  const preservePosition = change => {', '  const rightSideFn = {'), context, '({' + section('source/js/main.js', '    switchReadMode:', '    runMobileToc:') + '})')
+  const flush = () => frames.splice(0).forEach(fn => fn())
+  return { actions, anchoring, flush, scrolls }
+}
+
 test('reading mode preserves the visible paragraph and does not create duplicate exits', () => {
   let reading = false
   let count = 0
   let exit
-  const scrolls = []
-  const anchor = { getBoundingClientRect: () => ({ top: reading ? 200 : 560, bottom: reading ? 300 : 660 }) }
-  const body = { classList: { contains: () => reading, add: () => { reading = true }, remove: () => { reading = false } }, appendChild: () => { count++ } }
   const button = { dataset: {}, setAttribute() {}, focus() {}, addEventListener: (_, handler) => { exit = handler }, removeEventListener() {}, remove: () => { count-- } }
-  const context = { document: { body, getElementById: () => ({ querySelectorAll: () => [anchor] }), createElement: () => button }, window: { innerHeight: 900, scrollBy: (_, offset) => scrolls.push(offset) } }
-  const { switchReadMode } = evaluate('', context, '({' + section('source/js/main.js', '    switchReadMode:', '    scrollToTop:') + '})')
-  switchReadMode()
-  switchReadMode()
+  const page = rightsideActions(() => ({ top: reading ? 200 : 560, bottom: reading ? 300 : 660 }), {
+    body: { classList: { contains: () => reading, add: () => { reading = true }, remove: () => { reading = false } }, appendChild: () => { count++ } },
+    document: { createElement: () => button }
+  })
+  page.actions.switchReadMode()
+  page.actions.switchReadMode()
   assert.equal(count, 1)
   assert.equal(reading, true)
   exit()
   assert.equal(reading, false)
   assert.equal(count, 0)
-  assert.deepEqual(scrolls, [-360, 360])
+  assert.deepEqual(page.scrolls, [-360, 360])
+})
+
+test('the one- and two-column switch keeps the paragraph in place without double-correcting with scroll anchoring', () => {
+  let hidden = false
+  const page = rightsideActions(() => ({ top: hidden ? 320 : 600, bottom: hidden ? 400 : 680 }), {
+    document: { documentElement: { classList: { contains: () => hidden, toggle: () => { hidden = !hidden } } } },
+    window: { localStorage: { setItem() {} } }
+  })
+  page.actions.hideAsideBtn()
+  assert.equal(hidden, true)
+  assert.deepEqual(page.scrolls, [-280])
+  assert.deepEqual(page.anchoring, ['none'], 'browser anchoring is paused while the script corrects')
+  page.flush()
+  assert.deepEqual(page.anchoring, ['none', ''], 'and resumes on the next frame')
+  // Lazy images landing above the reader are absorbed by native scroll anchoring again.
+  assert.doesNotMatch(read('source/css/toybox-theme.css'), /overflow-anchor:\s*none/)
 })
 
 test('highlight tools recognize the configured Highlight.js identifier and expose keyboard buttons', () => {
