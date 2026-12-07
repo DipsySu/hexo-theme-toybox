@@ -453,6 +453,8 @@
   var defaultLocale = themeConfig.locale || 'zh-CN'
   var supportedModes = ['light', 'dark', 'auto']
   var supportedLocales = ['en', 'zh-CN', 'zh-TW']
+  // localStorage keys this runtime (and the pre-paint script) restores.
+  var SYNCED_KEYS = ['toybox-color-mode', 'theme', 'toybox-locale', 'toybox-aside']
   var currentMode = 'auto'
   var currentLocale = 'zh-CN'
   var mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
@@ -574,11 +576,15 @@
     bindLabel(document.getElementById('toybox-preferences-close'), 'settings.close')
     bindLabel(document.getElementById('go-up'), 'rightside.backTop')
     bindLabel(document.getElementById('readmode'), 'rightside.readMode')
-    var asideButton = document.getElementById('hide-aside-btn')
-    bindLabel(asideButton, 'rightside.hideAside')
-    if (asideButton) asideButton.setAttribute('aria-pressed', String(document.documentElement.classList.contains('hide-aside')))
+    bindLabel(document.getElementById('hide-aside-btn'), 'rightside.hideAside')
+    syncAsideButton()
     bindLabel(document.getElementById('mobile-toc-button'), 'rightside.toc')
     bind(document.querySelector('.relatedPosts > .headline span'), 'post.related')
+  }
+
+  function syncAsideButton () {
+    var button = document.getElementById('hide-aside-btn')
+    if (button) button.setAttribute('aria-pressed', String(document.documentElement.classList.contains('hide-aside')))
   }
 
   function markPressed (selector, name, current) {
@@ -702,13 +708,44 @@
     }).observe(document.body, { childList: true, subtree: true })
   }
 
+  function readStored () {
+    return {
+      mode: normalizeMode(storage('getItem', 'toybox-color-mode') || storage('getItem', 'theme') || defaultMode),
+      locale: normalizeLocale(storage('getItem', 'toybox-locale') || defaultLocale),
+      aside: storage('getItem', 'toybox-aside')
+    }
+  }
+
+  // Another tab, or the page's own life before a back/forward cache restore,
+  // may have saved newer preferences: apply only what differs, never write back.
+  function syncFromStorage () {
+    var stored = readStored()
+    var root = document.documentElement
+    if (stored.mode !== currentMode || resolvedMode(stored.mode) !== root.getAttribute('data-theme')) applyColorMode(stored.mode, false)
+    if (stored.locale !== currentLocale) applyLocale(stored.locale, false)
+    // Same rule as the pre-paint script: no saved layout keeps the current one.
+    if (stored.aside && root.classList.contains('hide-aside') !== (stored.aside === 'hide')) {
+      root.classList.toggle('hide-aside', stored.aside === 'hide')
+      syncAsideButton()
+    }
+  }
+
   function initialize () {
-    currentLocale = normalizeLocale(storage('getItem', 'toybox-locale') || defaultLocale)
-    currentMode = normalizeMode(storage('getItem', 'toybox-color-mode') || storage('getItem', 'theme') || defaultMode)
+    var stored = readStored()
+    currentLocale = stored.locale
+    currentMode = stored.mode
     setupPanel()
     applyColorMode(currentMode, false)
     applyLocale(currentLocale, false)
     ready = true
+    // Bound here, not at load: the server-side dictionary loader runs this file
+    // without a DOM (scripts/helpers/collections.js) and never initializes.
+    window.addEventListener('storage', function (event) {
+      if (event.key === null || SYNCED_KEYS.indexOf(event.key) !== -1) syncFromStorage()
+    })
+    window.addEventListener('pageshow', function (event) {
+      if (event.persisted) syncFromStorage()
+    })
     observeDynamicUi()
     // Re-sync chrome labels and pressed states once the other DOMContentLoaded
     // handlers have run.

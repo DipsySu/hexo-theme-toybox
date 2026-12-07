@@ -153,6 +153,8 @@ function settingsRuntime (options = {}) {
   const observers = []
   const bound = options.bound || []
   const elements = options.elements || []
+  // getElementById(id) answers nodes['#' + id], querySelector(selector) answers nodes[selector].
+  const nodes = options.nodes || {}
   const media = eventTarget({ matches: Boolean(options.prefersDark) })
   const root = {
     nodeType: 1,
@@ -170,8 +172,8 @@ function settingsRuntime (options = {}) {
     readyState: 'complete',
     body: {},
     documentElement: root,
-    getElementById: id => { lookups.push(id); return null },
-    querySelector: selector => { lookups.push(selector); return null },
+    getElementById: id => { lookups.push(id); return nodes['#' + id] || null },
+    querySelector: selector => { lookups.push(selector); return nodes[selector] || null },
     querySelectorAll: selector => {
       queries.push(selector)
       return selector === BOUND_SELECTOR ? bound : [root].concat(elements).filter(el => matchesSimple(el, selector))
@@ -197,6 +199,8 @@ function settingsRuntime (options = {}) {
     requestAnimationFrame: options.manualFrames ? callback => frames.push(callback) : callback => callback()
   }
   context.window = context
+  // window events (storage, pageshow): emit them with context.emit(type, event).
+  Object.assign(context, eventTarget())
   vm.runInNewContext(read('source/js/toybox-settings.js'), context, { filename: 'toybox-settings.js' })
   return { attributes, context, events, frames, lookups, media, observers, queries, root, storage: local, settings: context.ToyboxSettings }
 }
