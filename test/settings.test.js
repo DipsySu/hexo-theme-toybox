@@ -203,6 +203,22 @@ test('follows preferences saved by another tab or before a back/forward cache re
   assert.equal(local.values.size, 0)
 })
 
+test('applies the saved locale as soon as the script runs, then initializes at DOMContentLoaded', () => {
+  const heading = boundElement({ toyboxI18n: 'nav.archives' }, null, '归档')
+  const runtime = createRuntime({ readyState: 'loading', storage: { 'toybox-locale': 'zh_tw' }, bound: [heading] })
+  assert.equal(runtime.root.lang, 'zh-TW')
+  assert.equal(heading.textContent, '歸檔')
+  // initialize() waits for the rest of the document.
+  assert.equal(runtime.observers.length, 0)
+  assert.equal(runtime.contentLoaded.length, 1)
+
+  runtime.contentLoaded[0]()
+  assert.equal(runtime.observers.length, 1)
+  assert.equal(runtime.settings.getLocale(), 'zh-TW')
+  assert.equal(heading.textContent, '歸檔')
+  assert.equal(runtime.storage.getItem('toybox-locale'), 'zh_tw')
+})
+
 test('dynamic UI translation only visits newly added elements', () => {
   const runtime = createRuntime({ manualFrames: true, defaultLocale: 'en' })
   const observer = runtime.observers[0]

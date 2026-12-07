@@ -777,6 +777,12 @@
     if (currentMode === 'auto') applyColorMode('auto', false)
   })
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initialize, { once: true })
-  else initialize()
+  if (document.readyState === 'loading') {
+    // This script ends <body>, so nearly all text is parsed: translate it now
+    // rather than after the deferred scripts; initialize() repeats it at
+    // DOMContentLoaded for whatever came later. Skipped without a DOM (the
+    // server-side dictionary loader).
+    if (document.body) applyLocale(readStored().locale, false)
+    document.addEventListener('DOMContentLoaded', initialize, { once: true })
+  } else initialize()
 })()

@@ -22,7 +22,9 @@ meta(name='format-detection' content='telephone=no')
   var toyboxSurface = toyboxPaper ? { light: '#fffefa', dark: '#2d3835' } : { light: '#ffffff', dark: '#242a31' }
 meta(name='theme-color' content=toyboxSurface.light)
 script document.documentElement.classList.add('toybox-js')
-//- Pre-paint mirror of toybox-settings.js initialize()/applyColorMode(), which still runs later; the only restore of the saved aside layout.
+//- Pre-paint mirror of toybox-settings.js initialize()/applyColorMode()/applyLocale(), which still run later.
+//- A saved locale only sets lang here (the text is translated by the runtime); the saved aside
+//- layout is restored only here and re-synced by the runtime when another tab changes it.
 script.
   (function () {
     var root = document.documentElement
@@ -35,6 +37,13 @@ script.
       root.setAttribute('data-theme', dark ? 'dark' : 'light')
       var themeColor = document.querySelector('meta[name="theme-color"]')
       if (themeColor) themeColor.setAttribute('content', dark ? '!{toyboxSurface.dark}' : '!{toyboxSurface.light}')
+      var locale = read('toybox-locale')
+      if (locale) {
+        locale = locale === 'zh_cn' || locale === 'zh-cn' ? 'zh-CN' : locale === 'zh_tw' || locale === 'zh-tw' ? 'zh-TW' : locale
+        if (locale !== 'en' && locale !== 'zh-CN' && locale !== 'zh-TW') locale = 'zh-CN'
+        root.lang = locale
+        root.setAttribute('data-toybox-locale', locale)
+      }
       var aside = read('toybox-aside')
       if (aside) root.classList.toggle('hide-aside', aside === 'hide')
     } catch (error) {}

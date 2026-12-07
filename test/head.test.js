@@ -31,17 +31,14 @@ function themeColorMeta (content) {
   return { content, getAttribute () { return this.content }, setAttribute (key, value) { if (key === 'content') this.content = String(value) } }
 }
 
-function runBootstrap ({ storage: seed = {}, prefersDark = false, configured = 'auto', paper = false, hideAside = false, throws = false, matchMedia = true }) {
+// Runs the pre-paint script against a fake <html> whose server-rendered lang is en-GB.
+function bootstrap ({ storage: seed = {}, prefersDark = false, configured = 'auto', paper = false, hideAside = false, throws = false, matchMedia = true }) {
   const attributes = {}
   const classes = classList(hideAside ? ['hide-aside'] : [])
   const pug = rendered(configured, paper)
   const meta = themeColorMeta(pug.toyboxSurface.light)
-  const context = {
-    document: {
-      documentElement: { classList: classes, setAttribute (key, value) { attributes[key] = String(value) } },
-      querySelector: selector => (selector === THEME_COLOR ? meta : null)
-    }
-  }
+  const root = { lang: 'en-GB', classList: classes, setAttribute (key, value) { attributes[key] = String(value) } }
+  const context = { document: { documentElement: root, querySelector: selector => (selector === THEME_COLOR ? meta : null) } }
   context.window = context
   const local = storage(seed)
   Object.defineProperty(context, 'localStorage', { get () { if (throws) throw new Error('SecurityError'); return local } })
@@ -49,6 +46,11 @@ function runBootstrap ({ storage: seed = {}, prefersDark = false, configured = '
   // Inline each '!{expression}' the way Pug renders it.
   const source = bootstrapSource.replace(/'!\{([^}]+)\}'/g, (_, expression) => JSON.stringify(vm.runInContext(expression, pug)))
   vm.runInNewContext(source, context)
+  return { attributes, classes, meta, root }
+}
+
+function runBootstrap (options) {
+  const { attributes, classes, meta } = bootstrap(options)
   return { theme: attributes['data-theme'], mode: attributes['data-toybox-color-mode'], themeColor: meta.content, hideAside: classes.contains('hide-aside') }
 }
 
@@ -81,6 +83,21 @@ test('pre-paint bootstrap restores the saved reading layout like main.js and nev
 
   assert.deepEqual(runBootstrap({ throws: true, configured: 'dark' }), { theme: 'dark', mode: 'dark', themeColor: SURFACES.cartridge.dark, hideAside: false })
   assert.deepEqual(runBootstrap({ matchMedia: false }), { theme: 'light', mode: 'auto', themeColor: SURFACES.cartridge.light, hideAside: false })
+})
+
+test('pre-paint bootstrap sets lang from a saved locale exactly as toybox-settings.js normalizes it', () => {
+  for (const locale of ['en', 'zh-CN', 'zh-TW', 'zh_cn', 'zh-cn', 'zh_tw', 'zh-tw', 'ZH-TW', 'fr', 'zh-Hant']) {
+    const { attributes, root } = bootstrap({ storage: { 'toybox-locale': locale } })
+    const runtime = settingsRuntime({ storage: { 'toybox-locale': locale } })
+    assert.equal(root.lang, runtime.root.lang, locale)
+    assert.equal(attributes['data-toybox-locale'], runtime.root.dataset.toyboxLocale, locale)
+  }
+  // Nothing saved, or storage blocked: the server-rendered lang stands until the runtime applies the site default.
+  for (const options of [{}, { storage: { 'toybox-locale': '' } }, { throws: true, storage: { 'toybox-locale': 'en' } }]) {
+    const { attributes, root } = bootstrap(options)
+    assert.equal(root.lang, 'en-GB', JSON.stringify(options))
+    assert.equal(attributes['data-toybox-locale'], undefined)
+  }
 })
 
 test('one theme-color meta follows the resolved theme and the live skin surface', () => {

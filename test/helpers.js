@@ -151,6 +151,7 @@ function settingsRuntime (options = {}) {
   const lookups = []
   const queries = []
   const observers = []
+  const contentLoaded = []
   const bound = options.bound || []
   const elements = options.elements || []
   // getElementById(id) answers nodes['#' + id], querySelector(selector) answers nodes[selector].
@@ -169,7 +170,7 @@ function settingsRuntime (options = {}) {
   }
   const document = {
     nodeType: 9,
-    readyState: 'complete',
+    readyState: options.readyState || 'complete',
     body: {},
     documentElement: root,
     getElementById: id => { lookups.push(id); return nodes['#' + id] || null },
@@ -178,7 +179,7 @@ function settingsRuntime (options = {}) {
       queries.push(selector)
       return selector === BOUND_SELECTOR ? bound : [root].concat(elements).filter(el => matchesSimple(el, selector))
     },
-    addEventListener () {},
+    addEventListener: (type, fn) => { if (type === 'DOMContentLoaded') contentLoaded.push(fn) },
     dispatchEvent: event => events.push(event)
   }
   class MutationObserver {
@@ -204,7 +205,7 @@ function settingsRuntime (options = {}) {
   // `surface` maps data-theme to the --color-surface value the styles resolve.
   if (options.surface) context.getComputedStyle = () => ({ getPropertyValue: name => (name === '--color-surface' ? ' ' + (options.surface[attributes['data-theme']] || '') : '') })
   vm.runInNewContext(read('source/js/toybox-settings.js'), context, { filename: 'toybox-settings.js' })
-  return { attributes, context, events, frames, lookups, media, observers, queries, root, storage: local, settings: context.ToyboxSettings }
+  return { attributes, context, contentLoaded, events, frames, lookups, media, observers, queries, root, storage: local, settings: context.ToyboxSettings }
 }
 
 module.exports = { BOUND_SELECTOR, settingsRuntime, root, file, read, compile, walk, section, evaluate, loadHexo, storage, CustomEvent, classList, eventTarget, clock }
