@@ -23,6 +23,8 @@ html(lang=toyboxLang data-theme=toyboxInitialTheme class=htmlClassHideAside)
   head
     include ./head.pug
   body(class=`toybox-theme ${toyboxViewClass}${toyboxCollectionView ? ' toybox-collection-view' : ''}${toyboxPaper ? ' toybox-paper' : ''}`)
+    //- The first Tab stop: past the sidebar, nav, reader toolbar and contents (common.styl).
+    a.toybox-skip-link(href=page.type === '404' ? '#error-wrap' : is_post() ? '#article-container' : '#content-inner' data-toybox-i18n='common.skipToContent')= _p('skip_to_content')
     !=partial('includes/sidebar', {}, {cache: true})
 
     #body-wrap(class=page.type === '404' ? 'error404' : pageType)
@@ -31,7 +33,7 @@ html(lang=toyboxLang data-theme=toyboxInitialTheme class=htmlClassHideAside)
       if page.type === '404'
         include ./404.pug
       else
-        main#content-inner.layout(class=hideAside)
+        main#content-inner.layout(class=hideAside tabindex='-1')
           if body
             div!= body
           else

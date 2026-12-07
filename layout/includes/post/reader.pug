@@ -15,4 +15,4 @@
 .pixel-manual-body(class=!showToc ? 'is-single-page' : '')
   if showToc
     include ./toc.pug
-  article#article-container.post-content!=page.content
+  article#article-container.post-content(tabindex='-1')!=page.content

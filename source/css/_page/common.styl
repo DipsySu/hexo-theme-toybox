@@ -15,3 +15,42 @@
 
   & > div:first-child
     transition: all .3s
+
+// Skip link (layout.pug): off screen until it takes keyboard focus. Moved with a
+// transform, not top, so it never shifts layout.
+body.toybox-theme .toybox-skip-link
+  position: fixed
+  top: 12px
+  left: 12px
+  z-index: 1010
+  display: inline-flex
+  align-items: center
+  min-height: var(--control-min-size)
+  padding: 0 18px
+  border: 2px solid var(--color-ink)
+  border-radius: var(--radius-control)
+  background: var(--color-surface)
+  font-weight: 700
+  line-height: 1.2
+  transform: translateY(-150%)
+  transition: transform var(--motion-fast) var(--ease-out)
+
+  // The shadow only while shown: its blur would reach into view from above.
+  &:focus
+    box-shadow: var(--shadow-panel)
+    transform: none
+
+  @media print
+    display: none
+
+// Skip targets take focus (tabindex -1) only so the next Tab starts inside them;
+// they are not controls, so no ring. Stop below the fixed nav and reader toolbar.
+#content-inner, #article-container, #error-wrap
+  &:focus
+    outline: none
+
+#content-inner, #error-wrap
+  scroll-margin-top: 128px
+
+body.toybox-post #article-container
+  scroll-margin-top: var(--reader-top)
