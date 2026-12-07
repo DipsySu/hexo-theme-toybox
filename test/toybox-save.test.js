@@ -59,8 +59,7 @@ function createRuntime(options = {}) {
   const posts = { querySelector: selector => (selector === '.toybox-resume' ? view.home.mount : null) }
   const title = { textContent: '  <b>Hello</b>\n World ' }
   const cover = createElement()
-  cover.setAttribute('src', 'data:image/gif;base64,placeholder')
-  cover.setAttribute('data-lazy-src', '/blog/img/cover.webp')
+  for (const [name, value] of Object.entries(options.cover || { src: 'data:image/gif;base64,placeholder', 'data-lazy-src': '/blog/img/cover.webp' })) cover.setAttribute(name, value)
   // `blocks` lists the article's top-level children as [offset, height, width = 600]; tests may move them.
   const article = {
     isConnected: true,
@@ -76,6 +75,7 @@ function createRuntime(options = {}) {
     disconnect() { this.targets = [] }
   }
   const document = {
+    baseURI: location.origin + location.pathname,
     body: {},
     fonts: { ready: Promise.resolve() },
     hidden: false,
@@ -275,6 +275,23 @@ test('completing the saved article clears it once and greets one homepage return
   assert.equal(home.events[0].type, 'toybox:reading-complete')
   assert.equal(home.events[0].detail.returned, true)
   assert.equal(home.events[0].detail.path, '/blog/posts/a/')
+})
+
+test('saves relative cover sources (relative_link) as paths inside the site', () => {
+  const cases = [
+    [{ src: '../../img/cover.webp' }, '/blog/img/cover.webp'],
+    [{ src: 'data:image/gif;base64,placeholder', 'data-lazy-src': '../../img/lazy.png?v=2' }, '/blog/img/lazy.png?v=2'],
+    [{ src: 'https://example.test/blog/img/absolute.jpg' }, '/blog/img/absolute.jpg'],
+    [{ src: '../../../outside.webp' }, undefined],
+    [{ src: 'https://cdn.example.test/blog/img/cover.webp' }, undefined],
+    [{ src: 'data:image/png;base64,AAAA' }, undefined]
+  ]
+  for (const [cover, expected] of cases) {
+    const runtime = createRuntime({ pathname: '/blog/posts/b/', cover })
+    runtime.update(30)
+    runtime.advance(1000)
+    assert.equal(runtime.save().cover, expected, JSON.stringify(cover))
+  }
 })
 
 test('a glance at another article keeps the save; finishing its replacement hands it back', () => {

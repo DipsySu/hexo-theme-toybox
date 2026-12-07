@@ -248,9 +248,18 @@
     return heading ? cleanText(heading.textContent) : ''
   }
 
+  // Sources are resolved the way the browser loaded them, so relative ones
+  // (relative_link) are saved as paths the homepage can use; data-lazy-src
+  // still covers markup from before native lazy loading.
   function articleCover() {
     var image = document.querySelector('#post-info .pixel-article-sleeve-art')
-    return image ? coverPath(image.getAttribute('data-lazy-src') || image.getAttribute('src') || '') : ''
+    var raw = image ? image.getAttribute('data-lazy-src') || image.getAttribute('src') : ''
+    if (!raw) return ''
+    try {
+      return coverPath(new URL(raw, document.baseURI || window.location.href).href)
+    } catch (error) {
+      return ''
+    }
   }
 
   function flush() {
