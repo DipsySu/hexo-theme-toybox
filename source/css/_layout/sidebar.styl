@@ -1,11 +1,26 @@
+// Mobile drawer (main.js sidebarFn). Closed, the panel and its mask are
+// visibility: hidden, so the links leave the tab order and the mask stops
+// taking taps as soon as it starts to fade. Opening uses the base duration,
+// closing the quicker one; visibility flips only after the slide or fade.
 #sidebar
   #menu-mask
     position: fixed
+    top: 0
+    left: 0
     z-index: 102
-    display: none
     width: 100%
     height: 100%
     background: alpha($dark-black, .8)
+    opacity: 0
+    visibility: hidden
+    pointer-events: none
+    transition: opacity var(--motion-fast) var(--ease-in), visibility 0s linear var(--motion-fast)
+
+    &.is-open
+      opacity: 1
+      visibility: visible
+      pointer-events: auto
+      transition: opacity var(--motion-base) var(--ease-out)
 
   #sidebar-menus
     position: fixed
@@ -16,10 +31,13 @@
     overflow-y: auto
     width: $sidebar-width
     height: 100%
-    transition: all .5s
+    visibility: hidden
+    transition: transform var(--motion-fast) var(--ease-in), visibility 0s linear var(--motion-fast)
 
     &.open
+      visibility: visible
       transform: translate3d(-100%, 0, 0)
+      transition: transform var(--motion-base) var(--ease-out)
 
     & > .avatar-img
       margin: 20px auto
@@ -53,7 +71,7 @@
             position: absolute
             top: .78em
             right: 18px
-            transition: transform .3s
+            transition: transform var(--motion-fast) var(--ease-out)
 
           &.hide
             & > i:last-child

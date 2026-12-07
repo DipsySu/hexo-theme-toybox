@@ -240,6 +240,76 @@ test('the theme pins the navigation from the first frame and keeps Butterfly nav
   }
 })
 
+function drawerRuntime() {
+  const focused = []
+  const element = name => ({ name, classList: classList(), attributes: {}, setAttribute(key, value) { this.attributes[key] = value }, focus() { focused.push(name) } })
+  const toggle = element('toggle')
+  const mask = element('mask')
+  const menus = element('menus')
+  const firstLink = element('first link')
+  menus.contains = node => node === firstLink
+  const body = { clientWidth: 1000, style: {} }
+  const document = {
+    body,
+    activeElement: null,
+    querySelector: selector => ({ '#toggle-menu button': toggle, '#sidebar-menus a[href]': firstLink })[selector],
+    getElementById: id => ({ 'menu-mask': mask, 'sidebar-menus': menus })[id]
+  }
+  const context = { document, window: { innerWidth: 1015 } }
+  const sidebarFn = evaluate('var mobileSidebarOpen = false\n' + section('source/js/main.js', '  const $toggleMenu =', '  /**\n   * 代碼'), context, 'sidebarFn')
+  return { body, context, document, firstLink, focused, mask, menus, sidebarFn, toggle }
+}
+
+test('the mobile drawer opens as a disclosure and hands focus back when it closes', () => {
+  const drawer = drawerRuntime()
+  drawer.sidebarFn.open()
+  assert.ok(drawer.menus.classList.contains('open'), 'pixel-anim-toggle.js relies on #sidebar-menus.open')
+  assert.ok(drawer.mask.classList.contains('is-open'))
+  assert.equal(drawer.toggle.attributes['aria-expanded'], 'true')
+  assert.equal(drawer.context.mobileSidebarOpen, true)
+  assert.deepEqual(drawer.focused, ['first link'])
+  assert.deepEqual({ ...drawer.body.style }, { paddingRight: '15px', overflow: 'hidden' })
+
+  drawer.document.activeElement = drawer.firstLink
+  drawer.sidebarFn.close()
+  assert.equal(drawer.menus.classList.contains('open'), false)
+  assert.equal(drawer.mask.classList.contains('is-open'), false, 'the mask stops taking taps at once, not after an animation')
+  assert.equal(drawer.toggle.attributes['aria-expanded'], 'false')
+  assert.deepEqual(drawer.focused, ['first link', 'toggle'], 'focus never stays on a hidden drawer link')
+
+  drawer.document.activeElement = null
+  drawer.sidebarFn.open()
+  drawer.sidebarFn.close()
+  assert.deepEqual(drawer.focused.slice(2), ['first link'], 'a tap on the mask leaves focus where the pointer put it')
+  drawer.sidebarFn.close(true)
+  assert.equal(drawer.focused.at(-1), 'toggle')
+})
+
+test('the drawer is a named toggle that Escape closes and closed links cannot be reached', () => {
+  const nav = compile('layout/includes/header/nav.pug')({
+    theme: { nav: { logo: '/logo.png', display_title: true }, local_search: { enable: false } },
+    config: { title: 'Site' },
+    url_for: value => value,
+    partial: () => '',
+    toybox_text: key => key === 'nav.menu' ? 'Menu' : key
+  })
+  assert.match(nav, /<div id="toggle-menu"><button type="button" aria-label="Menu" title="Menu" aria-controls="sidebar-menus" aria-expanded="false"[^>]*><i class="fas fa-bars fa-fw" aria-hidden="true"><\/i><\/button>/)
+  const main = read('source/js/main.js')
+  assert.match(main, /if \(mobileSidebarOpen\) sidebarFn\.close\(true\)\n\s+else sidebarFn\.open\(\)/)
+  assert.match(section('source/js/main.js', "  document.addEventListener('keydown'", '  /**'), /if \(mobileSidebarOpen\) \{\n\s+sidebarFn\.close\(true\)/)
+  assert.doesNotMatch(main, /to_hide|animationend/)
+
+  const css = read('source/css/_layout/sidebar.styl')
+  const closed = name => css.slice(css.indexOf(name), css.indexOf('&.', css.indexOf(name)))
+  for (const name of ['#menu-mask', '#sidebar-menus']) {
+    assert.match(closed(name), /visibility: hidden/, name)
+    assert.match(closed(name), /visibility 0s linear var\(--motion-fast\)/, name)
+    assert.doesNotMatch(closed(name), /transition: all/, name)
+  }
+  assert.match(closed('#menu-mask'), /pointer-events: none/)
+  assert.match(read('source/css/_global/function.styl'), /animation: sidebarItem var\(--motion-base\) var\(--ease-out\) both/)
+})
+
 test('inline GLOBAL_CONFIG survives quotes, backslashes and closing script tags', () => {
   const hostile = 'It\'s "quoted" \\ </script><script>alert(1)</script>'
   const render = compile('layout/includes/head/config.pug')

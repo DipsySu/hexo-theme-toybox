@@ -20,28 +20,33 @@ document.addEventListener('DOMContentLoaded', function () {
     $nav.classList.toggle('hide-menu', window.innerWidth <= 768 || headerContentWidth > $nav.offsetWidth - 120)
   }
 
-  // sidebar menus
+  // Mobile drawer: the state lives in classes (sidebar.styl animates them). The
+  // hamburger is a disclosure button; focus moves into the drawer on open and
+  // back to the button when the drawer closes around it.
+  const $toggleMenu = document.querySelector('#toggle-menu button')
   const sidebarFn = {
     open: () => {
       const $body = document.body
-      const $mask = document.getElementById('menu-mask')
       const scrollbar = window.innerWidth - $body.clientWidth
       if (scrollbar) $body.style.paddingRight = scrollbar + 'px'
       $body.style.overflow = 'hidden'
-      $mask.style.display = 'block'
-      $mask.style.animation = 'to_show 0.5s'
+      document.getElementById('menu-mask').classList.add('is-open')
       document.getElementById('sidebar-menus').classList.add('open')
+      $toggleMenu.setAttribute('aria-expanded', 'true')
       mobileSidebarOpen = true
+      const firstLink = document.querySelector('#sidebar-menus a[href]')
+      firstLink && firstLink.focus({ preventScroll: true })
     },
-    close: () => {
+    close: (restoreFocus = false) => {
       const $body = document.body
-      const $mask = document.getElementById('menu-mask')
+      const $menus = document.getElementById('sidebar-menus')
       $body.style.overflow = ''
       $body.style.paddingRight = ''
-      $mask.addEventListener('animationend', () => { $mask.style.display = ''; $mask.style.animation = '' }, { once: true })
-      $mask.style.animation = 'to_hide 0.5s'
-      document.getElementById('sidebar-menus').classList.remove('open')
+      document.getElementById('menu-mask').classList.remove('is-open')
+      $menus.classList.remove('open')
+      $toggleMenu.setAttribute('aria-expanded', 'false')
       mobileSidebarOpen = false
+      if (restoreFocus || $menus.contains(document.activeElement)) $toggleMenu.focus({ preventScroll: true })
     }
   }
 
@@ -435,6 +440,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Escape') return
+    // The drawer covers everything else, so it closes first.
+    if (mobileSidebarOpen) {
+      sidebarFn.close(true)
+      return
+    }
     const exit = document.querySelector('.exit-readmode')
     if (exit) exit.click()
     else if (window.mobileToc && document.querySelector('#card-toc.is-open')) window.mobileToc.close(true)
@@ -473,7 +483,10 @@ document.addEventListener('DOMContentLoaded', function () {
   scrollFn()
   btf.loadLightbox(document.querySelectorAll('#article-container img:not(.no-lightbox)'))
   addTableWrap()
-  document.getElementById('toggle-menu').addEventListener('click', () => { sidebarFn.open() })
+  $toggleMenu.addEventListener('click', () => {
+    if (mobileSidebarOpen) sidebarFn.close(true)
+    else sidebarFn.open()
+  })
 
   window.addEventListener('resize', () => {
     adjustMenu(false)
