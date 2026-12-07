@@ -27,7 +27,7 @@ body.toybox-theme #nav .menus_items { display: flex; gap: 8px; }
 body.toybox-theme #nav .menus_item > .site-page { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 70px; height: 72px; padding: 8px 0; border-bottom: 3px solid transparent; color: var(--color-muted); text-shadow: none; font-size: 13px; font-weight: 600; }
 body.toybox-theme #nav .menus_item > .site-page i { font-size: 19px; }
 body.toybox-theme #nav .menus_item > .site-page::after { content: none; }
-body.toybox-theme #nav .menus_item > .site-page.pixel-active { color: var(--accent-primary); border-bottom-color: var(--accent-primary); }
+body.toybox-theme #nav .menus_item > .site-page.pixel-active { color: var(--accent-primary-ink); border-bottom-color: var(--accent-primary); }
 body.toybox-theme #nav .menus_item > .site-page:hover { color: var(--accent-primary); }
 body.toybox-theme #nav .menus_item:focus-within .menus_item_child { display: block; }
 body.toybox-theme #nav-utilities { display: flex; align-items: center; gap: 16px; padding-left: 24px; border-left: 1px solid var(--color-border); }
@@ -41,7 +41,7 @@ body.toybox-theme #toggle-menu a { display: grid; place-items: center; width: 44
 
 /* Secondary pages use the same title rhythm, without an extra decorative frame. */
 body.toybox-theme #page-header #page-site-info { position: relative; width: calc(100% - 80px); max-width: 1120px; padding: 36px 0 32px; margin: 0 auto; text-align: left; }
-.toybox-page-kicker { display: block; margin-bottom: 8px; color: var(--accent-secondary-depth); font: 11px/1.5 ui-monospace, monospace; font-weight: 700; }
+.toybox-page-kicker { display: block; margin-bottom: 8px; color: var(--accent-secondary-ink); font: 11px/1.5 ui-monospace, monospace; font-weight: 700; }
 body.toybox-theme #page-site-info #site-title { font-size: 36px; font-weight: 750; }
 .toybox-page-hint { display: block; margin-top: 8px; color: var(--color-muted); font-size: 14px; }
 body.toybox-theme #content-inner { width: calc(100% - 80px); max-width: 1120px; margin: 0 auto; padding: 36px 0 56px; }
@@ -68,14 +68,14 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 .toybox-collection-view .toybox-collection-nav { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .toybox-collection-view .toybox-collection-nav-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-bottom: 3px solid transparent; color: var(--color-muted); font-size: 14px; font-weight: 600; white-space: nowrap; transition: color 150ms, border-color 150ms; }
 .toybox-collection-view .toybox-collection-nav-link:hover { color: var(--color-ink); border-bottom-color: var(--color-border-strong); }
-.toybox-collection-view .toybox-collection-nav-link.is-active { color: var(--accent-primary); border-bottom-color: var(--accent-primary); }
+.toybox-collection-view .toybox-collection-nav-link.is-active { color: var(--accent-primary-ink); border-bottom-color: var(--accent-primary); }
 .toybox-collection-view .toybox-ledger { display: grid; grid-template-columns: 192px minmax(0, 1fr); gap: 32px; align-items: start; }
 .toybox-collection-view .toybox-collection-rail { position: sticky; top: 152px; min-width: 0; max-height: calc(100svh - 176px); overflow-y: auto; }
 .toybox-collection-view .toybox-rail-back { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 8px; color: var(--color-muted); font-size: 13px; }
 .toybox-collection-view .toybox-rail-list { margin: 0; padding: 0; list-style: none; border-left: 1px solid var(--color-border); }
 .toybox-collection-view .toybox-rail-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-left: -1px; padding: 8px 10px 8px calc(14px + var(--rail-depth, 0) * 14px); border-left: 3px solid transparent; color: var(--color-ink); font-size: 14px; transition: background-color 150ms, color 150ms; }
 .toybox-collection-view .toybox-rail-link:hover { background: var(--color-surface-soft); color: var(--color-ink); }
-.toybox-collection-view .toybox-rail-link.is-current { border-left-color: var(--accent-primary); background: var(--color-surface-soft); color: var(--accent-primary); font-weight: 650; }
+.toybox-collection-view .toybox-rail-link.is-current { border-left-color: var(--accent-primary); background: var(--color-surface-soft); color: var(--accent-primary-ink); font-weight: 650; }
 .toybox-collection-view .toybox-rail-name { min-width: 0; overflow-wrap: anywhere; }
 .toybox-collection-view .toybox-rail-count, .toybox-collection-view .toybox-tag-count, .toybox-collection-view .toybox-category-child-count { flex: 0 0 auto; color: var(--color-muted); font: 12px/1 var(--font-pixel); font-variant-numeric: tabular-nums; }
 .toybox-collection-view .toybox-rail-picker { display: none; position: relative; }
@@ -234,7 +234,7 @@ body.toybox-post #card-toc .toc-number { display: none; }
 body.toybox-post #card-toc .toc-content { max-height: calc(100svh - 240px); overflow-y: auto; margin: 0; font-size: 13px; line-height: 1.6; }
 body.toybox-post #card-toc ol { margin: 0; padding-left: 12px; list-style: none; }
 body.toybox-post #card-toc .toc-link { display: flex; align-items: center; min-height: 44px; padding: 7px 8px; border-left: 2px solid transparent; color: var(--color-muted); }
-body.toybox-post #card-toc .toc-link.active { color: var(--accent-primary); background: var(--color-surface-soft); border-left-color: var(--accent-primary); }
+body.toybox-post #card-toc .toc-link.active { color: var(--accent-primary-ink); background: var(--color-surface-soft); border-left-color: var(--accent-primary); }
 body.toybox-post #article-container { min-width: 0; color: var(--color-ink); font-size: 17px; line-height: 1.95; overflow-wrap: anywhere; }
 body.toybox-post #article-container > :first-child { margin-top: 0; }
 body.toybox-post #article-container p { margin: 0 0 1.5em; }
@@ -340,7 +340,7 @@ body.toybox-theme #local-search .search-result-stats, body.toybox-theme #loading
 body.toybox-theme .pixel-cover-fallback { min-height: 100%; background-size: cover !important; background-position: center !important; }
 body.toybox-theme #sidebar-menus { background: var(--color-surface); color: var(--color-ink); }
 body.toybox-theme #sidebar-menus .site-page { min-height: 44px; display: flex; align-items: center; gap: 12px; }
-body.toybox-theme #sidebar-menus .site-page.pixel-active { color: var(--accent-primary); }
+body.toybox-theme #sidebar-menus .site-page.pixel-active { color: var(--accent-primary-ink); }
 body.toybox-theme #error-wrap { max-width: 1040px; margin: 48px auto; }
 body.toybox-theme .error-content { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px; box-shadow: var(--shadow-card); }
 body.toybox-theme .error_title { color: var(--accent-primary); }

@@ -166,10 +166,11 @@ beautify()
       content: ''
 
     .post-meta__tags
-      transition: all .2s ease-in-out
+      transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out)
 
       &:hover
-        background: $light-blue
+        border-color: var(--accent-secondary)
+        background: var(--toy-aqua-soft)
 
   .post-copyright
     position: relative

@@ -1,7 +1,8 @@
 /* Optional sprite inspection panel (home only). Kept out of homepage layout styles. */
+/* Pressed red keys reuse the home open button's colours: white text keeps 4.95:1 in both modes. */
 #pixel-sprite-test-btn.is-active {
   color: #fff !important;
-  background: var(--accent-primary) !important;
+  background: #cc3b34 !important;
 }
 
 .pixel-sprite-test-panel[hidden],
@@ -62,10 +63,11 @@
   padding: 10px 12px 6px;
 }
 
-.pixel-sprite-test-filters button.is-active {
+.pixel-sprite-test-filters button.is-active,
+.pixel-sprite-test-filters button.is-active:hover {
   color: #fff;
-  background: var(--accent-primary);
-  box-shadow: 0 3px 0 var(--accent-primary-depth);
+  background: #cc3b34;
+  box-shadow: 0 3px 0 #a62c27;
 }
 
 .pixel-sprite-test-status {
@@ -95,8 +97,15 @@
 .pixel-sprite-test-cell:focus-visible,
 .pixel-sprite-test-cell.is-active {
   border-color: var(--accent-primary);
-  outline: none;
-  background: #fff1e8;
+  background: var(--toy-yellow-soft);
+}
+
+/* Focus adds its own ring to the selected look, drawn inside the cell so the scrolling grid cannot clip it.
+   The transparent outline stands in for the ring in forced colours, which drop box-shadow. */
+body.toybox-theme .pixel-sprite-test-cell:focus-visible {
+  outline: 2px solid transparent;
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 3px var(--accent-secondary);
 }
 
 .pixel-sprite-test-icon {
