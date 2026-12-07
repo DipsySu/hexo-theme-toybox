@@ -254,12 +254,21 @@ body.toybox-post #article-container .highlight-tools .expand { left: 0; }
 body.toybox-post #article-container .highlight-tools .copy-button { right: 0; }
 body.toybox-post #article-container .highlight-tools .copy-notice { right: 48px; }
 body.toybox-post #article-container .highlight-tools .expand + .code-lang { left: 44px; }
-body.toybox-post #article-container .highlight { --hl-color: var(--color-ink); --hl-bg: var(--color-surface-soft); --hlnumber-bg: var(--color-surface-soft); --hlnumber-color: var(--color-muted); --reader-code-keyword: #a32954; --reader-code-string: #256640; --reader-code-number: #825910; background: var(--hl-bg); color: var(--hl-color); }
-body.toybox-post #article-container .highlight :is(.comment,.quote,.token.comment) { color: var(--color-muted); }
-body.toybox-post #article-container .highlight :is(.keyword,.selector-tag,.literal,.token.keyword) { color: var(--reader-code-keyword); }
-body.toybox-post #article-container .highlight :is(.string,.addition,.token.string) { color: var(--reader-code-string); }
-body.toybox-post #article-container .highlight :is(.number,.attr,.attribute,.token.number) { color: var(--reader-code-number); }
-[data-theme='dark'] body.toybox-post #article-container .highlight { --reader-code-keyword: #ff95b0; --reader-code-string: #85daa4; --reader-code-number: #ffcf62; }
+body.toybox-post #article-container .highlight { --hl-color: var(--color-ink); --hl-bg: var(--color-surface-soft); --hlnumber-bg: var(--color-surface-soft); --hlnumber-color: var(--color-muted); --reader-code-keyword: #a32954; --reader-code-string: #256640; --reader-code-number: #825910; --reader-code-builtin: #0a6a7e; --reader-code-title: #3555b5; --reader-code-var: #ad3b14; --reader-code-meta: #6f42c1; background: var(--hl-bg); color: var(--hl-color); }
+/* Reader palette: each highlight.js class Butterfly paints, and the matching Prism tokens, get a colour with 4.5:1
+   or more on the code surface in both modes. Parameter lists, the punctuation of whole tags and the remaining
+   Prism tokens keep the plain code colour instead of a Butterfly colour picked for a different background. */
+body.toybox-post #article-container .highlight :is(.params,.tag) { color: var(--hl-color); }
+body.toybox-post #article-container .highlight .token { color: inherit; }
+body.toybox-post #article-container .highlight :is(.comment,.quote,.token.comment,.token.cdata) { color: var(--color-muted); }
+body.toybox-post #article-container .highlight :is(.keyword,.selector-tag,.literal,.token.keyword,.token.boolean,.token.atrule) { color: var(--reader-code-keyword); }
+body.toybox-post #article-container .highlight :is(.string,.addition,.token.string,.token.char,.token.attr-value,.token.url,.token.inserted) { color: var(--reader-code-string); }
+body.toybox-post #article-container .highlight :is(.number,.attr,.attribute,.token.number,.token.property) { color: var(--reader-code-number); }
+body.toybox-post #article-container .highlight :is(.built_in,.type,.token.builtin,.token.class-name) { color: var(--reader-code-builtin); }
+body.toybox-post #article-container .highlight :is(.title,.function,.section,.token.selector) { color: var(--reader-code-title); }
+body.toybox-post #article-container .highlight :is(.variable,.regexp,.tag .name,.deletion,.token.regex,.token.tag,.token.deleted,.token.constant,.token.symbol) { color: var(--reader-code-var); }
+body.toybox-post #article-container .highlight :is(.meta,.tag .attr,.token.attr-name,.token.important,.token.prolog,.token.doctype) { color: var(--reader-code-meta); }
+[data-theme='dark'] body.toybox-post #article-container .highlight { --reader-code-keyword: #ff95b0; --reader-code-string: #85daa4; --reader-code-number: #ffcf62; --reader-code-builtin: #66d0e4; --reader-code-title: #9db8ff; --reader-code-var: #ffa07a; --reader-code-meta: #c9a2ff; }
 body.toybox-post #article-container .highlight pre:not([class*='language-']) { border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 0; }
 /* Prism keeps its own padding: pre.line-numbers reserves its left padding for the number column. */
 body.toybox-post #article-container .highlight pre[class*='language-'] { border: 0; border-radius: 0; box-shadow: none; margin: 0; }
