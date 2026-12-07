@@ -116,6 +116,44 @@ test('still honors the legacy theme preference key', () => {
   assert.equal(runtime.attributes['data-theme'], 'dark')
 })
 
+test('suspends transitions for two frames only when the visible theme changes', () => {
+  const runtime = createRuntime({ manualFrames: true, attributes: { 'data-theme': 'light' } })
+  const settings = runtime.context.ToyboxSettings
+  const switching = () => runtime.root.classList.contains('toybox-mode-switching')
+  // Initialisation re-applies the pre-painted theme and suspends nothing.
+  assert.equal(switching(), false)
+  runtime.frames.length = 0
+
+  settings.applyColorMode('light', true)
+  assert.equal(switching(), false)
+  assert.equal(runtime.frames.length, 0)
+
+  settings.applyColorMode('dark', true)
+  assert.equal(switching(), true)
+  runtime.frames.shift()()
+  assert.equal(switching(), true)
+  runtime.frames.shift()()
+  assert.equal(switching(), false)
+
+  // A switch inside another switch's window keeps the class for its own two frames.
+  settings.applyColorMode('light', true)
+  settings.applyColorMode('dark', true)
+  runtime.frames.shift()()
+  runtime.frames.shift()()
+  runtime.frames.shift()()
+  assert.equal(switching(), true)
+  runtime.frames.shift()()
+  assert.equal(switching(), false)
+
+  // Auto mode follows a system scheme change through the same path.
+  settings.applyColorMode('auto', true)
+  while (runtime.frames.length) runtime.frames.shift()()
+  runtime.media.matches = true
+  runtime.media.emit('change')
+  assert.equal(runtime.attributes['data-theme'], 'dark')
+  assert.equal(switching(), true)
+})
+
 test('dynamic UI translation only visits newly added elements', () => {
   const runtime = createRuntime({ manualFrames: true, defaultLocale: 'en' })
   const observer = runtime.observers[0]

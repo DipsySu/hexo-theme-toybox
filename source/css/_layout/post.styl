@@ -15,14 +15,15 @@ beautify()
   h4,
   h5,
   h6
-    transition: all .2s ease-out
+    // The opt-in hover nudge is a padding change; it stays tweened, nothing else is.
+    transition: padding-left var(--motion-fast) var(--ease-out)
 
     &:before
       position: absolute
       top: calc(50% - 7px)
       color: $title-prefix-icon-color
       line-height: 1
-      transition: all .2s ease-out
+      transition: color var(--motion-fast) var(--ease-out)
       pixelIcon($pixel-icon-link)
 
     &:hover
@@ -108,7 +109,7 @@ beautify()
         float: right
         color: var(--headline-presudo)
         font-size: .95em
-        transition: all .3s
+        transition: color var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out)
 
       &:hover
         &:after
@@ -166,7 +167,7 @@ beautify()
       content: ''
 
     .post-meta__tags
-      transition: all .2s ease-in-out
+      transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out)
 
       &:hover
         background: $light-blue

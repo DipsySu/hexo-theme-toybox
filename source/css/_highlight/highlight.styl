@@ -102,13 +102,12 @@ $code-block
       position: absolute
       padding: .57em .7em
       cursor: pointer
-      transition: transform .3s
+      transition: transform var(--motion-base) var(--ease-out)
 
       & + .code-lang
         left: 1.7em
 
       &.closed
-        transition: all .3s
         transform: rotate(-90deg) !important
 
     .code-lang
@@ -161,7 +160,6 @@ $code-block
           right: 0
 
           &.closed
-            transition: all .3s
             transform: rotate(90deg) !important
 
           & ~ .copy-notice

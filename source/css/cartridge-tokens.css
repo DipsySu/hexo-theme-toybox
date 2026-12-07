@@ -76,6 +76,9 @@ body.toybox-theme {
   --ease-in-out: cubic-bezier(.45, 0, .25, 1); /* moving between two resting states */
   --ease-pixel: steps(2, end);                 /* pixel marks: selection frame, cursor */
 }
+/* A light/dark switch repaints every colour in one frame: toybox-settings.js sets this class for two
+   frames so controls with their own colour fades cannot lag behind the page. */
+html.toybox-mode-switching *, html.toybox-mode-switching *::before, html.toybox-mode-switching *::after { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   :root { --motion-press: .01ms; --motion-fast: .01ms; --motion-base: .01ms; --motion-slow: .01ms; }
 }

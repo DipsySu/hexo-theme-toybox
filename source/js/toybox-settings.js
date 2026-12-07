@@ -457,6 +457,8 @@
   var currentLocale = 'zh-CN'
   var mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
   var pendingRoots = []
+  var ready = false
+  var switchToken = 0
 
   // Storage may be blocked; every access degrades to "nothing saved".
   function storage (method, key, value) {
@@ -602,9 +604,24 @@
     return mode === 'auto' ? (mediaQuery.matches ? 'dark' : 'light') : mode
   }
 
+  // The page swaps every colour in one frame; controls with their own colour
+  // fades would trail behind it. Suspend all transitions for two frames.
+  function suppressTransitions () {
+    var root = document.documentElement
+    var token = ++switchToken
+    root.classList.add('toybox-mode-switching')
+    window.requestAnimationFrame(function () {
+      window.requestAnimationFrame(function () {
+        if (token === switchToken) root.classList.remove('toybox-mode-switching')
+      })
+    })
+  }
+
   function applyColorMode (mode, persist) {
     currentMode = normalizeMode(mode)
     var resolved = resolvedMode(currentMode)
+    // The pre-paint script already applied the saved theme before initialize().
+    if (ready && document.documentElement.getAttribute('data-theme') !== resolved) suppressTransitions()
     document.documentElement.dataset.toyboxColorMode = currentMode
     document.documentElement.setAttribute('data-theme', resolved)
     if (persist !== false) {
@@ -691,6 +708,7 @@
     setupPanel()
     applyColorMode(currentMode, false)
     applyLocale(currentLocale, false)
+    ready = true
     observeDynamicUi()
     // Re-sync chrome labels and pressed states once the other DOMContentLoaded
     // handlers have run.

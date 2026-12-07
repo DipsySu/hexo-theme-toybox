@@ -91,10 +91,20 @@ button
   outline: 0
   touch-action: manipulation
 
+// Links fade colours only: transform, size and spacing change instantly, so
+// press-style links sink like buttons and no layout is tweened.
 a
   word-wrap: break-word
-  transition: all .2s
+  transition: color var(--motion-fast) var(--ease-out), background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out), text-decoration-color var(--motion-fast) var(--ease-out)
   overflow-wrap: break-word
+
+// Press-style links: the depth shadow fades with the colours, the 2px sink on
+// :active (transform) never transitions.
+body.toybox-theme #nav-utilities .site-page,
+body.toybox-home .toybox-open-button,
+body.toybox-home .toybox-card-arrow,
+body.toybox-home .toybox-page-step
+  transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out)
 
 .is-center
   text-align: center
