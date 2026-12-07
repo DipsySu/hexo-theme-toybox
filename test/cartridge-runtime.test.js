@@ -176,3 +176,38 @@ test('the sprite lab names what holds its preview still', () => {
   assert.equal(blocker({ pixelAnim: 'on' }, true), '')
   assert.equal(blocker({}, false), '')
 })
+
+function activeNav(pathname, root, links, bodyClasses) {
+  const anchors = links.map(href => ({ href, classList: classList(), getAttribute: () => href }))
+  const context = {
+    URL,
+    location: { pathname, origin: 'https://example.com' },
+    window: { GLOBAL_CONFIG: { root } },
+    document: { body: { classList: classList(bodyClasses) }, querySelectorAll: () => anchors }
+  }
+  const code = [
+    section(ANIM, '  function rootPath(path) {', '  // toybox-settings.js loads first'),
+    section(ANIM, '  function internalPathForLink(link) {', '  function isClearedPath('),
+    section(ANIM, '  // 把路径归一化', '  function enhancePixelUi()')
+  ].join('\n')
+  evaluate(code, context, 'markActiveNav()')
+  return anchors.filter(anchor => anchor.classList.contains('pixel-active')).map(anchor => anchor.href)
+}
+
+test('the navigation marks only the current section under a project root', () => {
+  const menu = ['/blog/', '/blog/archives/', '/blog/about/', 'https://elsewhere.example/blog/about/']
+  assert.deepEqual(activeNav('/blog/', '/blog/', menu, ['toybox-home']), ['/blog/'])
+  assert.deepEqual(activeNav('/blog/index.html', '/blog/', menu, ['toybox-home']), ['/blog/'])
+  // A custom pagination_dir is still the home page through the class is_home() sets.
+  assert.deepEqual(activeNav('/blog/p/2/', '/blog/', menu, ['toybox-home']), ['/blog/'])
+  assert.deepEqual(activeNav('/blog/archives/2026/', '/blog/', menu, ['toybox-collection']), ['/blog/archives/'])
+  assert.deepEqual(activeNav('/blog/about/', '/blog/', menu, ['toybox-page']), ['/blog/about/'])
+  assert.deepEqual(activeNav('/blog/2026/12/08/hello/', '/blog/', menu, ['toybox-post']), [])
+
+  // The same rules hold at the domain root.
+  const rootMenu = ['/', '/archives/', '/about/']
+  assert.deepEqual(activeNav('/page/2/', '/', rootMenu, ['toybox-home']), ['/'])
+  assert.deepEqual(activeNav('/archives/page/2/', '/', rootMenu, ['toybox-collection']), ['/archives/'])
+  assert.deepEqual(activeNav('/about/', '/', rootMenu, ['toybox-page']), ['/about/'])
+  assert.deepEqual(activeNav('/2026/12/08/hello/', '/', rootMenu, ['toybox-post']), [])
+})

@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const vm = require('node:vm')
-const { clock, eventTarget, read, storage } = require('./helpers')
+const { classList, clock, eventTarget, read, storage } = require('./helpers')
 
 const particleSource = read('source/js/pixel-particles.js')
 
@@ -49,8 +49,11 @@ function createRuntime(settings = {}) {
     setAttribute() {}
   }
   const content = { getBoundingClientRect: () => settings.contentRect || { left: 40, right: width - 40 } }
+  // layout.pug marks every is_home() page, whatever its URL; index.pug renders #recent-posts.
+  const home = !settings.post && settings.home !== false
+  if (home && settings.recentPosts !== false) elements.set('recent-posts', {})
   const document = eventTarget({
-    body: { appendChild: element => appended.push(element) },
+    body: { appendChild: element => appended.push(element), classList: classList(home && settings.homeClass !== false ? ['toybox-home'] : []) },
     documentElement: { clientHeight: height, clientWidth: width },
     hidden: false,
     readyState: 'complete',
@@ -58,7 +61,7 @@ function createRuntime(settings = {}) {
       assert.equal(tag, 'canvas')
       return canvas
     },
-    getElementById: id => id === 'recent-posts' ? {} : id === 'content-inner' ? content : elements.get(id) || null,
+    getElementById: id => id === 'content-inner' ? content : elements.get(id) || null,
     querySelector: selector => settings.post && selector === '#body-wrap.post #post' ? {} : null
   }, true)
 
@@ -127,6 +130,15 @@ test('keeps a visible but quiet homepage canvas ready for brief encounters', () 
   assert.equal(runtime.drawCount, 0)
   assert.equal(runtime.activeFrames.size, 0)
   assert.equal(runtime.timers.size, 1)
+})
+
+test('detects the homepage from the page itself, not from its URL', () => {
+  // A custom pagination_dir under a project root is still the homepage.
+  assert.equal(createRuntime({ root: '/blog/', pathname: '/blog/p/2/' }).canvas.dataset.pageKind, 'home')
+  assert.equal(createRuntime({ pathname: '/p/3/', recentPosts: false }).canvas.dataset.pageKind, 'home')
+  assert.equal(createRuntime({ pathname: '/p/3/', homeClass: false }).canvas.dataset.pageKind, 'home')
+  // Without either marker a /page/2/ URL is an ordinary page.
+  assert.equal(createRuntime({ pathname: '/page/2/', home: false }).canvas.dataset.pageKind, 'page')
 })
 
 test('keeps one unobtrusive homepage encounter slot on compact viewports', () => {

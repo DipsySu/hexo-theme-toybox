@@ -853,19 +853,29 @@
     return p || '/'
   }
 
+  // A normalized path relative to GLOBAL_CONFIG.root ('/blog/about' → '/about'
+  // under /blog/), or '' outside it. Under a project root the home link would
+  // otherwise be a prefix of every page.
+  function stripRoot(path) {
+    var root = normPath(rootPath(''))
+    if (root === '/' || !path) return path
+    if (path === root) return '/'
+    return path.indexOf(root + '/') === 0 ? path.slice(root.length) : ''
+  }
+
   // Mark the current item in both the desktop navigation and mobile drawer.
   function markActiveNav() {
-    var here = normPath(location.pathname)
+    var here = stripRoot(normPath(location.pathname))
+    // is_home() puts this class on every home page, whatever pagination_dir is.
+    var onHome = document.body.classList.contains('toybox-home')
     document.querySelectorAll('#nav .site-page, #sidebar-menus .site-page').forEach(function(a) {
       a.classList.remove('pixel-active')
       // 跳过站外链接，避免外站路径误命中本站路径（如外链 /about 撞本站 /about）
-      var lp = internalPathForLink(a)
+      var lp = stripRoot(internalPathForLink(a))
       if (!lp) return
-      // 精确匹配（含首页），或当前页是该导航项的子路径（如 /archives/page/2 命中 /archives）
-      var isPaginatedHome = lp === '/' && /^\/page\/\d+$/.test(here)
-      if (lp === here || isPaginatedHome || (lp !== '/' && here.indexOf(lp + '/') === 0)) {
-        a.classList.add('pixel-active')
-      }
+      // 首页项只认首页本身；其他项精确匹配或命中子路径（如 /archives/page/2 命中 /archives）
+      var active = lp === '/' ? onHome || here === '/' : lp === here || here.indexOf(lp + '/') === 0
+      if (active) a.classList.add('pixel-active')
     })
   }
 

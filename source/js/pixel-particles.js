@@ -95,8 +95,9 @@
     var path = window.location.pathname
     if (ROOT !== '/' && path.indexOf(ROOT) === 0) path = '/' + path.slice(ROOT.length)
     path = path.replace(/index\.html?$/i, '').replace(/\/+$/, '') || '/'
-    var isHome = (path === '/' || /^\/page\/\d+$/.test(path)) && document.getElementById('recent-posts')
-    if (isHome) return 'home'
+    // Hexo's is_home() sets the class on every home page, so a custom
+    // pagination_dir (/p/2/) or a project root (/blog/) still counts.
+    if (document.body.classList.contains('toybox-home') || document.getElementById('recent-posts')) return 'home'
     if (document.querySelector('#body-wrap.post #post')) return 'post'
     if (document.querySelector('#archive, #tag, #category') || /^\/(archives|tags|categories)(\/|$)/.test(path)) return 'collection'
     return 'page'
