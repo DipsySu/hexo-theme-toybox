@@ -11,8 +11,11 @@ body.toybox-theme button:disabled { opacity: .4; cursor: default; }
 body.toybox-theme #body-wrap { min-height: 100svh; position: relative; z-index: 1; }
 body.toybox-theme #page-header { min-height: 128px; background: var(--color-surface); background-image: none !important; margin: 0; border-bottom: 1px solid var(--color-border); }
 body.toybox-theme #page-header #nav { position: relative; top: 0; left: 0; display: flex; gap: 24px; justify-content: space-between; width: 100%; height: 128px; padding: 0 max(40px, calc((100% - 1440px) / 2)); background: var(--color-surface); transition: none; }
-body.toybox-theme #page-header.nav-fixed #nav, body.toybox-theme #page-header.fixed #nav { position: fixed; top: 0; left: 0; width: 100%; border-bottom: 1px solid var(--color-border); }
-body.toybox-theme #page-header.nav-fixed, body.toybox-theme #page-header.fixed { padding-top: 128px; }
+/* nav.fixed pins the bar from the first frame; without it the bar stays in the flow. nav-fixed
+   (main.js, after 56px of scroll) is only a style hook: it shows the pinned bar's rule. */
+body.toybox-theme #page-header.fixed #nav { position: fixed; top: 0; left: 0; width: 100%; border-bottom: 1px solid var(--color-border); transition: border-color var(--motion-fast) var(--ease-out); }
+body.toybox-theme:not(.toybox-post) #page-header.fixed:not(.nav-fixed) #nav { border-bottom-color: transparent; }
+body.toybox-theme #page-header.fixed { padding-top: 128px; }
 body.toybox-theme #page-header #blog-info { flex: 1 1 auto; min-width: 0; overflow: hidden; }
 body.toybox-theme .site-brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
 body.toybox-theme #nav #blog-info .site-icon { flex: 0 0 62px; width: 62px; height: 68px; object-fit: contain; image-rendering: pixelated; }
@@ -192,7 +195,7 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 body.toybox-post { background: var(--color-surface); overflow-anchor: none; --reader-nav-height: 88px; --reader-top: 164px; }
 body.toybox-post #page-header #nav { position: fixed; height: var(--reader-nav-height); border-bottom: 1px solid var(--color-border); }
 body.toybox-post #page-header { min-height: var(--reader-nav-height); padding-top: var(--reader-nav-height); }
-body.toybox-post #page-header.nav-fixed, body.toybox-post #page-header.fixed { padding-top: var(--reader-nav-height); }
+body.toybox-post #page-header.fixed { padding-top: var(--reader-nav-height); }
 body.toybox-post #nav #blog-info .site-icon { flex-basis: 44px; width: 44px; height: 48px; }
 body.toybox-post #nav .site-name { font-size: 26px; }
 body.toybox-post #nav .menus_item > .site-page { height: 60px; }
@@ -343,7 +346,7 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
 @media (max-width: 900px) {
   body.toybox-theme #page-header #nav { height: 88px; gap: 16px; }
   body.toybox-theme #page-header { min-height: 88px; }
-  body.toybox-theme #page-header.nav-fixed, body.toybox-theme #page-header.fixed { padding-top: 88px; }
+  body.toybox-theme #page-header.fixed { padding-top: 88px; }
   body.toybox-theme #nav .menus_items { display: none; }
   body.toybox-theme #nav #toggle-menu { display: block; }
   body.toybox-theme #nav #blog-info .site-icon { width: 48px; height: 52px; flex-basis: 48px; }

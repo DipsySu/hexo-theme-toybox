@@ -182,55 +182,25 @@ document.addEventListener('DOMContentLoaded', function () {
   const scrollFn = function () {
     const $rightside = document.getElementById('rightside')
     const innerHeight = window.innerHeight + 56
-    let initTop = 0
-    // whether cssText last made #rightside visible; replaces a getComputedStyle probe
-    let isRightsideShown = false
     const $header = document.getElementById('page-header')
     const isShowPercent = GLOBAL_CONFIG.percent.rightside
 
-    // 當滾動條小于 56 的時候
+    // A page that cannot scroll keeps its controls out.
     if (document.body.scrollHeight <= innerHeight) {
-      $rightside.style.cssText = 'opacity: 1; transform: translateX(-58px)'
+      $rightside.classList.add('is-shown', 'is-pinned')
       return
     }
 
-    // find the scroll direction
-    const scrollDirection = currentTop => {
-      const result = currentTop > initTop // true is down & false is up
-      initTop = currentTop
-      return result
-    }
-
-    const showRightside = () => {
-      $rightside.style.cssText = 'opacity: 0.8; transform: translateX(-58px)'
-      isRightsideShown = true
-    }
-
+    // classList.toggle(name, force) leaves the DOM alone when the state is unchanged.
     const scrollTask = btf.throttle(() => {
       // read layout once, before any write in this tick
       const currentTop = window.scrollY || document.documentElement.scrollTop
       const isShort = document.body.scrollHeight <= innerHeight
       const perNum = isShowPercent && btf.getScrollPercent(currentTop, document.body)
-      const isDown = scrollDirection(currentTop)
-      if (currentTop > 56) {
-        if (isDown) {
-          if ($header.classList.contains('nav-visible')) $header.classList.remove('nav-visible')
-        } else {
-          if (!$header.classList.contains('nav-visible')) $header.classList.add('nav-visible')
-        }
-        $header.classList.add('nav-fixed')
-        if (!isRightsideShown) showRightside()
-      } else {
-        if (currentTop === 0) {
-          $header.classList.remove('nav-fixed', 'nav-visible')
-        }
-        $rightside.style.cssText = "opacity: ''; transform: ''"
-        isRightsideShown = false
-      }
-
+      // Style hook only: CSS pins the header (or leaves it in the flow) from the first frame.
+      $header.classList.toggle('nav-fixed', currentTop > 56)
+      $rightside.classList.toggle('is-shown', currentTop > 56 || isShort)
       isShowPercent && rightsideScrollPercent(perNum)
-
-      if (isShort) showRightside()
     }, 200)
 
     window.addEventListener('scroll', scrollTask)
@@ -256,9 +226,11 @@ document.addEventListener('DOMContentLoaded', function () {
       $tocPercentage = $cardTocLayout.querySelector('.toc-percentage')
       isExpand = $cardToc.classList.contains('is-expand')
 
+      // body.toybox-toc-open moves #rightside out of the panel's corner (rightside.styl).
       window.mobileToc = {
         open: (trigger) => {
           $cardTocLayout.classList.add('is-open')
+          document.body.classList.add('toybox-toc-open')
           window.mobileToc.trigger = trigger
           document.querySelectorAll('[data-reader-action="toc"]').forEach(button => button.setAttribute('aria-expanded', 'true'))
           const firstLink = $cardToc.querySelector('.toc-link')
@@ -266,6 +238,7 @@ document.addEventListener('DOMContentLoaded', function () {
         },
         close: (restoreFocus = false) => {
           $cardTocLayout.classList.remove('is-open')
+          document.body.classList.remove('toybox-toc-open')
           document.querySelectorAll('[data-reader-action="toc"]').forEach(button => button.setAttribute('aria-expanded', 'false'))
           if (restoreFocus && window.mobileToc.trigger) window.mobileToc.trigger.focus({ preventScroll: true })
         }

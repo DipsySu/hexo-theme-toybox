@@ -1,9 +1,35 @@
+// Hidden controls are invisible, untouchable and out of the tab order; main.js
+// toggles is-shown (is-pinned on pages too short to scroll).
 #rightside
   position: fixed
   bottom: $rightside-bottom
   z-index: 100
   opacity: 0
-  transition: all .5s
+  visibility: hidden
+  pointer-events: none
+  transform: translateY(8px)
+  transition: opacity var(--motion-fast) var(--ease-in), transform var(--motion-fast) var(--ease-in), visibility 0s linear var(--motion-fast)
+
+  &.is-shown
+    opacity: .8
+    visibility: visible
+    pointer-events: auto
+    transform: none
+    transition-timing-function: var(--ease-out)
+    transition-delay: 0s
+
+    &:focus-within
+      opacity: 1
+
+  &.is-pinned
+    opacity: 1
+
+  // The mobile contents panel shares this corner: step aside while it is open.
+  +maxWidth900()
+    body.toybox-toc-open &
+      opacity: 0
+      visibility: hidden
+      pointer-events: none
 
   & > div
     & > button

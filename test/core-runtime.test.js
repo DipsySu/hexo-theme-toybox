@@ -3,7 +3,8 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const vm = require('node:vm')
-const { compile, evaluate, read, section } = require('./helpers')
+const yaml = require('js-yaml')
+const { classList, compile, evaluate, read, section } = require('./helpers')
 
 const utilsSource = read('source/js/utils.js')
 
@@ -174,15 +175,14 @@ test('contents and anchors tolerate pages that enable the TOC without rendering 
   assert.doesNotThrow(() => withAnchor.tocScrollFn())
 })
 
-test('rightside visibility follows scroll state without probing computed styles', () => {
+function scrollRuntime(scrollHeight) {
   const writes = []
-  const classes = new Set()
-  const rightside = { style: { set cssText(value) { writes.push(value) } } }
-  const header = { classList: { contains: name => classes.has(name), add: (...names) => names.forEach(name => classes.add(name)), remove: (...names) => names.forEach(name => classes.delete(name)) } }
+  const rightside = { classList: classList(), style: { set cssText(value) { writes.push(value) } } }
+  const header = { classList: classList(['fixed']) }
   let onScroll
   const context = {
     GLOBAL_CONFIG: { percent: { rightside: false } },
-    document: { body: { scrollHeight: 4000 }, documentElement: { scrollTop: 0 }, getElementById: id => ({ rightside, 'page-header': header })[id] },
+    document: { body: { scrollHeight }, documentElement: { scrollTop: 0 }, getElementById: id => ({ rightside, 'page-header': header })[id] },
     btf: { throttle: fn => fn },
     innerHeight: 800,
     scrollY: 0,
@@ -191,18 +191,53 @@ test('rightside visibility follows scroll state without probing computed styles'
   }
   context.window = context
   evaluate(section('source/js/main.js', '  const scrollFn = function () {', '  /**\n  * toc,anchor'), context, 'scrollFn()')
-
   const scrollTo = top => { context.scrollY = top; onScroll() }
-  scrollTo(300)
-  scrollTo(600)
-  assert.deepEqual(writes, ['opacity: 0.8; transform: translateX(-58px)'])
-  assert.ok(classes.has('nav-fixed'))
-  scrollTo(0)
-  assert.equal(writes.at(-1), "opacity: ''; transform: ''")
-  assert.equal(classes.has('nav-fixed'), false)
-  scrollTo(300)
-  assert.equal(writes.length, 3)
-  assert.equal(writes.at(-1), 'opacity: 0.8; transform: translateX(-58px)')
+  return { writes, rightside: rightside.classList, header: header.classList, scrollTo, hasListener: () => Boolean(onScroll) }
+}
+
+test('rightside visibility and the nav-fixed hook follow scroll state through classes only', () => {
+  const page = scrollRuntime(4000)
+  assert.equal(page.rightside.contains('is-shown'), false, 'hidden controls start out of reach')
+  page.scrollTo(300)
+  page.scrollTo(600)
+  assert.ok(page.rightside.contains('is-shown'))
+  assert.ok(page.header.contains('nav-fixed'))
+  assert.ok(page.header.contains('fixed'), 'the CSS pin is never touched by the scroll handler')
+  page.scrollTo(0)
+  assert.equal(page.rightside.contains('is-shown'), false)
+  assert.equal(page.header.contains('nav-fixed'), false)
+  page.scrollTo(300)
+  assert.ok(page.rightside.contains('is-shown'))
+  assert.equal(page.rightside.contains('is-pinned'), false)
+  assert.deepEqual(page.writes, [], 'no inline styles: the transform used to push the buttons over the text')
+})
+
+test('a page too short to scroll pins its controls without a scroll listener', () => {
+  const page = scrollRuntime(700)
+  assert.ok(page.rightside.contains('is-shown'))
+  assert.ok(page.rightside.contains('is-pinned'))
+  assert.equal(page.hasListener(), false)
+})
+
+test('hidden rightside controls cannot be clicked or focused and never shift sideways', () => {
+  const css = read('source/css/_layout/rightside.styl')
+  const hidden = css.slice(css.indexOf('#rightside'), css.indexOf('&.is-shown'))
+  assert.match(hidden, /visibility: hidden/)
+  assert.match(hidden, /pointer-events: none/)
+  assert.match(hidden, /visibility 0s linear var\(--motion-fast\)/, 'visibility flips only after the fade-out')
+  assert.match(css, /&\.is-shown[\s\S]*visibility: visible[\s\S]*pointer-events: auto/)
+  assert.match(css, /body\.toybox-toc-open &/, 'the open mobile contents panel is not covered')
+  assert.doesNotMatch(css + read('source/js/main.js'), /translateX\(-58px\)|transition: all/)
+})
+
+test('the theme pins the navigation from the first frame and keeps Butterfly nav colours out', () => {
+  assert.equal(yaml.load(read('_config.yml')).nav.fixed, true)
+  const head = read('source/css/_layout/head.styl')
+  assert.doesNotMatch(head, /nav-visible|\$light-blue/)
+  // Only the first-frame .fixed class may pin #nav; the scroll-added hook must not pop it out of the flow.
+  for (const file of ['source/css/toybox-theme.css', 'source/css/paper-stage.css']) {
+    assert.doesNotMatch(read(file), /\.nav-fixed[^{}]*\{[^}]*(position: fixed|padding-top)/, file)
+  }
 })
 
 test('inline GLOBAL_CONFIG survives quotes, backslashes and closing script tags', () => {
