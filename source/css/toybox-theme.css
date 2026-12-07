@@ -321,7 +321,7 @@ body.toybox-theme #local-search .local-search-box input { min-height: 52px; padd
 body.toybox-theme #local-search .local-search-box input:focus { outline: 2px solid var(--accent-secondary); outline-offset: 2px; }
 body.toybox-theme #local-search hr { border: 0; border-top: 1px solid var(--color-border); margin: 20px 0; }
 body.toybox-theme #local-search .search-wrap { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
-body.toybox-theme #local-search #local-search-results { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+body.toybox-theme #local-search #local-search-results { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 body.toybox-theme #local-search .local-search-hit-item { padding: 16px 0; border-bottom: 1px solid var(--color-border); }
 body.toybox-theme #local-search .search-result-title { font-size: 17px; color: var(--color-ink); }
 body.toybox-theme #local-search .search-result { margin: 8px 0 0; font-size: 14px; color: var(--color-muted); }
@@ -347,7 +347,7 @@ body.toybox-theme #local-search .search-result-stats, body.toybox-theme #loading
 }
 #pixel-particles-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; image-rendering: pixelated; }
 body.toybox-theme .pixel-cover-fallback { min-height: 100%; background-size: cover !important; background-position: center !important; }
-body.toybox-theme #sidebar-menus { background: var(--color-surface); color: var(--color-ink); }
+body.toybox-theme #sidebar-menus { overscroll-behavior: contain; background: var(--color-surface); color: var(--color-ink); }
 body.toybox-theme #sidebar-menus .site-page { min-height: 44px; display: flex; align-items: center; gap: 12px; }
 body.toybox-theme #sidebar-menus .site-page.pixel-active { color: var(--accent-primary); }
 body.toybox-theme #error-wrap { max-width: 1040px; margin: 48px auto; }
@@ -379,7 +379,8 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
      It is a column whose list takes the height left under the headline and scrolls, so zoomed text never runs off the screen. */
   body.toybox-post #card-toc.pixel-manual-index { display: flex !important; flex-direction: column; position: fixed; right: 16px; top: 156px; z-index: 100; width: min(340px, calc(100% - 32px)); padding: 16px; max-height: calc(100vh - 168px); max-height: calc(100dvh - 168px); background: var(--color-surface); border: 1px solid var(--color-border); border-top: 3px solid var(--accent-secondary); border-radius: 6px; box-shadow: var(--shadow-panel); opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(8px); transition: opacity var(--motion-fast) var(--ease-in), transform var(--motion-fast) var(--ease-in), visibility 0s linear var(--motion-fast); }
   body.toybox-post #card-toc.pixel-manual-index.is-open { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition-timing-function: var(--ease-out); transition-delay: 0s; }
-  body.toybox-post #card-toc .toc-content { flex: 1 1 auto; min-height: 0; max-height: none; }
+  /* Reaching the end of the list must not scroll the article behind it, which would make the list follow along and jump. */
+  body.toybox-post #card-toc .toc-content { flex: 1 1 auto; min-height: 0; max-height: none; overscroll-behavior: contain; }
   body.toybox-post #card-toc .item-headline { margin-bottom: 8px; }
   body.toybox-post .toybox-toc-close { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; padding: 0; border: 0; box-shadow: none; }
 }
