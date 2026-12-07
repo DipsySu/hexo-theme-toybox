@@ -14,6 +14,25 @@ test('compresses index.css unless the site configures Stylus compression', () =>
   assert.equal(stylus({ stylus: null }).compress, true)
 })
 
+test('highlight stylesheets follow syntax_highlighter on Hexo 7+ and the enable switches before it', () => {
+  const defines = config => {
+    const values = {}
+    const style = { define (name, value) { values[name] = value; return style } }
+    loadStylusEvent(config).filters['stylus:renderer'](style)
+    return values
+  }
+  const enabled = config => { const values = defines(config); return [values.$highlight_enable, values.$prismjs_enable] }
+
+  assert.deepEqual(enabled({ highlight: { enable: true }, prismjs: { enable: false } }), [true, false])
+  assert.deepEqual(enabled({ highlight: { enable: false }, prismjs: { enable: true } }), [false, true])
+  assert.deepEqual(enabled({ syntax_highlighter: 'highlight.js', highlight: {}, prismjs: {} }), [true, false])
+  assert.deepEqual(enabled({ syntax_highlighter: 'prismjs', highlight: { enable: true }, prismjs: {} }), [false, true])
+  assert.deepEqual(enabled({ syntax_highlighter: false, highlight: { enable: true } }), [false, false])
+  assert.deepEqual(defines({ syntax_highlighter: 'prismjs', highlight: { line_number: false }, prismjs: { line_number: true } }), {
+    $highlight_enable: false, $highlight_line_number: false, $prismjs_enable: true, $prismjs_line_number: true
+  })
+})
+
 const loadCssFilter = config => loadStylusEvent(config).filters['after_render:css']
 
 test('minifies the theme stylesheets without touching strings, url() or kept comments', () => {

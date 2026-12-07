@@ -13,9 +13,9 @@ pretty_urls:
   trailing_index: false
   trailing_html: false
 
-# The theme reads highlight.enable to pick its code-block tools.
-highlight:
-  enable: true
+# The theme's code-block tools follow Hexo's highlighter: syntax_highlighter on
+# Hexo 7+ (highlight.js by default), highlight.enable / prismjs.enable on Hexo 5-6.
+syntax_highlighter: highlight.js
 
 index_generator:
   per_page: 5

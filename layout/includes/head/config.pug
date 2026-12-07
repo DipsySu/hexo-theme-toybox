@@ -24,10 +24,12 @@
     locale: (runtimeSettings.locale || {}).default || 'zh-CN'
   }
 
+  // syntax_highlighter on Hexo 7+, the old enable switches before that.
+  const highlighter = toybox_highlighter()
   let highlight
-  if ((config.highlight && config.highlight.enable) || (config.prismjs && config.prismjs.enable)) {
+  if (highlighter.plugin) {
     highlight = {
-      plugin: config.highlight && config.highlight.enable ? 'highlightjs' : 'prismjs',
+      plugin: highlighter.plugin,
       highlightCopy: theme.highlight_copy,
       highlightLang: theme.highlight_lang,
       highlightHeightLimit: theme.highlight_height_limit
