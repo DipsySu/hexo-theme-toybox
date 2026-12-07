@@ -112,7 +112,7 @@ test('the gear gets focus back only when focus was inside the closing panel', ()
 })
 
 // source/js/search/local-search.js (the dialog wiring) over a fake page.
-function searchRuntime ({ closePanel, gutter = true } = {}) {
+function searchRuntime ({ closePanel, gutter = true, saveData = false } = {}) {
   const document = fakeDocument()
   const { body, make } = document
   const timers = clock()
@@ -169,7 +169,7 @@ function searchRuntime ({ closePanel, gutter = true } = {}) {
     Event: class { constructor (type) { this.type = type } },
     AbortController,
     location: { origin: 'https://example.test', href: 'https://example.test/' },
-    navigator: {},
+    navigator: saveData ? { connection: { saveData: true } } : {},
     dispatchEvent () {},
     innerWidth: 1040,
     getComputedStyle: el => ({ animationDuration: el.classList.contains('is-closing') ? '0.16s' : '0s' }),
@@ -283,4 +283,25 @@ test('search adds no gutter when the page has no classic scrollbar', () => {
   assert.equal(document.documentElement.style.overflow, 'hidden')
   assert.equal(document.documentElement.style.scrollbarGutter, undefined)
   assert.equal(document.body.style.paddingRight, undefined)
+})
+
+test('search downloads its index once the pointer, a finger or focus reaches the button', () => {
+  const { requests, trigger } = searchRuntime()
+  assert.equal(requests.length, 0, 'nothing is fetched while the page loads')
+  trigger.emit('pointerenter')
+  assert.equal(requests.length, 1)
+  assert.equal(requests[0].url, '/search.json')
+  assert.equal(requests[0].options.cache, 'no-cache')
+  trigger.emit('touchstart')
+  trigger.emit('focusin')
+  trigger.emit('click')
+  assert.equal(requests.length, 1, 'the dialog shares the request already in flight')
+
+  // Data Saver: only opening the dialog downloads the index.
+  const saver = searchRuntime({ saveData: true })
+  saver.trigger.emit('pointerenter')
+  saver.trigger.emit('focusin')
+  assert.equal(saver.requests.length, 0)
+  saver.trigger.emit('click')
+  assert.equal(saver.requests.length, 1)
 })

@@ -58,7 +58,7 @@ theme: toybox
 ```yml
 local_search:
   enable: true
-  preload: true
+  preload: false # true 会让每个页面加载后都下载整份索引
 
 wordcount:
   enable: true

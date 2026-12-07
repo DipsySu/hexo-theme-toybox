@@ -190,7 +190,8 @@ class LocalSearch {
     window.dispatchEvent(new Event('search:loading'))
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 12000)
-    this.request = fetch(this.path, { signal: controller.signal })
+    // The index URL is not versioned: revalidate it so a new post shows up at once.
+    this.request = fetch(this.path, { signal: controller.signal, cache: 'no-cache' })
       .then(response => {
         if (!response.ok) throw new Error('Search index unavailable')
         return response.text()
@@ -476,15 +477,24 @@ class LocalSearch {
     $searchDialog.setAttribute('aria-busy', 'false')
     inputEventFunction()
   })
-  // Warm the index once the page has finished loading and the main thread is idle;
-  // opening the dialog still fetches it on demand.
+  const saveData = () => Boolean(navigator.connection && navigator.connection.saveData)
+  // With `preload`, warm the index once the page has finished loading and the main
+  // thread is idle; opening the dialog still fetches it on demand.
   const preloadIndex = () => {
-    if (navigator.connection && navigator.connection.saveData) return
+    if (saveData()) return
     if (window.requestIdleCallback) window.requestIdleCallback(() => localSearch.fetchData(), { timeout: 5000 })
     else setTimeout(() => localSearch.fetchData(), 1500)
   }
+  // Otherwise start the download when the pointer, a finger or focus reaches the search
+  // button, a moment before the click that needs it.
+  const warmIndex = () => {
+    if (!saveData()) localSearch.fetchData()
+  }
 
-  if (trigger) trigger.addEventListener('click', openSearch)
+  if (trigger) {
+    trigger.addEventListener('click', openSearch)
+    for (const type of ['pointerenter', 'touchstart', 'focusin']) trigger.addEventListener(type, warmIndex, { once: true, passive: true })
+  }
   if (GLOBAL_CONFIG.localSearch.preload) {
     if (document.readyState === 'complete') preloadIndex()
     else window.addEventListener('load', preloadIndex, { once: true })

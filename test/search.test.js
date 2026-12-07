@@ -56,6 +56,19 @@ test('search shares in-flight requests and reuses a successfully parsed index', 
   assert.equal(requests, 1)
 })
 
+test('search revalidates the unversioned index instead of trusting a cached copy', async () => {
+  const calls = []
+  const { search } = searchFixture(async (url, options) => {
+    calls.push({ url, options })
+    return { ok: true, text: async () => '[]' }
+  })
+  assert.equal(await search.fetchData(), true)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, '/search.json')
+  assert.equal(calls[0].options.cache, 'no-cache')
+  assert.ok(calls[0].options.signal)
+})
+
 test('search escapes index content and rejects script URLs', async () => {
   const { search } = searchFixture(async () => ({ ok: true, text: async () => JSON.stringify([
     { title: '<img src=x>', content: 'An &lt;img onerror&gt; probe', url: '/post/' },
