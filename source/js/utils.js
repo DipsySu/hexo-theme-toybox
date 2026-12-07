@@ -18,27 +18,58 @@ const btf = {
     }
   },
 
+  // How long ago `d` was ("3 days ago") in the reader's language. Null for invalid dates and for
+  // anything more than 12 months old: the caller then keeps the date the server rendered in the
+  // site's time zone (a UTC date would show posts made before 08:00 in UTC+8 a day early).
   diffDate: d => {
-    const dateNow = new Date()
-    const datePost = new Date(d)
-    const dateDiff = dateNow.getTime() - datePost.getTime()
+    const dateDiff = Date.now() - new Date(d).getTime()
+    if (Number.isNaN(dateDiff)) return null
     const minute = 1000 * 60
     const hour = minute * 60
     const day = hour * 24
     const month = day * 30
-    const { dateSuffix } = GLOBAL_CONFIG
+    if (dateDiff / month > 12) return null
 
-    const monthCount = dateDiff / month
-    const dayCount = dateDiff / day
-    const hourCount = dateDiff / hour
-    const minuteCount = dateDiff / minute
+    // The runtime dictionaries follow the language picker; the server-language
+    // suffixes in GLOBAL_CONFIG are the fallback when toybox-settings.js is missing.
+    const t = window.ToyboxSettings && window.ToyboxSettings.t
+    const suffix = GLOBAL_CONFIG.dateSuffix || {}
+    const units = [
+      [month, 'date.month', 'date.months', 'month'],
+      [day, 'date.day', 'date.days', 'day'],
+      [hour, 'date.hour', 'date.hours', 'hour'],
+      [minute, 'date.minute', 'date.minutes', 'min']
+    ]
+    for (const [size, one, many, legacy] of units) {
+      const count = Math.floor(dateDiff / size)
+      if (count >= 1) return t ? t(count === 1 ? one : many, { count }) : `${count} ${suffix[legacy]}`
+    }
+    return t ? t('date.justNow') : suffix.just
+  },
 
-    if (monthCount > 12) return datePost.toISOString().slice(0, 10)
-    if (monthCount >= 1) return `${parseInt(monthCount)} ${dateSuffix.month}`
-    if (dayCount >= 1) return `${parseInt(dayCount)} ${dateSuffix.day}`
-    if (hourCount >= 1) return `${parseInt(hourCount)} ${dateSuffix.hour}`
-    if (minuteCount >= 1) return `${parseInt(minuteCount)} ${dateSuffix.min}`
-    return dateSuffix.just
+  // post_meta date_format 'relative': the <time datetime> stamps under root say how long ago they
+  // were, and their tooltips take the current language's label. Safe to call repeatedly: main.js
+  // runs it on load and on toybox:locale-change, the home page after swapping in a page of cards.
+  relativeDate: (root = document) => {
+    const config = GLOBAL_CONFIG.relativeDate || {}
+    const selector = [config.post && '#post-meta time[datetime]', config.homepage && '#recent-posts time[datetime]'].filter(Boolean).join(', ')
+    if (!selector || !root || !root.querySelectorAll) return
+    const settings = window.ToyboxSettings
+    root.querySelectorAll(selector).forEach(item => {
+      const label = item.previousElementSibling
+      const key = label && label.dataset && label.dataset.toyboxI18n
+      if (item.toyboxDate === undefined) {
+        // First visit: remember the server text, and the stamp after the label in the server-rendered title.
+        item.toyboxDate = item.textContent
+        const title = item.getAttribute('title') || ''
+        const dictionaries = settings && settings.dictionaries ? Object.values(settings.dictionaries) : []
+        const prefix = key && dictionaries.map(dictionary => dictionary[key]).find(text => text && title.startsWith(text + ' '))
+        item.toyboxStamp = prefix ? title.slice(prefix.length + 1) : null
+      }
+      const text = btf.diffDate(item.getAttribute('datetime')) || item.toyboxDate
+      if (item.textContent !== text) item.textContent = text
+      if (item.toyboxStamp !== null && settings) item.setAttribute('title', settings.t(key) + ' ' + item.toyboxStamp)
+    })
   },
 
   // Scripted scrolling jumps instead of gliding when the reader asks for reduced motion.

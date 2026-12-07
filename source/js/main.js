@@ -472,23 +472,16 @@ document.addEventListener('DOMContentLoaded', function () {
     printEager = []
   })
 
-  const relativeDate = function (selector) {
-    selector.forEach(item => {
-      const timeVal = item.getAttribute('datetime')
-      item.textContent = btf.diffDate(timeVal)
-      item.style.display = 'inline'
-    })
-  }
-
   adjustMenu(true)
   $nav.classList.add('show')
 
   if (GLOBAL_CONFIG_SITE.isPost) {
     document.querySelectorAll('.toybox-reader-toolbar button[hidden]').forEach(button => { button.hidden = false })
-    GLOBAL_CONFIG.relativeDate.post && relativeDate(document.querySelectorAll('#post-meta time'))
-  } else {
-    GLOBAL_CONFIG.relativeDate.homepage && relativeDate(document.querySelectorAll('#recent-posts time'))
   }
+  // Server-rendered dates stay visible until this runs; toybox-settings.js applies
+  // the saved language after this handler and the stamps follow it.
+  btf.relativeDate()
+  document.addEventListener('toybox:locale-change', () => { btf.relativeDate() })
 
   scrollFnToDo()
   addHighlightTool()

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const vm = require('node:vm')
 const yaml = require('js-yaml')
-const { classList, compile, evaluate, read, section } = require('./helpers')
+const { classList, compile, evaluate, read, section, settingsRuntime } = require('./helpers')
 
 const utilsSource = read('source/js/utils.js')
 
@@ -325,6 +325,77 @@ test('the drawer is a named toggle that Escape closes and closed links cannot be
   }
   assert.match(closed('#menu-mask'), /pointer-events: none/)
   assert.match(read('source/css/_global/function.styl'), /animation: sidebarItem var\(--motion-base\) var\(--ease-out\) both/)
+})
+
+function relativeClock() {
+  const now = Date.parse('2026-12-08T12:00:00Z')
+  class FixedDate extends Date { static now () { return now } }
+  return { FixedDate, ago: ms => new Date(now - ms).toISOString() }
+}
+const MINUTE = 60 * 1000
+const DAY = 24 * 60 * MINUTE
+
+test('diffDate speaks the picked language and gives up after a year instead of printing a UTC date', () => {
+  const { FixedDate, ago } = relativeClock()
+  const { settings } = settingsRuntime()
+  const { btf } = createUtils({ Date: FixedDate, ToyboxSettings: settings })
+  settings.applyLocale('en', false)
+  assert.equal(btf.diffDate(ago(30 * 1000)), 'Just now')
+  assert.equal(btf.diffDate(ago(MINUTE)), '1 minute ago')
+  assert.equal(btf.diffDate(ago(5 * MINUTE)), '5 minutes ago')
+  assert.equal(btf.diffDate(ago(DAY + MINUTE)), '1 day ago')
+  assert.equal(btf.diffDate(ago(45 * DAY)), '1 month ago')
+  assert.equal(btf.diffDate(ago(200 * DAY)), '6 months ago')
+  assert.equal(btf.diffDate(ago(361 * DAY)), null, 'more than 12 months: the caller keeps the server date')
+  assert.equal(btf.diffDate('not a date'), null)
+  settings.applyLocale('zh-TW', false)
+  assert.equal(btf.diffDate(ago(3 * 60 * MINUTE)), '3 小時前')
+
+  // Without toybox-settings.js the server-language suffixes from GLOBAL_CONFIG still apply.
+  const legacy = createUtils({ Date: FixedDate, GLOBAL_CONFIG: { dateSuffix: { just: '刚刚', min: '分钟前', hour: '小时前', day: '天前', month: '个月前' } } }).btf
+  assert.equal(legacy.diffDate(ago(2 * DAY)), '2 天前')
+  assert.equal(legacy.diffDate(ago(10)), '刚刚')
+})
+
+test('btf.relativeDate converts the stamps under a root, keeps old dates and relabels the tooltips', () => {
+  const { FixedDate, ago } = relativeClock()
+  const { settings } = settingsRuntime()
+  const stamp = (datetime, text, title, key) => {
+    const attributes = { datetime, title }
+    return { previousElementSibling: { dataset: { toyboxI18n: key } }, textContent: text, attributes, getAttribute: name => name in attributes ? attributes[name] : null, setAttribute (name, value) { attributes[name] = value } }
+  }
+  const fresh = stamp(ago(3 * DAY), '2026-12-05', '发表于 2026-12-05 20:00:00', 'post.created')
+  // Created at 00:30 in UTC+8, i.e. still the previous day in UTC.
+  const old = stamp('2018-10-20T16:30:00.000Z', '2018-10-21', '更新于 2018-10-21 00:30:00', 'post.updated')
+  const selectors = []
+  const root = { querySelectorAll: selector => { selectors.push(selector); return [fresh, old] } }
+  const { btf } = createUtils({ Date: FixedDate, ToyboxSettings: settings, GLOBAL_CONFIG: { relativeDate: { post: true, homepage: false } } })
+
+  btf.relativeDate(root)
+  assert.deepEqual(selectors, ['#post-meta time[datetime]'])
+  assert.equal(fresh.textContent, '3 天前')
+  assert.equal(old.textContent, '2018-10-21', 'the server-rendered local date is kept')
+  assert.equal(old.attributes.title, '更新于 2018-10-21 00:30:00')
+
+  settings.applyLocale('en', false)
+  btf.relativeDate(root)
+  btf.relativeDate(root)
+  assert.equal(fresh.textContent, '3 days ago')
+  assert.equal(fresh.attributes.title, 'Created 2026-12-05 20:00:00')
+  assert.equal(old.textContent, '2018-10-21')
+  assert.equal(old.attributes.title, 'Updated 2018-10-21 00:30:00')
+
+  const both = createUtils({ Date: FixedDate, ToyboxSettings: settings, GLOBAL_CONFIG: { relativeDate: { post: true, homepage: true } } })
+  both.context.document.querySelectorAll = selector => { selectors.push(selector); return [] }
+  both.btf.relativeDate()
+  assert.equal(selectors.at(-1), '#post-meta time[datetime], #recent-posts time[datetime]', 'the root defaults to the document')
+  createUtils({ GLOBAL_CONFIG: { relativeDate: { post: false, homepage: false } } }).btf.relativeDate(root)
+  assert.equal(selectors.length, 4, 'nothing is queried when relative dates are off')
+
+  const main = read('source/js/main.js')
+  assert.match(main, /btf\.relativeDate\(\)\n\s+document\.addEventListener\('toybox:locale-change', \(\) => \{ btf\.relativeDate\(\) \}\)/)
+  assert.doesNotMatch(main, /style\.display = 'inline'/)
+  assert.doesNotMatch(read('source/css/_layout/head.styl') + read('layout/includes/head/noscript.pug'), /\btime\b/, 'dates are never hidden while waiting for scripts')
 })
 
 test('printing loads every lazy image first and restores lazy loading afterwards', () => {
