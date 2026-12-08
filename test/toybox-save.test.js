@@ -43,8 +43,9 @@ function createMount() {
   return { mount, parts }
 }
 
+// `local` shares one localStorage between runtimes (tabs, history entries).
 function createRuntime(options = {}) {
-  const local = storage(options.storage, options.failing)
+  const local = options.local || storage(options.storage, options.failing)
   const session = options.session || storage({}, options.failing)
   const time = clock()
   const events = []
@@ -179,7 +180,11 @@ test('rejects unsafe or corrupt saves and renders the title as plain text', () =
     record({ blockIndex: 1, blockRatio: 0.5 }),
     record({ blockIndex: 4, blockRatio: 0.5, blockCount: 4 }),
     record({ blockIndex: 1.5, blockRatio: 0.5, blockCount: 4 }),
-    record({ blockIndex: 1, blockRatio: -0.1, blockCount: 4 })
+    record({ blockIndex: 1, blockRatio: -0.1, blockCount: 4 }),
+    record({ previous: 'x' }),
+    record({ previous: JSON.parse(record({ path: 'javascript:alert(1)' })) }),
+    record({ previous: JSON.parse(record({ path: '/blog/posts/a' })) }),
+    record({ previous: JSON.parse(record({ path: '/blog/posts/b/', previous: JSON.parse(record({ path: '/blog/posts/c/' })) })) })
   ]
   for (const raw of unsafe) {
     const runtime = createRuntime({ storage: { [SAVE_KEY]: raw } })
@@ -187,8 +192,10 @@ test('rejects unsafe or corrupt saves and renders the title as plain text', () =
     assert.equal(runtime.mount.hidden, true, raw)
   }
 
+  // The save it replaced (one level) rides along; the card shows this one.
   const title = '<img src=x onerror=alert(1)>'
-  const runtime = createRuntime({ storage: { [SAVE_KEY]: record({ title, cover: '/blog/img/a.webp' }) } })
+  const previous = JSON.parse(record({ path: '/blog/posts/b/', title: 'Older quest', progress: 60 }))
+  const runtime = createRuntime({ storage: { [SAVE_KEY]: record({ title, cover: '/blog/img/a.webp', previous }) } })
   runtime.api.refresh()
   assert.equal(runtime.mount.hidden, false)
   assert.equal(runtime.parts.title.textContent, title)
@@ -306,6 +313,7 @@ test('a glance at another article keeps the save; finishing its replacement hand
   reader.update(5)
   reader.advance(1000)
   assert.equal(reader.save().path, '/blog/posts/b/')
+  assert.deepEqual(reader.save().previous, JSON.parse(earlier))
   // Once the slot is this article's, it follows the reader back up.
   reader.update(2)
   reader.advance(1000)
@@ -319,6 +327,67 @@ test('a glance at another article keeps the save; finishing its replacement hand
   fresh.update(1)
   fresh.advance(1000)
   assert.equal(fresh.save().progress, 1)
+})
+
+test('the replaced save lives in the slot, so other tabs and later visits agree on it', () => {
+  const slot = local => {
+    const raw = local.values.get(SAVE_KEY)
+    const saved = raw && JSON.parse(raw)
+    return saved ? [saved.path, saved.progress, saved.previous ? saved.previous.path : null] : null
+  }
+
+  // Two tabs opened from the homepage, read in turns to the end.
+  const tabs = storage()
+  const tabA = createRuntime({ pathname: '/blog/posts/a/', local: tabs })
+  const tabB = createRuntime({ pathname: '/blog/posts/b/', local: tabs })
+  tabA.update(60)
+  tabA.advance(1000)
+  tabB.update(10)
+  tabB.advance(1000)
+  assert.deepEqual(slot(tabs), ['/blog/posts/b/', 10, '/blog/posts/a/'])
+  tabA.update(80)
+  tabA.advance(1000)
+  assert.deepEqual(slot(tabs), ['/blog/posts/a/', 80, '/blog/posts/b/'])
+  tabA.update(99)
+  assert.deepEqual(slot(tabs), ['/blog/posts/b/', 10, null])
+  // A is finished, so finishing B does not bring it back.
+  tabB.update(50)
+  tabB.advance(1000)
+  tabB.update(99)
+  assert.equal(slot(tabs), null)
+
+  // Finishing the replaced article in its own tab (or cached page) drops it.
+  const cached = storage({ [SAVE_KEY]: record({ progress: 60 }) })
+  const pageA = createRuntime({ pathname: '/blog/posts/a/', local: cached })
+  const pageB = createRuntime({ pathname: '/blog/posts/b/', local: cached })
+  pageB.update(10)
+  pageB.advance(1000)
+  pageA.update(99)
+  assert.deepEqual(slot(cached), ['/blog/posts/b/', 10, null])
+  pageB.update(99)
+  assert.equal(slot(cached), null)
+
+  // The hand-back outlives the visit that replaced the save.
+  const visits = storage({ [SAVE_KEY]: record({ progress: 60 }) })
+  const first = createRuntime({ pathname: '/blog/posts/b/', local: visits })
+  first.update(20)
+  first.fire('pagehide')
+  const second = createRuntime({ pathname: '/blog/posts/b/', local: visits })
+  second.update(99)
+  assert.deepEqual(slot(visits), ['/blog/posts/a/', 60, null])
+
+  // Clearing the homepage card forgets the replaced save as well.
+  const cleared = storage({ [SAVE_KEY]: record({ progress: 60 }) })
+  const reader = createRuntime({ pathname: '/blog/posts/b/', local: cleared })
+  reader.update(10)
+  reader.advance(1000)
+  const home = createRuntime({ local: cleared })
+  home.api.refresh()
+  home.parts.clear.listeners.get('click')({ preventDefault() {} })
+  reader.update(30)
+  reader.advance(1000)
+  reader.update(99)
+  assert.equal(slot(cleared), null)
 })
 
 test('restores only explicit resume links on the matching article', async () => {

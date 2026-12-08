@@ -102,7 +102,8 @@
     return url && IMAGE_PATH.test(url.pathname) ? url.pathname + url.search : ''
   }
 
-  function validRecord(value) {
+  // `nested` validates a `previous` record, which has none of its own.
+  function validRecord(value, nested) {
     if (!value || typeof value !== 'object' || Array.isArray(value) || value.version !== VERSION) return null
     var path = postPath(value.path)
     var title = typeof value.title === 'string' ? cleanText(value.title) : ''
@@ -130,6 +131,12 @@
       record.blockIndex = value.blockIndex
       record.blockRatio = value.blockRatio
       record.blockCount = value.blockCount
+    }
+    // The save this one replaced, handed back when this article is finished.
+    if (value.previous !== undefined) {
+      var previous = nested ? null : validRecord(value.previous, true)
+      if (!previous || normPath(previous.path) === normPath(path)) return null
+      record.previous = previous
     }
     return record
   }
@@ -301,11 +308,15 @@
       record.blockRatio = block.blockRatio
       record.blockCount = block.blockCount
     }
+    // The replaced save rides along in the slot (one level deep), not in this
+    // page, so that every tab and later visit hands back the same one.
+    var previous = replacing ? current : current && current.previous
+    if (previous) {
+      delete previous.previous
+      record.previous = previous
+    }
     record = validRecord(record)
-    if (!record) return
-    // Kept so that finishing this article hands the slot back (complete()).
-    if (replacing) state.previous = current
-    writeSave(record)
+    if (record) writeSave(record)
   }
 
   function clearMarker() {
@@ -422,7 +433,6 @@
       cover: articleCover(),
       restoring: false,
       completed: false,
-      previous: null,
       cancelRestore: null
     }
     if (window.location.hash === RESUME_HASH) restore(reading)
@@ -432,10 +442,15 @@
     if (state.completed) return
     state.completed = true
     if (pending && pending.state === state) pending = null
+    // A finished article leaves the slot: its save gives way to the save it
+    // replaced, and a save that replaced it no longer hands it back.
     var saved = readSave()
-    // The save this article replaced on this visit, if any, comes back.
-    if (saved && normPath(saved.path) === normPath(state.path)) writeSave(state.previous)
-    state.previous = null
+    if (saved && normPath(saved.path) === normPath(state.path)) {
+      writeSave(saved.previous)
+    } else if (saved && saved.previous && normPath(saved.previous.path) === normPath(state.path)) {
+      delete saved.previous
+      writeSave(saved)
+    }
     try {
       window.sessionStorage.setItem(completionKey(), JSON.stringify({ path: state.path, at: Date.now() }))
     } catch (error) {}
