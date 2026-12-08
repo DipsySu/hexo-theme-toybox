@@ -20,8 +20,10 @@ Existing raster artwork is reused without altering the original assets.
 - Navigation: red active underline; independent search and settings controls.
 - Search: centered modal, immediate input, asynchronous status, retry on failure,
   escaped results, Escape dismissal, focus return, and a keyboard focus loop.
-- Settings: one top-right entry, three-way color and locale controls, reading
-  actions only on article pages, and a home-only sprite preview tool.
+- Settings: one top-right entry, three-way color and locale controls, motion and
+  A/B key switches, reading actions only on article pages, and a home-only sprite
+  preview tool. A and B are single-letter shortcuts, so they only work where
+  their switch is rendered: `toybox.settings.enable: false` turns them off.
 - Pagination: the lower library control shows the visible article range, a
   pixel numeric display over a native page picker, and previous/next page actions. It is visually distinct
   from the upper rack's slot lights. Home transitions preserve vertical scroll

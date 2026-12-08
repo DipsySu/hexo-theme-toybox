@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const vm = require('node:vm')
-const { clock, eventTarget, read, storage } = require('./helpers')
+const { classList, clock, eventTarget, read, storage } = require('./helpers')
 
 const particleSource = read('source/js/pixel-particles.js')
 
@@ -13,12 +13,28 @@ function createRuntime(settings = {}) {
   const time = clock()
   const appended = []
   const styleProperties = new Map()
+  const elements = new Map()
+  const draws = []
   let image
-  let drawCount = 0
+  let now = 0
+  let allocations = 0
+  let backingWidth = 300
+  let backingHeight = 150
 
   const media = eventTarget({ matches: Boolean(settings.reducedMotion) }, true)
-  const context2d = { globalAlpha: 1, imageSmoothingEnabled: true, clearRect() {}, drawImage() { drawCount += 1 }, setTransform() {} }
+  const context2d = {
+    globalAlpha: 1,
+    imageSmoothingEnabled: true,
+    clearRect() {},
+    drawImage(...args) { draws.push({ alpha: this.globalAlpha, args }) },
+    setTransform() {}
+  }
   const canvas = {
+    // Each assignment reallocates the backing store, even with the same value.
+    get width() { return backingWidth },
+    set width(value) { backingWidth = value; allocations += 1 },
+    get height() { return backingHeight },
+    set height(value) { backingHeight = value; allocations += 1 },
     dataset: {},
     id: '',
     style: {
@@ -33,8 +49,11 @@ function createRuntime(settings = {}) {
     setAttribute() {}
   }
   const content = { getBoundingClientRect: () => settings.contentRect || { left: 40, right: width - 40 } }
+  // layout.pug marks every is_home() page, whatever its URL; index.pug renders #recent-posts.
+  const home = !settings.post && settings.home !== false
+  if (home && settings.recentPosts !== false) elements.set('recent-posts', {})
   const document = eventTarget({
-    body: { appendChild: element => appended.push(element) },
+    body: { appendChild: element => appended.push(element), classList: classList(home && settings.homeClass !== false ? ['toybox-home'] : []) },
     documentElement: { clientHeight: height, clientWidth: width },
     hidden: false,
     readyState: 'complete',
@@ -42,14 +61,14 @@ function createRuntime(settings = {}) {
       assert.equal(tag, 'canvas')
       return canvas
     },
-    getElementById: id => id === 'recent-posts' ? {} : id === 'content-inner' ? content : null,
+    getElementById: id => id === 'content-inner' ? content : elements.get(id) || null,
     querySelector: selector => settings.post && selector === '#body-wrap.post #post' ? {} : null
   }, true)
 
   const context = eventTarget({
     Image: function Image() { image = this },
     console,
-    devicePixelRatio: 1,
+    devicePixelRatio: settings.devicePixelRatio || 1,
     document,
     innerHeight: height,
     innerWidth: width,
@@ -57,6 +76,7 @@ function createRuntime(settings = {}) {
     location: { pathname: settings.pathname || '/' },
     GLOBAL_CONFIG: { root: settings.root || '/' },
     matchMedia: () => media,
+    performance: { now: () => now },
     ...time.globals
   }, true)
   context.window = context
@@ -65,12 +85,16 @@ function createRuntime(settings = {}) {
 
   return {
     activeFrames: time.frames,
-    advance: time.advance,
+    // Timers and performance.now() share one clock unless a test holds time still.
+    advance: (ms, elapsed = ms) => { now += elapsed; time.advance(ms) },
     timers: time.timers,
     appended,
     canvas,
     document,
-    get drawCount() { return drawCount },
+    draws,
+    elements,
+    get allocations() { return allocations },
+    get drawCount() { return draws.length },
     image,
     media,
     storage: context.localStorage,
@@ -108,6 +132,15 @@ test('keeps a visible but quiet homepage canvas ready for brief encounters', () 
   assert.equal(runtime.timers.size, 1)
 })
 
+test('detects the homepage from the page itself, not from its URL', () => {
+  // A custom pagination_dir under a project root is still the homepage.
+  assert.equal(createRuntime({ root: '/blog/', pathname: '/blog/p/2/' }).canvas.dataset.pageKind, 'home')
+  assert.equal(createRuntime({ pathname: '/p/3/', recentPosts: false }).canvas.dataset.pageKind, 'home')
+  assert.equal(createRuntime({ pathname: '/p/3/', homeClass: false }).canvas.dataset.pageKind, 'home')
+  // Without either marker a /page/2/ URL is an ordinary page.
+  assert.equal(createRuntime({ pathname: '/page/2/', home: false }).canvas.dataset.pageKind, 'page')
+})
+
 test('keeps one unobtrusive homepage encounter slot on compact viewports', () => {
   const runtime = createRuntime({
     width: 390,
@@ -129,13 +162,15 @@ test('renders a static scene for reduced motion and honors an explicit animation
   runtime.image.onload()
   assert.ok(runtime.drawCount >= 2)
   assert.equal(runtime.activeFrames.size, 0)
+  assert.equal(runtime.timers.size, 0)
 
   runtime.storage.setItem('pixelAnim', 'on')
   runtime.window.emit('pixel-animation-toggle')
-  assert.equal(runtime.activeFrames.size, 1)
+  assert.equal(runtime.timers.size, 1)
 
   runtime.storage.setItem('pixelAnim', 'off')
   runtime.window.emit('pixel-animation-toggle')
+  assert.equal(runtime.timers.size, 0)
   assert.equal(runtime.activeFrames.size, 0)
 })
 
@@ -157,13 +192,13 @@ test('keeps one canvas alive across color-mode changes', () => {
 test('reacts when the system reduced-motion preference changes', () => {
   const runtime = createPostRuntime()
   runtime.image.onload()
-  assert.equal(runtime.activeFrames.size, 1)
+  assert.equal(runtime.timers.size, 1)
 
   runtime.media.emit('change', { matches: true })
-  assert.equal(runtime.activeFrames.size, 0)
+  assert.equal(runtime.timers.size, 0)
 
   runtime.media.emit('change', { matches: false })
-  assert.equal(runtime.activeFrames.size, 1)
+  assert.equal(runtime.timers.size, 1)
 })
 
 test('pagination arrival shows one brief sprite and then stops animating', () => {
@@ -256,31 +291,143 @@ test('article pages keep their ambient sprites and ignore homepage encounters', 
 
   assert.equal(runtime.canvas.dataset.pageKind, 'post')
   assert.equal(runtime.canvas.dataset.spriteCount, '2')
-  assert.equal(runtime.activeFrames.size, 1)
+  const [ambient] = runtime.timers.values()
+  assert.equal(ambient.delay, 100)
   runtime.dispatch('toybox:page-arrived')
   runtime.dispatch('toybox:reading-complete')
   assert.equal(runtime.canvas.dataset.encounter, '')
   assert.equal(runtime.canvas.dataset.spriteCount, '2')
-  assert.equal(runtime.activeFrames.size, 1)
-  assert.equal(runtime.timers.size, 0)
+  // Only the ambient drift timer: no animation frames, no idle encounter.
+  assert.equal(runtime.timers.size, 1)
+  assert.equal(runtime.activeFrames.size, 0)
+})
+
+test('article pages repaint only when a sprite lands on a new pixel', () => {
+  const runtime = createPostRuntime()
+  runtime.image.onload()
+  const settled = runtime.drawCount
+
+  // The timer keeps firing, but sprites still on the same pixels are not repainted.
+  for (let tick = 0; tick < 5; tick++) runtime.advance(100, 0)
+  assert.equal(runtime.drawCount, settled)
+  assert.equal(runtime.timers.size, 1)
+
+  // Over four seconds the drift reaches new whole pixels on only some ticks.
+  for (let tick = 0; tick < 40; tick++) runtime.advance(100)
+  const repaints = (runtime.drawCount - settled) / 2
+  assert.ok(repaints > 0)
+  assert.ok(repaints < 30, `${repaints} repaints in 40 ticks`)
+})
+
+test('a theme switch or a returning tab repaints the unchanged scene once', () => {
+  const runtime = createPostRuntime({ reducedMotion: true })
+  runtime.image.onload()
+  const settled = runtime.drawCount
+
+  runtime.dispatch('toybox:color-mode-change')
+  assert.equal(runtime.drawCount, settled + 2)
+  runtime.dispatch('visibilitychange')
+  assert.equal(runtime.drawCount, settled + 4)
+})
+
+test('resizing reallocates the canvas only when its pixel size changes', () => {
+  const runtime = createPostRuntime()
+  runtime.image.onload()
+  const allocations = runtime.allocations
+
+  runtime.window.emit('resize')
+  runtime.runFrame(16)
+  assert.equal(runtime.allocations, allocations)
+
+  runtime.window.innerHeight = 700
+  runtime.document.documentElement.clientHeight = 700
+  runtime.window.emit('resize')
+  runtime.runFrame(32)
+  assert.equal(runtime.allocations, allocations + 2)
+  assert.equal(runtime.canvas.height, 700)
+})
+
+test('ambient sprites keep 32 px art on whole device pixels at every pixel ratio', () => {
+  for (const [ratio, size] of [[1, 32], [1.25, 32], [1.5, 64], [2, 64], [3, 64]]) {
+    const runtime = createPostRuntime({ devicePixelRatio: ratio })
+    runtime.image.onload()
+    for (let tick = 0; tick < 12; tick++) runtime.advance(100)
+
+    assert.equal(runtime.canvas.width, Math.round(1440 * Math.min(ratio, 2)))
+    assert.ok(runtime.draws.length >= 2)
+    runtime.draws.forEach(({ alpha, args: [, , , width, height, left, top, drawnWidth, drawnHeight] }) => {
+      assert.deepEqual([width, height, drawnWidth, drawnHeight], [32, 32, size, size], `ratio ${ratio}`)
+      assert.ok(Number.isInteger(left) && Number.isInteger(top), `ratio ${ratio}: ${left}, ${top}`)
+      assert.ok(alpha >= 0.6 && alpha <= 0.84)
+    })
+  }
+})
+
+test('homepage encounters keep a steady 30 fps on a 60 Hz display', () => {
+  const runtime = createRuntime()
+  runtime.image.onload()
+  runtime.dispatch('toybox:page-arrived')
+  const before = runtime.drawCount
+
+  // The fade-in changes alpha on every accepted frame, so each one paints.
+  for (let frame = 0; frame <= 16; frame++) runtime.runFrame(1000 + frame * 1000 / 60)
+  assert.equal(runtime.drawCount - before, 9)
 })
 
 test('sprite preview uses the same single-encounter lifecycle and honors motion controls', () => {
   const runtime = createRuntime()
-  const preview = event => runtime.window.emit('pixel-sprite-preview', event)
-  preview({ detail: { index: 88 } })
+  const preview = index => {
+    const detail = { index }
+    runtime.window.emit('pixel-sprite-preview', { detail })
+    return detail.shown
+  }
+  // Queued until the atlas arrives, then played.
+  assert.equal(preview(88), true)
   runtime.image.onload()
   assert.equal(runtime.canvas.dataset.encounter, 'preview')
   assert.equal(runtime.canvas.dataset.encounterSprite, '88')
   assert.equal(runtime.activeFrames.size, 1)
   assert.equal(runtime.appended.length, 1)
-  preview({ detail: { index: 123 } })
+  assert.equal(preview(123), false)
   assert.equal(runtime.canvas.dataset.encounterSprite, '88')
   runtime.storage.setItem('pixelAnim', 'off')
   runtime.window.emit('pixel-animation-toggle')
-  preview({ detail: { index: 89 } })
+  assert.equal(preview(89), false)
   assert.equal(runtime.canvas.dataset.encounter, '')
   assert.equal(runtime.activeFrames.size, 0)
+})
+
+test('sprite previews land on a rail slot the open lab leaves visible', () => {
+  const runtime = createRuntime()
+  runtime.image.onload()
+  const preview = index => {
+    const detail = { index }
+    runtime.window.emit('pixel-sprite-preview', { detail })
+    return detail.shown
+  }
+  const lab = { hidden: false, rect: { left: 900, right: 1440, top: 0, bottom: 900 } }
+  lab.getBoundingClientRect = () => lab.rect
+  runtime.elements.set('pixel-sprite-test-panel', lab)
+
+  // The lab covers the right rail: every preview picks the left one.
+  for (let index = 80; index < 90; index++) {
+    assert.equal(preview(index), true)
+    runtime.draws.length = 0
+    runtime.runFrame(5000 + index * 1000)
+    runtime.runFrame(5300 + index * 1000)
+    const [{ args }] = runtime.draws
+    assert.ok(args[5] + args[7] < lab.rect.left, `sprite ${index} drawn at ${args[5]}`)
+  }
+
+  // A full-screen lab (phones) hides every slot, so nothing plays.
+  lab.rect = { left: 0, right: 1440, top: 0, bottom: 900 }
+  assert.equal(preview(91), false)
+  assert.equal(runtime.canvas.dataset.encounterSprite, '89')
+
+  // A closed lab hides nothing.
+  lab.hidden = true
+  assert.equal(preview(92), true)
+  assert.equal(runtime.canvas.dataset.encounterSprite, '92')
 })
 
 test('phone-width article pages leave the canvas idle and skip the sprite atlas', () => {
@@ -289,12 +436,14 @@ test('phone-width article pages leave the canvas idle and skip the sprite atlas'
   assert.equal(runtime.canvas.dataset.pageKind, 'post')
   assert.equal(runtime.canvas.dataset.spriteCount, '0')
   assert.equal(runtime.activeFrames.size, 0)
+  assert.equal(runtime.timers.size, 0)
   assert.equal(runtime.image.src, undefined)
 
   runtime.storage.setItem('pixelAnim', 'on')
   runtime.window.emit('pixel-animation-toggle', { detail: { enabled: true } })
   runtime.dispatch('visibilitychange')
   assert.equal(runtime.activeFrames.size, 0)
+  assert.equal(runtime.timers.size, 0)
 })
 
 test('reads the motion preference once instead of on every frame', () => {
@@ -305,14 +454,14 @@ test('reads the motion preference once instead of on every frame', () => {
   assert.ok(runtime.image.src.endsWith('img/toybox-sprites/atlas.png?v=platform-1'))
   runtime.image.onload()
 
-  for (let frame = 1; frame <= 30; frame++) runtime.runFrame(frame * 40)
+  for (let tick = 1; tick <= 30; tick++) runtime.advance(100)
   assert.equal(reads, 0)
-  assert.equal(runtime.activeFrames.size, 1)
+  assert.equal(runtime.timers.size, 1)
 
   runtime.storage.setItem('pixelAnim', 'off')
   runtime.window.emit('storage', { key: 'pixelAnim', newValue: 'off' })
-  assert.equal(runtime.activeFrames.size, 0)
+  assert.equal(runtime.timers.size, 0)
 
   runtime.window.emit('pixel-animation-toggle', { detail: { enabled: true } })
-  assert.equal(runtime.activeFrames.size, 1)
+  assert.equal(runtime.timers.size, 1)
 })

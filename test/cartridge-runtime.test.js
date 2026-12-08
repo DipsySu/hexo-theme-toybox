@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { CustomEvent, classList, evaluate, loadHexo, section, storage } = require('./helpers')
+const { CustomEvent, classList, evaluate, eventTarget, loadHexo, section, storage } = require('./helpers')
 const ANIM = 'source/js/pixel-anim-toggle.js'
 
 function guard(panels = []) {
@@ -94,21 +94,25 @@ test('sidebar toggles even when browser storage is unavailable', () => {
   assert.equal(pressed, 'false')
 })
 
-function motionToggle(localStorage) {
+function motionToggle(localStorage, reducedMotion) {
   const states = []
+  const titles = []
   const events = []
   let click
   const button = { dataset: {}, addEventListener: (_, handler) => { click = handler } }
+  const media = eventTarget({ matches: Boolean(reducedMotion) })
+  const window = eventTarget({ localStorage, dispatchEvent: event => events.push(event.detail.enabled) })
+  if (reducedMotion !== undefined) window.matchMedia = () => media
   const context = {
     ANIMATION_KEY: 'pixelAnim',
     animationPreference: null,
-    syncAnimButtonState: (_, off) => states.push(off),
+    syncAnimButtonState: (_, off, reduced) => { states.push(off); titles.push(reduced) },
     document: { getElementById: () => button },
-    window: { localStorage, dispatchEvent: event => events.push(event.detail.enabled) },
+    window,
     CustomEvent
   }
-  evaluate(section(ANIM, '  function readAnimationOff()', '  // 把路径归一化'), context, 'syncBtn')()
-  return { states, events, click: () => click() }
+  evaluate(section(ANIM, '  function storedAnimationPreference()', '  // 把路径归一化'), context, 'syncBtn')()
+  return { states, titles, events, media, window, click: () => click() }
 }
 
 test('the motion toggle keeps working when browser storage is blocked', () => {
@@ -127,4 +131,252 @@ test('the motion toggle keeps working when browser storage is blocked', () => {
   toggle.click()
   assert.deepEqual(toggle.states, [true, false])
   assert.equal(local.values.get('pixelAnim'), 'on')
+})
+
+test('without a stored choice the motion toggle follows the system setting', () => {
+  // Reduced motion and nothing stored: the button shows what the sprites do (off),
+  // and one click turns motion on.
+  const local = storage()
+  const toggle = motionToggle(local, true)
+  assert.deepEqual(toggle.states, [true])
+  toggle.click()
+  assert.equal(local.values.get('pixelAnim'), 'on')
+  assert.deepEqual(toggle.states, [true, false])
+  assert.deepEqual(toggle.events, [true])
+  assert.deepEqual(toggle.titles, [true, true])
+
+  // The system setting changes live while nothing is stored, but never overrides a choice.
+  const live = motionToggle(storage(), true)
+  live.media.matches = false
+  live.media.emit('change')
+  assert.deepEqual(live.states, [true, false])
+  assert.deepEqual(live.titles, [true, false])
+  const chosen = motionToggle(storage({ pixelAnim: 'on' }), true)
+  chosen.media.emit('change')
+  assert.deepEqual(chosen.states, [false, false])
+
+  // A choice made in another tab refreshes the button.
+  const shared = storage()
+  const other = motionToggle(shared, false)
+  shared.setItem('pixelAnim', 'off')
+  other.window.emit('storage', { key: 'pixelAnim' })
+  other.window.emit('storage', { key: 'toybox-locale' })
+  assert.deepEqual(other.states, [false, true])
+})
+
+test('the sprite lab names what holds its preview still', () => {
+  const blocker = (stored, reducedMotion) => evaluate(section(ANIM, '  function storedAnimationPreference()', '  function writeAnimationPreference('), {
+    ANIMATION_KEY: 'pixelAnim',
+    animationPreference: null,
+    window: { localStorage: storage(stored), matchMedia: () => ({ matches: reducedMotion }) }
+  }, 'motionBlockerKey()')
+  assert.equal(blocker({ pixelAnim: 'off' }, false), 'sprite.motionOff')
+  assert.equal(blocker({ pixelAnim: 'off' }, true), 'sprite.motionOff')
+  assert.equal(blocker({}, true), 'sprite.motionReduced')
+  assert.equal(blocker({ pixelAnim: 'on' }, true), '')
+  assert.equal(blocker({}, false), '')
+})
+
+function activeNav(pathname, root, links, bodyClasses) {
+  const anchors = links.map(href => ({ href, classList: classList(), getAttribute: () => href }))
+  const context = {
+    URL,
+    location: { pathname, origin: 'https://example.com' },
+    window: { GLOBAL_CONFIG: { root } },
+    document: { body: { classList: classList(bodyClasses) }, querySelectorAll: () => anchors }
+  }
+  const code = [
+    section(ANIM, '  function rootPath(path) {', '  // toybox-settings.js loads first'),
+    section(ANIM, '  function internalPathForLink(link) {', '  function isClearedPath('),
+    section(ANIM, '  // 把路径归一化', '  function enhancePixelUi()')
+  ].join('\n')
+  evaluate(code, context, 'markActiveNav()')
+  return anchors.filter(anchor => anchor.classList.contains('pixel-active')).map(anchor => anchor.href)
+}
+
+test('the navigation marks only the current section under a project root', () => {
+  const menu = ['/blog/', '/blog/archives/', '/blog/about/', 'https://elsewhere.example/blog/about/']
+  assert.deepEqual(activeNav('/blog/', '/blog/', menu, ['toybox-home']), ['/blog/'])
+  assert.deepEqual(activeNav('/blog/index.html', '/blog/', menu, ['toybox-home']), ['/blog/'])
+  // A custom pagination_dir is still the home page through the class is_home() sets.
+  assert.deepEqual(activeNav('/blog/p/2/', '/blog/', menu, ['toybox-home']), ['/blog/'])
+  assert.deepEqual(activeNav('/blog/archives/2026/', '/blog/', menu, ['toybox-collection']), ['/blog/archives/'])
+  assert.deepEqual(activeNav('/blog/about/', '/blog/', menu, ['toybox-page']), ['/blog/about/'])
+  assert.deepEqual(activeNav('/blog/2026/12/08/hello/', '/blog/', menu, ['toybox-post']), [])
+
+  // The same rules hold at the domain root.
+  const rootMenu = ['/', '/archives/', '/about/']
+  assert.deepEqual(activeNav('/page/2/', '/', rootMenu, ['toybox-home']), ['/'])
+  assert.deepEqual(activeNav('/archives/page/2/', '/', rootMenu, ['toybox-collection']), ['/archives/'])
+  assert.deepEqual(activeNav('/about/', '/', rootMenu, ['toybox-page']), ['/about/'])
+  assert.deepEqual(activeNav('/2026/12/08/hello/', '/', rootMenu, ['toybox-post']), [])
+})
+
+// The page-wide shortcut code: the overlay guard, the carousel, the A/B toggle and the B handler.
+// `settings: false` renders no preferences panel, so the page has no A/B switch.
+function shortcuts({ referrer = '', historyLength = 2, classes = [], stored = {}, panels = [], local, settings = true } = {}) {
+  const calls = { back: 0, exit: 0, open: 0, lookups: [] }
+  const keydown = []
+  const storageListeners = []
+  const toggle = { dataset: {}, attributes: {}, label: {}, clicks: [] }
+  Object.assign(toggle, {
+    setAttribute: (key, value) => { toggle.attributes[key] = value },
+    querySelector: () => toggle.label,
+    addEventListener: (type, fn) => { if (type === 'click') toggle.clicks.push(fn) }
+  })
+  const location = { origin: 'https://example.com', href: 'https://example.com/posts/a/' }
+  const context = {
+    URL,
+    GAMEPAD_KEYS_KEY: 'toybox-gamepad-keys',
+    gamepadKeysPreference: null,
+    toyboxCarouselCleanup: null,
+    setCartridgeCardMode: () => {},
+    bindToyboxText: (el, key) => { if (el) el.key = key },
+    getComputedStyle: () => ({ visibility: 'visible' }),
+    window: {
+      localStorage: local || storage(stored),
+      location,
+      history: { length: historyLength, back: () => { calls.back += 1 } },
+      matchMedia: () => ({ matches: true }),
+      addEventListener: (type, fn) => { if (type === 'storage') storageListeners.push(fn) },
+      removeEventListener() {},
+      requestAnimationFrame() {},
+      setTimeout() {},
+      clearTimeout() {}
+    },
+    document: {
+      referrer,
+      body: { classList: classList(classes) },
+      getElementById: id => settings && id === 'toybox-gamepad-keys-btn' ? toggle : null,
+      querySelector: selector => selector === '.exit-readmode' ? { click: () => { calls.exit += 1 } } : null,
+      querySelectorAll: selector => { calls.lookups.push(selector); return panels },
+      addEventListener: (type, fn) => { if (type === 'keydown') keydown.push(fn) },
+      removeEventListener() {}
+    }
+  }
+  const code = section(ANIM, '  function toyboxShortcutsBlocked', '  function setupToyboxPageMotion')
+  evaluate(code, context, 'undefined')
+  const press = (key, extra = {}) => {
+    const event = { key, defaultPrevented: false, target: null, preventDefault() { this.defaultPrevented = true }, ...extra }
+    keydown.forEach(fn => fn(event))
+    return event
+  }
+  // Two cartridges whose Ⓐ links count clicks.
+  const rack = () => {
+    const card = () => ({
+      classList: classList(),
+      querySelector: selector => selector.includes('.toybox-open-button') ? { click: () => { calls.open += 1 } } : { textContent: 'Post' }
+    })
+    const deck = { isConnected: true, querySelector: () => null, querySelectorAll: () => [] }
+    context.setupToyboxCarousel({}, deck, { addEventListener() {} }, { children: [] }, [card(), card()])
+  }
+  return { calls, context, location, press, rack, storageListeners, toggle }
+}
+
+test('B goes back only to a page on this site and never jumps to the site root', () => {
+  const sameSite = 'https://example.com/archives/'
+  const lone = shortcuts()
+  const event = lone.press('b')
+  assert.equal(lone.calls.back, 0)
+  assert.equal(lone.location.href, 'https://example.com/posts/a/')
+  assert.equal(event.defaultPrevented, false)
+
+  assert.equal(shortcuts({ referrer: 'https://elsewhere.example/' }).press('b').defaultPrevented, false)
+  assert.equal(shortcuts({ referrer: sameSite, historyLength: 1 }).press('b').defaultPrevented, false)
+
+  const back = shortcuts({ referrer: sameSite })
+  assert.equal(back.press('B').defaultPrevented, true)
+  assert.equal(back.calls.back, 1)
+  back.press('b', { repeat: true })
+  assert.equal(back.calls.back, 1)
+
+  const reading = shortcuts({ referrer: sameSite, classes: ['read-mode'] })
+  reading.press('b')
+  assert.equal(reading.calls.exit, 1)
+  assert.equal(reading.calls.back, 0)
+
+  const home = shortcuts({ referrer: sameSite, classes: ['toybox-home'] })
+  home.press('b')
+  assert.equal(home.calls.back, 0)
+})
+
+test('A and B stay quiet when turned off, inside the mobile contents and for other keys', () => {
+  const sameSite = 'https://example.com/archives/'
+  const off = shortcuts({ referrer: sameSite, stored: { 'toybox-gamepad-keys': 'off' } })
+  off.press('b')
+  off.rack()
+  off.press('a')
+  assert.equal(off.calls.back, 0)
+  assert.equal(off.calls.open, 0)
+  // The arrows are not character keys, so the rack keeps them.
+  assert.equal(off.press('ArrowRight').defaultPrevented, true)
+
+  const on = shortcuts()
+  on.rack()
+  on.press('a')
+  assert.equal(on.calls.open, 1)
+
+  // An open mobile table of contents counts as an overlay.
+  const panel = { hidden: false, getAttribute: () => null, getClientRects: () => [{}] }
+  const toc = shortcuts({ referrer: sameSite, panels: [panel] })
+  toc.press('b')
+  assert.equal(toc.calls.back, 0)
+  assert.match(toc.calls.lookups[0], /#card-toc\.is-open/)
+
+  // Other keys never reach the overlay check, which reads layout.
+  const typing = shortcuts({ referrer: sameSite })
+  typing.rack()
+  for (const key of ['x', 'Enter', ' ', 'Tab']) typing.press(key)
+  assert.deepEqual(typing.calls.lookups, [])
+})
+
+test('A and B stay off where the page has no switch for them', () => {
+  // `toybox.settings.enable: false` drops the preferences panel and the switch in it.
+  const sameSite = 'https://example.com/archives/'
+  const bare = shortcuts({ referrer: sameSite, settings: false })
+  assert.equal(bare.press('b').defaultPrevented, false)
+  bare.rack()
+  assert.equal(bare.press('a').defaultPrevented, false)
+  assert.equal(bare.calls.back, 0)
+  assert.equal(bare.calls.open, 0)
+  assert.equal(bare.press('ArrowRight').defaultPrevented, true)
+
+  const reading = shortcuts({ referrer: sameSite, classes: ['read-mode'], settings: false })
+  reading.press('b')
+  assert.equal(reading.calls.exit, 0)
+
+  // A choice stored before the panel was turned off does not bring them back.
+  const stale = shortcuts({ referrer: sameSite, stored: { 'toybox-gamepad-keys': 'on' }, settings: false })
+  stale.press('b')
+  assert.equal(stale.calls.back, 0)
+})
+
+test('the A/B toggle remembers its choice, across tabs and without storage', () => {
+  const local = storage()
+  const page = shortcuts({ local })
+  page.context.syncGamepadKeysBtn()
+  assert.equal(page.toggle.attributes['aria-pressed'], 'true')
+  assert.equal(page.toggle.label.key, 'rightside.gamepadKeysOn')
+
+  page.toggle.clicks[0]()
+  assert.equal(local.values.get('toybox-gamepad-keys'), 'off')
+  assert.equal(page.toggle.attributes['aria-pressed'], 'false')
+  assert.equal(page.toggle.label.key, 'rightside.gamepadKeysOff')
+
+  // A second sync (AJAX pagination) binds no second click handler.
+  page.context.syncGamepadKeysBtn()
+  assert.equal(page.toggle.clicks.length, 1)
+
+  // Another tab turns the keys back on.
+  local.setItem('toybox-gamepad-keys', 'on')
+  page.storageListeners.forEach(fn => fn({ key: 'toybox-gamepad-keys' }))
+  assert.equal(page.toggle.attributes['aria-pressed'], 'true')
+
+  // Blocked storage keeps the choice in memory for this page.
+  const blocked = shortcuts({ local: storage({}, true), referrer: 'https://example.com/archives/' })
+  blocked.context.syncGamepadKeysBtn()
+  blocked.toggle.clicks[0]()
+  assert.equal(blocked.toggle.attributes['aria-pressed'], 'false')
+  blocked.press('b')
+  assert.equal(blocked.calls.back, 0)
 })

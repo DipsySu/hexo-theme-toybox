@@ -6,6 +6,9 @@
   var ATLAS_COLUMNS = 8
   var CELL_SIZE = 32
   var FRAME_INTERVAL = 1000 / 30
+  // Ambient sprites drift less than 5 CSS px a second, so ten steps a second
+  // never skip a pixel; a timer wakes the page far less often than frames do.
+  var AMBIENT_INTERVAL = 100
   var ENCOUNTER_DURATION = 1800
   var IDLE_MIN_DELAY = 15000
   var IDLE_DELAY_RANGE = 10000
@@ -21,10 +24,16 @@
   var ctx = null
   var items = []
   var frameId = 0
+  var ambientTimer = 0
   var resizeFrameId = 0
   var lastFrame = 0
+  // What the canvas currently shows: null forces the next draw, '' is empty.
+  var drawnSignature = null
   var viewportWidth = 0
   var viewportHeight = 0
+  // Device pixels per CSS pixel on the backing store, and per art pixel when drawn.
+  var canvasRatio = 1
+  var spriteScale = 1
   var currentKind = ''
   var homeSlots = []
   var encounter = null
@@ -86,8 +95,9 @@
     var path = window.location.pathname
     if (ROOT !== '/' && path.indexOf(ROOT) === 0) path = '/' + path.slice(ROOT.length)
     path = path.replace(/index\.html?$/i, '').replace(/\/+$/, '') || '/'
-    var isHome = (path === '/' || /^\/page\/\d+$/.test(path)) && document.getElementById('recent-posts')
-    if (isHome) return 'home'
+    // Hexo's is_home() sets the class on every home page, so a custom
+    // pagination_dir (/p/2/) or a project root (/blog/) still counts.
+    if (document.body.classList.contains('toybox-home') || document.getElementById('recent-posts')) return 'home'
     if (document.querySelector('#body-wrap.post #post')) return 'post'
     if (document.querySelector('#archive, #tag, #category') || /^\/(archives|tags|categories)(\/|$)/.test(path)) return 'collection'
     return 'page'
@@ -151,12 +161,23 @@
     var ratio = Math.min(window.devicePixelRatio || 1, 2)
     viewportWidth = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0)
     viewportHeight = Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0)
-    canvas.width = Math.round(viewportWidth * ratio)
-    canvas.height = Math.round(viewportHeight * ratio)
+    var backingWidth = Math.round(viewportWidth * ratio)
+    var backingHeight = Math.round(viewportHeight * ratio)
+    // Assigning a size reallocates the full-viewport backing store (about
+    // 20 MB at 2x) even when it is unchanged, so only do it on a real change.
+    if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
+      canvas.width = backingWidth
+      canvas.height = backingHeight
+    }
     canvas.style.width = viewportWidth + 'px'
     canvas.style.height = viewportHeight + 'px'
-    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    // Sprites are placed in device pixels: a whole-number scale keeps every art
+    // pixel the same width, which a CSS-pixel transform at 1.25x or 1.5x cannot.
+    canvasRatio = ratio
+    spriteScale = Math.max(1, Math.round(ratio))
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.imageSmoothingEnabled = false
+    clearScene()
 
     var kind = pageKind()
     var rect = contentRect()
@@ -195,8 +216,8 @@
         spriteIndex: spriteIndex,
         x: side.min + random() * Math.max(0, side.max - side.min),
         y: compactHome ? compactHomeY : Math.max(76, Math.min(viewportHeight - 76, viewportHeight * yStep + yJitter)),
-        size: compactHome ? 32 : Math.round(34 + random() * 8),
-        alpha: compactHome ? 0.62 : 0.68 + random() * 0.16,
+        // Depth reads as opacity: scaling 32 px art by 34-42 px made pixel widths uneven.
+        alpha: compactHome ? 0.62 : 0.6 + random() * 0.24,
         phase: random() * Math.PI * 2,
         drift: 1.5 + random() * 1.5,
         speed: 0.45 + random() * 0.2
@@ -231,34 +252,29 @@
     }
   }
 
-  function drawSprite(spriteIndex, x, y, size, alpha) {
-    var sourceX = (spriteIndex % ATLAS_COLUMNS) * CELL_SIZE
-    var sourceY = Math.floor(spriteIndex / ATLAS_COLUMNS) * CELL_SIZE
-    ctx.globalAlpha = alpha
-    ctx.drawImage(
-      atlas,
-      sourceX,
-      sourceY,
-      CELL_SIZE,
-      CELL_SIZE,
-      Math.round(x - size / 2),
-      Math.round(y - size / 2),
-      size,
-      size
-    )
+  // A sprite centred on (x, y) CSS px as it lands on the canvas: whole device
+  // pixels for the position and a whole-number multiple of its art for the size.
+  function placeSprite(spriteIndex, x, y, alpha) {
+    var size = CELL_SIZE * spriteScale
+    return {
+      spriteIndex: spriteIndex,
+      left: Math.round(x * canvasRatio - size / 2),
+      top: Math.round(y * canvasRatio - size / 2),
+      size: size,
+      alpha: Math.round(alpha * 100) / 100
+    }
   }
 
-  function drawEncounter(time) {
+  function placeEncounter(time) {
     var progress = Math.min(1, Math.max(0, time - encounter.start) / encounter.duration)
     var fade = Math.max(0, Math.min(1, progress / 0.15, (1 - progress) / 0.2))
     var hop = Math.abs(Math.sin(progress * Math.PI * 2)) * 10
-    drawSprite(encounter.spriteIndex, encounter.x, encounter.y - hop, encounter.size, encounter.alpha * fade)
+    return placeSprite(encounter.spriteIndex, encounter.x, encounter.y - hop, encounter.alpha * fade)
   }
 
-  function draw(time, animated) {
-    if (!ctx || !canvas) return
-    ctx.clearRect(0, 0, viewportWidth, viewportHeight)
-    if (!atlasReady || animationOff()) return
+  function sceneAt(time, animated) {
+    var scene = []
+    if (!atlasReady || animationOff()) return scene
 
     var seconds = time / 1000
     items.forEach(function (item) {
@@ -268,9 +284,44 @@
         x += Math.sin(seconds * item.speed + item.phase) * item.drift
         y += Math.sin(seconds * item.speed * 1.35 + item.phase) * 5
       }
-      drawSprite(item.spriteIndex, x, y, item.size, item.alpha)
+      scene.push(placeSprite(item.spriteIndex, x, y, item.alpha))
     })
-    if (encounter && encounter.start !== null) drawEncounter(time)
+    if (encounter && encounter.start !== null) scene.push(placeEncounter(time))
+    return scene
+  }
+
+  function clearScene() {
+    if (!ctx) return
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    drawnSignature = ''
+  }
+
+  // Slow drift lands on the same whole pixels for most frames: repaint only
+  // when a rounded position, alpha or sprite changes.
+  function draw(time, animated) {
+    if (!ctx || !canvas) return
+    var scene = sceneAt(time, animated)
+    var signature = scene.map(function (sprite) {
+      return sprite.spriteIndex + ',' + sprite.left + ',' + sprite.top + ',' + sprite.size + ',' + sprite.alpha
+    }).join(';')
+    if (signature === drawnSignature) return
+
+    clearScene()
+    drawnSignature = signature
+    scene.forEach(function (sprite) {
+      ctx.globalAlpha = sprite.alpha
+      ctx.drawImage(
+        atlas,
+        (sprite.spriteIndex % ATLAS_COLUMNS) * CELL_SIZE,
+        Math.floor(sprite.spriteIndex / ATLAS_COLUMNS) * CELL_SIZE,
+        CELL_SIZE,
+        CELL_SIZE,
+        sprite.left,
+        sprite.top,
+        sprite.size,
+        sprite.size
+      )
+    })
     ctx.globalAlpha = 1
   }
 
@@ -304,28 +355,43 @@
     }, IDLE_MIN_DELAY + Math.floor(encounterRandom() * IDLE_DELAY_RANGE))
   }
 
+  // Rail slots a preview can use: the open sprite lab hides whatever lands
+  // under it (all of them on a phone, where the lab spans the screen).
+  function slotsBesideLab() {
+    var panel = document.getElementById('pixel-sprite-test-panel')
+    if (!panel || panel.hidden) return homeSlots
+    var rect = panel.getBoundingClientRect()
+    var half = CELL_SIZE * spriteScale / canvasRatio / 2
+    return homeSlots.filter(function (slot) {
+      // The encounter hops up to 10 px above its slot.
+      return slot.x + half < rect.left || slot.x - half > rect.right ||
+        slot.y + half < rect.top || slot.y - half - 10 > rect.bottom
+    })
+  }
+
   // At most one small homepage sprite: a new event replaces the current
   // encounter instead of stacking, and nothing starts against the motion
-  // preference or in a hidden tab.
+  // preference or in a hidden tab. Returns whether one is playing or queued.
   function startEncounter(kind, spriteIndex) {
     if (!canvas || currentKind !== 'home' || !homeSlots.length || !motionAllowed()) return false
     if (kind === 'preview' && (!Number.isInteger(spriteIndex) || spriteIndex < 0 || spriteIndex > 122)) return false
     if (!atlasReady) {
       pendingEncounter = { kind: kind, spriteIndex: spriteIndex }
-      return false
+      return true
     }
 
     pendingEncounter = null
+    var slots = kind === 'preview' ? slotsBesideLab() : homeSlots
+    if (!slots.length) return false
     var pool = kind === 'complete'
       ? FEATURED_SPRITES
       : kind === 'page' && encounterRandom() < 0.5 ? PLATFORM_SPRITES : CUTE_SPRITES
-    var slot = homeSlots[Math.floor(encounterRandom() * homeSlots.length)]
+    var slot = slots[Math.floor(encounterRandom() * slots.length)]
     encounter = {
       kind: kind,
       spriteIndex: kind === 'preview' ? spriteIndex : pool[Math.floor(encounterRandom() * pool.length)],
       x: slot.x,
       y: slot.y,
-      size: 32,
       alpha: 0.9,
       duration: ENCOUNTER_DURATION,
       start: null
@@ -339,14 +405,23 @@
 
   function stop(clearCanvas) {
     if (frameId) window.cancelAnimationFrame(frameId)
+    if (ambientTimer) window.clearTimeout(ambientTimer)
     frameId = 0
+    ambientTimer = 0
     lastFrame = 0
-    if (clearCanvas && ctx) ctx.clearRect(0, 0, viewportWidth, viewportHeight)
+    if (clearCanvas) clearScene()
   }
 
+  function now() {
+    return window.performance && window.performance.now ? window.performance.now() : Date.now()
+  }
+
+  // Home encounters hop for under two seconds, so they follow animation frames.
   function tick(time) {
     frameId = window.requestAnimationFrame(tick)
-    if (time - lastFrame < FRAME_INTERVAL) return
+    // The 1 ms slack keeps 30 fps on a 60 Hz display; frame-time jitter would
+    // otherwise skip to every third frame.
+    if (lastFrame && time - lastFrame < FRAME_INTERVAL - 1) return
     lastFrame = time
     if (encounter && encounter.start === null) {
       encounter.start = time
@@ -354,11 +429,16 @@
       encounter = null
       syncEncounterData()
     }
-    if (currentKind === 'home' && !encounter) {
+    if (!encounter) {
       stop(true)
       return
     }
     draw(time, true)
+  }
+
+  function ambientTick() {
+    ambientTimer = window.setTimeout(ambientTick, AMBIENT_INTERVAL)
+    draw(now(), true)
   }
 
   function syncMotion() {
@@ -378,12 +458,13 @@
         draw(0, false)
         return
       }
+      frameId = window.requestAnimationFrame(tick)
     } else if (!items.length) {
       // Encounters are home-only, so an empty non-home scene has nothing to animate.
       draw(0, false)
-      return
+    } else {
+      ambientTick()
     }
-    frameId = window.requestAnimationFrame(tick)
   }
 
   function setup() {
@@ -424,6 +505,7 @@
   atlas.onload = function () {
     atlasReady = true
     if (canvas) {
+      drawnSignature = null
       draw(0, false)
       var queued = pendingEncounter
       if (!queued || !startEncounter(queued.kind, queued.spriteIndex)) syncMotion()
@@ -452,16 +534,23 @@
     syncMotion()
   }
 
+  // A theme switch, or a tab coming back (the browser may have dropped the
+  // backing store meanwhile), repaints even an unchanged scene.
+  function repaint() {
+    drawnSignature = null
+    syncMotion()
+  }
+
   window.addEventListener('resize', scheduleResize, { passive: true })
   window.addEventListener('pixel-animation-toggle', handleAnimationToggle)
   window.addEventListener('storage', handleStorage)
+  // The sprite lab reads `shown` back to explain a preview that stays in its panel.
   window.addEventListener('pixel-sprite-preview', function (event) {
-    if (pageKind() !== 'home') return
-    layoutItems()
-    startEncounter('preview', event.detail && event.detail.index)
+    var detail = event.detail || {}
+    detail.shown = startEncounter('preview', detail.index)
   })
-  document.addEventListener('visibilitychange', syncMotion)
-  document.addEventListener('toybox:color-mode-change', syncMotion)
+  document.addEventListener('visibilitychange', repaint)
+  document.addEventListener('toybox:color-mode-change', repaint)
   document.addEventListener('toybox:page-arrived', handlePageArrived)
   document.addEventListener('toybox:reading-complete', handleReadingComplete)
   if (motionQuery) {

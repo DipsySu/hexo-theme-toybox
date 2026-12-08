@@ -83,6 +83,22 @@ test('keeps the homepage cartridge rack proportionate across desktop and mobile'
   assert.match(css, /flex-basis: 44px;\s*min-width: 44px;/)
 })
 
+test('keeps the sprite lab grid in view on short viewports', () => {
+  const css = read('source/css/sprite-lab.css')
+  // Only the scrolling grid gives way when the panel runs short.
+  assert.match(css, /\.pixel-sprite-test-stage \{[^}]*flex-shrink: 0;/)
+  // At 520px of height or less the pick drops to 1x; the rule follows the phone rule so its columns win.
+  const short = css.indexOf('@media (max-height: 520px)')
+  assert.ok(short > css.indexOf('@media (max-width: 680px)'))
+  const rules = css.slice(short)
+  assert.match(rules, /\.pixel-sprite-test-preview \{\s*width: 40px;\s*height: 40px;/)
+  assert.match(rules, /\.pixel-sprite-test-preview-sprite \{[^}]*width: 32px;[^}]*background-size: 256px 512px;/)
+  assert.match(rules, /grid-template-columns: repeat\(auto-fill, minmax\(52px, 1fr\)\)/)
+  // The 1x hop keeps the three art pixels of the 2x one.
+  assert.match(css, /pixel-sprite-test-hop \{\s*50% \{ transform: translateY\(-6px\); \}/)
+  assert.match(css, /pixel-sprite-test-hop-1x \{\s*50% \{ transform: translateY\(-3px\); \}/)
+})
+
 test('drives the cartridge library with console gamepad keys', () => {
   const anim = read('source/js/pixel-anim-toggle.js')
 
@@ -99,6 +115,13 @@ test('drives the cartridge library with console gamepad keys', () => {
   assert.match(anim, /event\.key !== 'b' && event\.key !== 'B'/)
   assert.match(anim, /\.exit-readmode/)
   assert.match(anim, /toybox-home'\)\) return/)
+  // Without a same-origin page to return to, B does nothing (no jump to the site root).
+  assert.match(anim, /if \(!cameFromThisSite \|\| window\.history\.length < 2\) return/)
+  assert.doesNotMatch(anim, /window\.location\.href = /)
+  // A and B are character keys (WCAG 2.1.4): one persistent switch next to the motion toggle turns both off.
+  assert.match(anim, /var GAMEPAD_KEYS_KEY = 'toybox-gamepad-keys'/)
+  assert.equal((anim.match(/gamepadKeysEnabled\(\)/g) || []).length >= 3, true)
+  assert.match(read('layout/includes/rightside.pug'), /button#pixel-anim-btn[^\n]*\n(?:\s+[^\n]*\n){2}\s+button#toybox-gamepad-keys-btn\([^)]*aria-pressed="true"/)
 })
 
 test('keeps cartridge fallbacks configurable and scoped to fallback covers', () => {

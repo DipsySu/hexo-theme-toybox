@@ -15,6 +15,9 @@
   var ANIMATION_KEY = 'pixelAnim'
   // Holds the motion choice only while browser storage refuses writes.
   var animationPreference = null
+  var GAMEPAD_KEYS_KEY = 'toybox-gamepad-keys'
+  // Holds the A/B key choice only while browser storage refuses writes.
+  var gamepadKeysPreference = null
 
   function rootPath(path) {
     var root = window.GLOBAL_CONFIG && window.GLOBAL_CONFIG.root || '/'
@@ -169,7 +172,7 @@
     var target = event.target
     var rackArrow = (event.key === 'ArrowLeft' || event.key === 'ArrowRight') && target && target.closest && target.closest('.toybox-deck-controls button')
     if (target && (target.isContentEditable || (!rackArrow && target.closest && target.closest('input, textarea, select, button, a, [role="dialog"], [contenteditable="true"]')))) return true
-    return Array.prototype.some.call(document.querySelectorAll('[role="dialog"], #sidebar-menus.open'), function(panel) {
+    return Array.prototype.some.call(document.querySelectorAll('[role="dialog"], #sidebar-menus.open, #card-toc.is-open'), function(panel) {
       return !panel.hidden && panel.getAttribute('aria-hidden') !== 'true' && panel.getClientRects().length > 0 && getComputedStyle(panel).visibility !== 'hidden'
     })
   }
@@ -253,14 +256,17 @@
     }
 
     function onKeydown(event) {
-      if (!deck.isConnected || toyboxShortcutsBlocked(event)) return
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      var arrow = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+      var openKey = event.key === 'a' || event.key === 'A'
+      // Compare the key first: the overlay check reads layout on every press.
+      if ((!arrow && !openKey) || !deck.isConnected || toyboxShortcutsBlocked(event)) return
+      if (arrow) {
         event.preventDefault()
         select(event.key === 'ArrowLeft' ? -1 : 1)
         return
       }
       // Gamepad "A": open the selected cartridge, mirroring its Ⓐ button.
-      if ((event.key === 'a' || event.key === 'A') && !event.repeat) {
+      if (!event.repeat && gamepadKeysEnabled()) {
         var selected = cards[currentIndex]
         var link = selected && selected.querySelector('.toybox-open-button, a.article-title, .toybox-card-arrow')
         if (!link) return
@@ -322,13 +328,57 @@
     }
   }
 
+  // A and B are single-character shortcuts (WCAG 2.1.4), so they only work
+  // while their off switch is on the page. It lives in the preferences panel,
+  // which `toybox.settings.enable: false` leaves out; the keys are off there.
+  // With the switch they stay on unless 'off' is stored.
+  function gamepadKeysEnabled() {
+    if (!document.getElementById('toybox-gamepad-keys-btn')) return false
+    if (gamepadKeysPreference !== null) return gamepadKeysPreference !== 'off'
+    try {
+      return window.localStorage.getItem(GAMEPAD_KEYS_KEY) !== 'off'
+    } catch (error) {
+      return true
+    }
+  }
+
+  function writeGamepadKeysPreference(value) {
+    try {
+      window.localStorage.setItem(GAMEPAD_KEYS_KEY, value)
+      gamepadKeysPreference = null
+    } catch (error) {
+      gamepadKeysPreference = value
+    }
+  }
+
+  // No aria-label: the visible label names the toggle and aria-pressed carries its state.
+  function syncGamepadKeysBtn() {
+    var b = document.getElementById('toybox-gamepad-keys-btn')
+    if (!b) return
+    var refresh = function() {
+      var enabled = gamepadKeysEnabled()
+      b.setAttribute('aria-pressed', String(enabled))
+      bindToyboxText(b.querySelector('.toybox-action-label'), enabled ? 'rightside.gamepadKeysOn' : 'rightside.gamepadKeysOff')
+    }
+    refresh()
+    if (b.dataset.gamepadKeysBound) return
+    b.dataset.gamepadKeysBound = 'true'
+    b.addEventListener('click', function() {
+      writeGamepadKeysPreference(gamepadKeysEnabled() ? 'off' : 'on')
+      refresh()
+    })
+    window.addEventListener('storage', function(event) {
+      if (event.key === GAMEPAD_KEYS_KEY || event.key === null) refresh()
+    })
+  }
+
   // Gamepad "B": back out one level, matching the console metaphor site-wide.
-  // In read mode it exits read mode; on any non-home page it returns to the
-  // previous same-origin page (falling back to the homepage); on the homepage
-  // it stays quiet so visitors are never yanked off the site.
+  // In read mode it exits read mode; on other non-home pages it returns to the
+  // previous page only when that page was on this site, and otherwise does
+  // nothing, so one stray press never leaves the article or the site.
   function onToyboxGamepadBack(event) {
-    if (event.repeat || toyboxShortcutsBlocked(event)) return
-    if (event.key !== 'b' && event.key !== 'B') return
+    if ((event.key !== 'b' && event.key !== 'B') || event.repeat) return
+    if (!gamepadKeysEnabled() || toyboxShortcutsBlocked(event)) return
     var target = event.target
     if (target && ((target.matches && target.matches('input, textarea, select')) || target.isContentEditable)) return
 
@@ -343,13 +393,13 @@
 
     if (document.body.classList.contains('toybox-home')) return
 
-    event.preventDefault()
     var cameFromThisSite = false
     try {
       cameFromThisSite = !!document.referrer && new URL(document.referrer).origin === window.location.origin
     } catch (error) {}
-    if (cameFromThisSite && window.history.length > 1) window.history.back()
-    else window.location.href = (window.GLOBAL_CONFIG && window.GLOBAL_CONFIG.root) || '/'
+    if (!cameFromThisSite || window.history.length < 2) return
+    event.preventDefault()
+    window.history.back()
   }
 
   document.addEventListener('keydown', onToyboxGamepadBack)
@@ -601,11 +651,16 @@
     window.addEventListener('resize', scheduleReadingProgress, { passive: true })
   }
 
-  function syncAnimButtonState(btn, off) {
+  // With the system reduced-motion setting on, card tilt and CSS transitions
+  // stay reduced whatever the toggle says, so the tooltip mentions it.
+  function syncAnimButtonState(btn, off, reduced) {
     var labelKey = off ? 'rightside.motionOff' : 'rightside.motionOn'
+    var titleKey = off
+      ? (reduced ? 'rightside.motionOffReduced' : 'rightside.motionOff')
+      : (reduced ? 'rightside.motionOnReduced' : 'rightside.motionOn')
     btn.classList.toggle('anim-off', off)
     btn.setAttribute('aria-pressed', String(!off))
-    bindToyboxText(btn, labelKey, null, 'title')
+    bindToyboxText(btn, titleKey, null, 'title')
     bindToyboxText(btn, off ? 'rightside.enableMotion' : 'rightside.disableMotion', null, 'aria-label')
     bindToyboxText(btn.querySelector('.toybox-action-label'), labelKey)
   }
@@ -642,7 +697,13 @@
         '<button type="button" data-sprite-filter="cute"></button>',
         '<button type="button" data-sprite-filter="platform"></button>',
       '</div>',
-      '<div class="pixel-sprite-test-status" aria-live="polite"></div>',
+      '<div class="pixel-sprite-test-stage">',
+        '<span class="pixel-sprite-test-preview" aria-hidden="true"><span class="pixel-sprite-test-preview-sprite" hidden></span></span>',
+        '<div>',
+          '<div class="pixel-sprite-test-status" aria-live="polite"></div>',
+          '<div class="pixel-sprite-test-note" aria-live="polite" hidden></div>',
+        '</div>',
+      '</div>',
       '<div class="pixel-sprite-test-grid">' + cells.join('') + '</div>'
     ].join('')
     document.body.appendChild(panel)
@@ -650,7 +711,30 @@
     var closeButton = panel.querySelector('.pixel-sprite-test-close')
     var filters = panel.querySelector('.pixel-sprite-test-filters')
     var status = panel.querySelector('.pixel-sprite-test-status')
+    var preview = panel.querySelector('.pixel-sprite-test-preview')
+    var previewSprite = panel.querySelector('.pixel-sprite-test-preview-sprite')
+    var note = panel.querySelector('.pixel-sprite-test-note')
     var grid = panel.querySelector('.pixel-sprite-test-grid')
+
+    // The pick always shows in the panel. The note says why it stays still, or
+    // else `railKey` why it did not reach the side rails ('' hides the note).
+    function syncPreview(railKey) {
+      var blocker = motionBlockerKey()
+      preview.classList.toggle('is-moving', !blocker)
+      note.hidden = !(blocker || railKey)
+      if (!note.hidden) bindToyboxText(note, blocker || railKey)
+    }
+
+    var resyncPreview = function() { syncPreview('') }
+    window.addEventListener('pixel-animation-toggle', resyncPreview)
+    window.addEventListener('storage', function(event) {
+      if (event.key === ANIMATION_KEY || event.key === null) resyncPreview()
+    })
+    var reducedQuery = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (reducedQuery && reducedQuery.addEventListener) reducedQuery.addEventListener('change', resyncPreview)
+    else if (reducedQuery && reducedQuery.addListener) reducedQuery.addListener(resyncPreview)
+    resyncPreview()
+
     bindToyboxText(panel.querySelector('.pixel-sprite-test-header span'), 'sprite.runtimeCount', { count: 123 })
     bindToyboxText(closeButton, 'sprite.close', null, 'aria-label')
     bindToyboxText(closeButton, 'sprite.close', null, 'title')
@@ -701,7 +785,14 @@
         index: String(index).padStart(3, '0'),
         group: toyboxText(groupKeys[cell.dataset.spriteGroup])
       })
-      window.dispatchEvent(new CustomEvent('pixel-sprite-preview', { detail: { index: index } }))
+      previewSprite.style.setProperty('--sprite-x', (index % 8) * -32 + 'px')
+      previewSprite.style.setProperty('--sprite-y', Math.floor(index / 8) * -32 + 'px')
+      previewSprite.hidden = false
+      // pixel-particles.js answers through the shared detail: `shown` is false
+      // when every rail slot sits under this panel or motion is off.
+      var detail = { index: index }
+      window.dispatchEvent(new CustomEvent('pixel-sprite-preview', { detail: detail }))
+      syncPreview(detail.shown === false ? 'sprite.railCovered' : '')
     })
 
     document.addEventListener('keydown', function(event) {
@@ -744,13 +835,30 @@
   }
 
   // Storage can be blocked entirely or refuse writes; the toggle then keeps its choice in memory.
-  function readAnimationOff() {
-    if (animationPreference !== null) return animationPreference === 'off'
+  function storedAnimationPreference() {
+    if (animationPreference !== null) return animationPreference
     try {
-      return window.localStorage.getItem(ANIMATION_KEY) === 'off'
+      return window.localStorage.getItem(ANIMATION_KEY)
     } catch (error) {
-      return false
+      return null
     }
+  }
+
+  function systemReducesMotion() {
+    return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  }
+
+  // A stored 'on' or 'off' wins; without one the system setting decides, the
+  // same rule pixel-particles.js and pixel-dino.js apply.
+  function readAnimationOff() {
+    var stored = storedAnimationPreference()
+    return stored === 'off' || (stored !== 'on' && systemReducesMotion())
+  }
+
+  // Why sprites are held still: the motion toggle, the system setting, or '' when they move.
+  function motionBlockerKey() {
+    if (storedAnimationPreference() === 'off') return 'sprite.motionOff'
+    return readAnimationOff() ? 'sprite.motionReduced' : ''
   }
 
   function writeAnimationPreference(value) {
@@ -766,16 +874,25 @@
   function syncBtn() {
     var b = document.getElementById('pixel-anim-btn')
     if (!b) return
-    syncAnimButtonState(b, readAnimationOff())
+    var refresh = function() { syncAnimButtonState(b, readAnimationOff(), systemReducesMotion()) }
+    refresh()
     if (b.dataset.pixelToggleBound) return
     b.dataset.pixelToggleBound = 'true'
     b.addEventListener('click', function() {
       var wasOff = readAnimationOff()
       writeAnimationPreference(wasOff ? 'on' : 'off')
-      syncAnimButtonState(b, !wasOff)
+      syncAnimButtonState(b, !wasOff, systemReducesMotion())
       window.dispatchEvent(new CustomEvent('pixel-animation-toggle', {
         detail: { enabled: wasOff }
       }))
+    })
+    // Without a stored choice the button follows the system setting live, and
+    // a choice made in another tab shows up here too.
+    var query = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)')
+    if (query && query.addEventListener) query.addEventListener('change', refresh)
+    else if (query && query.addListener) query.addListener(refresh)
+    window.addEventListener('storage', function(event) {
+      if (event.key === ANIMATION_KEY || event.key === null) refresh()
     })
   }
 
@@ -786,19 +903,29 @@
     return p || '/'
   }
 
+  // A normalized path relative to GLOBAL_CONFIG.root ('/blog/about' → '/about'
+  // under /blog/), or '' outside it. Under a project root the home link would
+  // otherwise be a prefix of every page.
+  function stripRoot(path) {
+    var root = normPath(rootPath(''))
+    if (root === '/' || !path) return path
+    if (path === root) return '/'
+    return path.indexOf(root + '/') === 0 ? path.slice(root.length) : ''
+  }
+
   // Mark the current item in both the desktop navigation and mobile drawer.
   function markActiveNav() {
-    var here = normPath(location.pathname)
+    var here = stripRoot(normPath(location.pathname))
+    // is_home() puts this class on every home page, whatever pagination_dir is.
+    var onHome = document.body.classList.contains('toybox-home')
     document.querySelectorAll('#nav .site-page, #sidebar-menus .site-page').forEach(function(a) {
       a.classList.remove('pixel-active')
       // 跳过站外链接，避免外站路径误命中本站路径（如外链 /about 撞本站 /about）
-      var lp = internalPathForLink(a)
+      var lp = stripRoot(internalPathForLink(a))
       if (!lp) return
-      // 精确匹配（含首页），或当前页是该导航项的子路径（如 /archives/page/2 命中 /archives）
-      var isPaginatedHome = lp === '/' && /^\/page\/\d+$/.test(here)
-      if (lp === here || isPaginatedHome || (lp !== '/' && here.indexOf(lp + '/') === 0)) {
-        a.classList.add('pixel-active')
-      }
+      // 首页项只认首页本身；其他项精确匹配或命中子路径（如 /archives/page/2 命中 /archives）
+      var active = lp === '/' ? onHome || here === '/' : lp === here || here.indexOf(lp + '/') === 0
+      if (active) a.classList.add('pixel-active')
     })
   }
 
@@ -810,6 +937,7 @@
     applyClearedState()
     bindClearedStorage()
     syncBtn()
+    syncGamepadKeysBtn()
     setupSpriteTest()
     markActiveNav()
     if (window.ToyboxSave) window.ToyboxSave.refresh()

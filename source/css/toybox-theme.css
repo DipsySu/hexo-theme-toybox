@@ -300,7 +300,7 @@ body.toybox-post .exit-readmode { position: fixed; top: 20px; right: 20px; z-ind
 body.toybox-post #mobile-toc-button { display: none !important; }
 
 /* Shared navigation and overlay controls. */
-body.toybox-theme #footer { color: var(--color-muted); margin: 0 auto; padding: 0 24px 32px; max-width: var(--content-max); }
+body.toybox-theme #footer { color: var(--color-muted); width: 100%; margin: 0 auto; padding: 0 24px 32px; max-width: var(--content-max); }
 body.toybox-theme #footer-wrap { display: flex; justify-content: center; flex-wrap: wrap; gap: 8px 16px; font-size: 12px; }
 body.toybox-theme #footer-wrap a { color: var(--color-muted); }
 body.toybox-theme #rightside { right: 16px; }
