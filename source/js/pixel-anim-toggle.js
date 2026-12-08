@@ -706,9 +706,7 @@
       if (pageSelect) pageSelect.disabled = true
       pagination.setAttribute('aria-busy', 'true')
       if (recentPosts) recentPosts.setAttribute('aria-busy', 'true')
-      // Leave the old rack visible while the browser loads the fallback document. Restoring
-      // its picker also keeps this page usable when Back restores it from the bfcache.
-      function openFullPage() {
+      function restorePager() {
         pagePending = false
         if (pageSelect) {
           pageSelect.selectedIndex = currentPage - 1
@@ -717,6 +715,29 @@
         pagination.setAttribute('aria-busy', 'false')
         if (recentPosts) recentPosts.setAttribute('aria-busy', 'false')
         body.classList.remove('toybox-page-leaving')
+      }
+      // The rack stays usable while the next page loads, so the visitor may open a cartridge
+      // meanwhile. A page kept in the back/forward cache would finish the flip once Back restores
+      // it, replacing the rack and pushing a history entry over the post just read. Leaving drops
+      // the flip instead, and the page comes back as it was before the click.
+      var abandoned = false
+      var request = window.AbortController ? new window.AbortController() : null
+      function abandon() {
+        abandoned = true
+        window.removeEventListener('pagehide', abandon)
+        if (request) request.abort()
+        restorePager()
+        // An arrival still playing when the visitor left is over by the time they come back.
+        if (arrivalTimer) window.clearTimeout(arrivalTimer)
+        body.classList.remove('toybox-page-entering')
+        delete body.dataset.toyboxPageDirection
+      }
+      window.addEventListener('pagehide', abandon)
+      // Leave the old rack visible while the browser loads the fallback document. Restoring
+      // its picker also keeps this page usable when Back restores it from the bfcache.
+      function openFullPage() {
+        window.removeEventListener('pagehide', abandon)
+        restorePager()
         try { sessionStorage.setItem(TOYBOX_PAGE_MOTION_KEY, direction) } catch (error) {}
         location.assign(targetUrl.href)
       }
@@ -728,11 +749,13 @@
       var importedPosts, nextTitle
       window.fetch(targetUrl.pathname + targetUrl.search, {
         credentials: 'same-origin',
-        headers: { 'X-Requested-With': 'toybox-pagination' }
+        headers: { 'X-Requested-With': 'toybox-pagination' },
+        signal: request ? request.signal : undefined
       }).then(function(response) {
         if (!response.ok) throw new Error('分页加载失败：' + response.status)
         return response.text()
       }).then(function(html) {
+        if (abandoned) return
         var parsed = new DOMParser().parseFromString(html, 'text/html')
         var nextPosts = parsed.querySelector('#recent-posts')
         if (!nextPosts || !recentPosts || !recentPosts.isConnected) throw new Error('分页内容缺失')
@@ -749,6 +772,8 @@
         var leaveTime = wasArriving ? 0 : motionTime(rackTrack(recentPosts), 'transition', 'opacity')
         if (leaveTime > 0) return new Promise(function(resolve) { window.setTimeout(resolve, leaveTime) })
       }).then(function() {
+        if (abandoned) return
+        window.removeEventListener('pagehide', abandon)
         var previousScrollTop = window.scrollY
         if (toyboxCarouselCleanup) toyboxCarouselCleanup()
         recentPosts.replaceWith(importedPosts)
@@ -767,7 +792,10 @@
         window.requestAnimationFrame(function() {
           window.scrollTo({ top: previousScrollTop, left: 0, behavior: 'auto' })
         })
-      }).catch(openFullPage)
+      }).catch(function() {
+        // Aborting rejects the request too; a dropped flip opens nothing.
+        if (!abandoned) openFullPage()
+      })
     }
 
     pagination.querySelectorAll('a[data-toybox-page]').forEach(function(link) {

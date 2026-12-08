@@ -61,26 +61,31 @@ test('successful pagination still settles and announces arrival when session sto
 })
 
 // A home page mid-flip: `track` answers getComputedStyle with the given animation and transitions.
-function flipPage({ animation = '0.24s', transition = '0.16s, 0.24s', property = 'opacity, transform', leaving = false, fetch, homepage = true } = {}) {
+// `abortable` gives the window an AbortController, which older engines go without.
+function flipPage({ animation = '0.24s', transition = '0.16s, 0.24s', property = 'opacity, transform', leaving = false, fetch, homepage = true, abortable = false } = {}) {
   const timers = []
   const assigned = []
+  const pushed = []
   const dated = []
   const track = {}
   const classes = classList(leaving ? ['toybox-page-leaving'] : [])
   const link = { href: 'https://example.test/page/3/', tagName: 'A', classList: classList(['toybox-page-step', 'next']), dataset: { toyboxPage: '3' }, listeners: {}, addEventListener (type, fn) { this.listeners[type] = fn } }
+  // The page picker, showing the current page (2 of 3).
+  const select = eventTarget({ tagName: 'SELECT', disabled: false, selectedIndex: 1, options: [1, 2, 3].map(number => ({ value: 'https://example.test/' + (number > 1 ? 'page/' + number + '/' : ''), dataset: { page: String(number) } })) })
   const imported = { querySelector: () => null }
-  const recentPosts = { isConnected: true, setAttribute () {}, querySelector: selector => selector === '.toybox-card-track' ? track : null, replaceWith (node) { this.replacedWith = node } }
+  const recentPosts = { isConnected: true, attributes: {}, setAttribute (key, value) { this.attributes[key] = value }, querySelector: selector => selector === '.toybox-card-track' ? track : null, replaceWith (node) { this.replacedWith = node } }
   const body = { dataset: leaving ? { toyboxPageDirection: 'previous' } : {}, classList: classes, querySelector: () => recentPosts }
   const pagination = {
     dataset: { totalPages: '3' },
     classList: classList(),
     attributes: {},
     setAttribute (key, value) { this.attributes[key] = value },
-    querySelector: () => null,
+    querySelector: selector => selector === '#toybox-page-select' ? select : null,
     querySelectorAll: selector => selector === 'a[data-toybox-page]' ? [link] : []
   }
-  const window = {
+  const window = eventTarget({
     fetch,
+    AbortController: abortable ? AbortController : undefined,
     setTimeout: (fn, delay) => timers.push({ fn, delay }),
     requestAnimationFrame () {},
     scrollTo () {},
@@ -88,7 +93,7 @@ function flipPage({ animation = '0.24s', transition = '0.16s, 0.24s', property =
     getComputedStyle: el => el === track ? { animationDuration: animation, animationDelay: '0s', transitionProperty: property, transitionDuration: transition, transitionDelay: '0s' } : {},
     clearTimeout: id => { timers[id - 1].cancelled = true },
     GLOBAL_CONFIG: { relativeDate: { homepage } }
-  }
+  })
   const context = {
     TOYBOX_PAGE_MOTION_KEY: 'direction',
     btf: { relativeDate: root => dated.push(root) },
@@ -96,7 +101,7 @@ function flipPage({ animation = '0.24s', transition = '0.16s, 0.24s', property =
     toyboxCarouselCleanup: null,
     sessionStorage: storage(),
     location: { href: 'https://example.test/page/2/', origin: 'https://example.test', assign: url => assigned.push(url) },
-    history: { pushState () {} },
+    history: { pushState: (state, title, url) => pushed.push(url) },
     URL,
     DOMParser: class { parseFromString () { return { title: 'Page 3', querySelector: () => ({}) } } },
     enhancePixelUi () {},
@@ -106,7 +111,9 @@ function flipPage({ animation = '0.24s', transition = '0.16s, 0.24s', property =
   }
   pageMotion(context)(body, pagination, 2)
   const click = () => link.listeners.click({ button: 0, preventDefault () {}, stopPropagation () {} })
-  return { timers, assigned, dated, classes, body, link, pagination, recentPosts, imported, click }
+  // Listeners the flip still has on the window for leaving the page.
+  const pagehide = () => (window.events.get('pagehide') || []).length
+  return { timers, assigned, pushed, dated, classes, body, link, select, pagination, recentPosts, imported, window, click, pagehide }
 }
 
 test('a page arrives from the side the last one left towards and settles when its animation ends', () => {
@@ -138,7 +145,87 @@ test('a new rack replaces an interrupted arrival without waiting on a nonexisten
   assert.ok(page.timers[0].cancelled)
   assert.equal(page.timers.length, 1, 'no exit timeout')
   assert.equal(page.recentPosts.replacedWith, page.imported)
+  assert.deepEqual(page.pushed, ['/page/3/'])
   assert.equal(page.body.dataset.toyboxPageDirection, 'next')
+  // A finished flip stops watching for the page being left.
+  assert.equal(page.pagehide(), 0)
+  page.window.emit('pagehide', { persisted: true })
+  assert.equal(page.body.dataset.toyboxPageDirection, 'next')
+})
+
+// A request held until the test answers it. Like fetch, it fails once its signal is aborted.
+function heldRequest() {
+  const request = { calls: 0 }
+  request.fetch = (url, init) => new Promise((resolve, reject) => {
+    request.calls++
+    request.respond = resolve
+    request.signal = init.signal
+    if (init.signal) init.signal.addEventListener('abort', () => reject(new DOMException('The operation was aborted.', 'AbortError')))
+  })
+  return request
+}
+
+test('leaving while the next page loads drops the flip, so Back restores the page as it was left', async () => {
+  // The rack stays usable while the next page loads: the visitor opens a cartridge, the browser keeps this
+  // page in its back/forward cache, and Back brings it back with the flip still pending.
+  for (const abortable of [true, false]) {
+    const request = heldRequest()
+    const page = flipPage({ abortable, fetch: request.fetch })
+    page.select.selectedIndex = 2
+    page.select.emit('change')
+    assert.equal(page.select.disabled, true)
+    assert.equal(page.recentPosts.attributes['aria-busy'], 'true')
+    page.window.emit('pagehide', { persisted: true })
+    assert.equal(request.signal ? request.signal.aborted : 'no signal', abortable ? true : 'no signal')
+    // The pager is back to the page on screen, ready for another flip.
+    assert.equal(page.select.disabled, false)
+    assert.equal(page.select.selectedIndex, 1)
+    assert.equal(page.pagination.attributes['aria-busy'], 'false')
+    assert.equal(page.recentPosts.attributes['aria-busy'], 'false')
+    assert.equal(page.pagehide(), 0)
+    // Without an abort, the response still arrives after Back, and must change nothing.
+    request.respond(await fetchPage())
+    await flushRequests()
+    assert.equal(page.timers.length, 0, 'no fade starts')
+    assert.equal(page.classes.contains('toybox-page-leaving'), false)
+    assert.equal(page.recentPosts.replacedWith, undefined)
+    assert.deepEqual(page.pushed, [])
+    assert.deepEqual(page.assigned, [], 'nor does the failed request open the page in full')
+
+    page.click()
+    assert.equal(request.calls, 2)
+    request.respond(await fetchPage())
+    await flushRequests()
+    page.timers[0].fn()
+    await flushRequests()
+    assert.equal(page.recentPosts.replacedWith, page.imported)
+    assert.deepEqual(page.pushed, ['/page/3/'])
+  }
+
+  // Left during the fade: the old rack comes back, and the fade's end swaps nothing in.
+  const request = heldRequest()
+  const fading = flipPage({ abortable: true, fetch: request.fetch })
+  fading.click()
+  request.respond(await fetchPage())
+  await flushRequests()
+  assert.ok(fading.classes.contains('toybox-page-leaving'))
+  assert.deepEqual(fading.timers.map(timer => timer.delay), [160])
+  fading.window.emit('pagehide', { persisted: true })
+  assert.equal(fading.classes.contains('toybox-page-leaving'), false)
+  assert.equal('toyboxPageDirection' in fading.body.dataset, false)
+  fading.timers[0].fn()
+  await flushRequests()
+  assert.equal(fading.recentPosts.replacedWith, undefined)
+  assert.deepEqual(fading.pushed, [])
+  assert.deepEqual(fading.assigned, [])
+
+  // Left while this page was still arriving: it comes back settled.
+  const arriving = flipPage({ abortable: true, leaving: true, fetch: heldRequest().fetch })
+  arriving.click()
+  arriving.window.emit('pagehide', { persisted: true })
+  assert.ok(arriving.timers[0].cancelled)
+  assert.equal(arriving.classes.contains('toybox-page-entering'), false)
+  assert.equal('toyboxPageDirection' in arriving.body.dataset, false)
 })
 
 test('pagination keeps the old rack visible until its replacement is ready, then waits only for its fade', async () => {
@@ -181,13 +268,18 @@ test('pagination keeps the old rack visible until its replacement is ready, then
 
 test('failed or unavailable AJAX navigates with the current rack visible and its controls unlocked', async () => {
   for (const fetch of [undefined, async () => { throw new Error('offline') }, async () => ({ ok: false })]) {
-    const page = flipPage({ fetch })
-    page.click()
-    await flushRequests()
-    assert.deepEqual(page.assigned, ['https://example.test/page/3/'])
-    assert.equal(page.classes.contains('toybox-page-leaving'), false)
-    assert.equal(page.pagination.attributes['aria-busy'], 'false')
-    assert.equal(page.timers.length, 0)
+    for (const abortable of [true, false]) {
+      const page = flipPage({ fetch, abortable })
+      page.click()
+      await flushRequests()
+      assert.deepEqual(page.assigned, ['https://example.test/page/3/'])
+      assert.equal(page.classes.contains('toybox-page-leaving'), false)
+      assert.equal(page.pagination.attributes['aria-busy'], 'false')
+      assert.equal(page.select.disabled, false)
+      assert.equal(page.timers.length, 0)
+      // Leaving for the full page does not count as dropping the flip.
+      assert.equal(page.pagehide(), 0)
+    }
   }
 })
 
