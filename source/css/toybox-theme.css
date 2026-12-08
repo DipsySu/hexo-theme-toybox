@@ -334,10 +334,12 @@ body.toybox-theme #local-search .search-result-stats, body.toybox-theme #loading
 /* The dialog is centred with translateX(-50%), so both keyframes keep it. */
 @keyframes search-appear { from { opacity: 0; transform: translate(-50%, 8px) scale(.98); } }
 @keyframes search-leave { to { opacity: 0; transform: translate(-50%, 8px) scale(.98); } }
-/* Too short to split (phones held sideways): the whole dialog scrolls instead of a sliver of results. */
+/* Too short to split (phones held sideways): the whole dialog scrolls instead of a sliver of results.
+   The results stop being a scroll container too, or their overscroll containment keeps wheel and swipes from the dialog. */
 @media (max-height: 500px) {
   body.toybox-theme #local-search .search-dialog { top: 8px; max-height: calc(100vh - 16px); max-height: calc(100svh - 16px); }
   body.toybox-theme #local-search .search-wrap, body.toybox-theme #local-search #local-search-results { flex: none; }
+  body.toybox-theme #local-search #local-search-results { overflow-y: visible; }
 }
 /* iOS Safari and WeChat zoom into a focused control set under 16px and never zoom back out.
    Every touch device gets 16px controls (any-pointer also covers iPads with a trackpad);
