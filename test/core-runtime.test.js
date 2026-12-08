@@ -301,8 +301,41 @@ test('short viewports let the pinned bar and the reading toolbar scroll away', (
   assert.match(short, /scroll-margin-top: 24px/)
   assert.doesNotMatch(short, /nav-visible|collection-rail/, 'the static mobile rail keeps max-height: none')
   assert.match(block('(min-width: 901px) and (max-height: 500px)'), /collection-rail \{ top: 16px;/)
-  assert.match(block('(max-width: 900px) and (max-height: 500px)'), /#card-toc\.pixel-manual-index \{ top: 8px;/)
+  const shortPhone = block('(max-width: 900px) and (max-height: 500px)')
+  assert.match(shortPhone, /#card-toc\.pixel-manual-index \{ top: 8px;/)
+  // The toolbar holds the only contents button on narrow article pages; once it scrolls away the rightside one takes over.
+  assert.match(css, /body\.toybox-post #mobile-toc-button \{ display: none !important; \}/)
+  assert.match(shortPhone, /body\.toybox-post #rightside #mobile-toc-button \{ display: grid !important; \}/)
   assert.ok(css.indexOf('@media (max-height: 500px)') > css.lastIndexOf('@media (max-width: 900px) {'), 'the overrides follow the rules they replace')
+})
+
+test('the rightside contents button opens the panel as a disclosure, like the toolbar one', () => {
+  const button = name => ({ name, attributes: {}, setAttribute (key, value) { this.attributes[key] = value } })
+  const reader = button('reader')
+  const rightside = button('rightside')
+  const layout = { classList: classList(), querySelector: selector => selector === '.toc-content' ? contents : null }
+  const contents = { classList: classList(), querySelectorAll: () => [], querySelector: () => null, addEventListener () {} }
+  const body = { classList: classList() }
+  const context = {
+    GLOBAL_CONFIG: { isAnchor: false, percent: {} },
+    GLOBAL_CONFIG_SITE: { isToc: true },
+    document: {
+      body,
+      getElementById: id => ({ 'article-container': { querySelectorAll: () => [] }, 'card-toc': layout, 'mobile-toc-button': rightside })[id],
+      querySelectorAll: selector => selector === '[data-reader-action="toc"], #mobile-toc-button' ? [reader, rightside] : []
+    },
+    btf: { throttle: fn => fn }
+  }
+  context.window = Object.assign(context, { addEventListener () {} })
+  evaluate(section('source/js/main.js', '  const scrollFnToDo = function () {', '  /**\n   * Rightside'), context, 'scrollFnToDo()')
+  assert.deepEqual(rightside.attributes, { 'aria-controls': 'card-toc', 'aria-expanded': 'false' })
+  context.mobileToc.open(rightside)
+  assert.ok(layout.classList.contains('is-open') && body.classList.contains('toybox-toc-open'))
+  assert.equal(reader.attributes['aria-expanded'], 'true')
+  assert.equal(rightside.attributes['aria-expanded'], 'true')
+  context.mobileToc.close()
+  assert.equal(rightside.attributes['aria-expanded'], 'false')
+  assert.equal(reader.attributes['aria-expanded'], 'false')
 })
 
 function drawerRuntime() {

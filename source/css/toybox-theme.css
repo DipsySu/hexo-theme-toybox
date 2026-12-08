@@ -410,6 +410,8 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
 @media (max-width: 900px) and (max-height: 500px) {
   body.toybox-post #card-toc.pixel-manual-index { top: 8px; max-height: calc(100svh - 16px); }
   body.toybox-post #card-toc .toc-content { max-height: calc(100svh - 100px); }
+  /* The static toolbar takes its contents button away with it: the rightside one stands in once the page scrolls. */
+  body.toybox-post #rightside #mobile-toc-button { display: grid !important; }
 }
 /* Reduced motion: everything settles at once. Infinite animations run a single near-instant cycle and end on
    their resting frame instead of freezing mid-turn (an upside-down avatar), and no delay holds a change back. */

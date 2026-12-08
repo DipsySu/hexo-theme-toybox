@@ -259,13 +259,22 @@ document.addEventListener('DOMContentLoaded', function () {
       $tocPercentage = $cardTocLayout.querySelector('.toc-percentage')
       isExpand = $cardToc.classList.contains('is-expand')
 
+      // The reading toolbar's button opens the panel; on short screens, where the toolbar scrolls
+      // away, the rightside one stands in (toybox-theme.css).
+      const tocButtons = () => document.querySelectorAll('[data-reader-action="toc"], #mobile-toc-button')
+      const $mobileTocButton = document.getElementById('mobile-toc-button')
+      if ($mobileTocButton) {
+        $mobileTocButton.setAttribute('aria-controls', 'card-toc')
+        $mobileTocButton.setAttribute('aria-expanded', 'false')
+      }
+
       // body.toybox-toc-open moves #rightside out of the panel's corner (rightside.styl).
       window.mobileToc = {
         open: (trigger) => {
           $cardTocLayout.classList.add('is-open')
           document.body.classList.add('toybox-toc-open')
           window.mobileToc.trigger = trigger
-          document.querySelectorAll('[data-reader-action="toc"]').forEach(button => button.setAttribute('aria-expanded', 'true'))
+          tocButtons().forEach(button => button.setAttribute('aria-expanded', 'true'))
           // Open on the current section: the box is not followed while the panel is closed.
           const link = $cardToc.querySelector('.toc-link.active') || $cardToc.querySelector('.toc-link')
           if (link) {
@@ -276,7 +285,7 @@ document.addEventListener('DOMContentLoaded', function () {
         close: (restoreFocus = false) => {
           $cardTocLayout.classList.remove('is-open')
           document.body.classList.remove('toybox-toc-open')
-          document.querySelectorAll('[data-reader-action="toc"]').forEach(button => button.setAttribute('aria-expanded', 'false'))
+          tocButtons().forEach(button => button.setAttribute('aria-expanded', 'false'))
           if (restoreFocus && window.mobileToc.trigger) window.mobileToc.trigger.focus({ preventScroll: true })
         }
       }
