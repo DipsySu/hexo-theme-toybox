@@ -295,9 +295,11 @@ document.addEventListener('DOMContentLoaded', function () {
           }
         },
         close: (restoreFocus = false) => {
-          const wasOpen = $cardTocLayout.classList.contains('is-open')
+          // Read before the classes change: where a viewport meta applies (Android Chromium), reading innerWidth
+          // updates style, which would settle the bare closed state, with no transition, before is-closing adds the fade.
+          const fade = $cardTocLayout.classList.contains('is-open') && window.innerWidth <= 900
           $cardTocLayout.classList.remove('is-open')
-          if (wasOpen && window.innerWidth <= 900) {
+          if (fade) {
             $cardTocLayout.classList.add('is-closing')
             clearTimeout(closingTimer)
             closingTimer = setTimeout(endClosing, transitionMs() + 50)

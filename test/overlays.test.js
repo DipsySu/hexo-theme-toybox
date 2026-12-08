@@ -488,6 +488,30 @@ test('the contents overlay carries its fade-out class only while closing, so bre
   assert.equal(timers.timers.size, 0)
 })
 
+test('closing the contents overlay reads the breakpoint while it is still open, so mobile Chromium fades it out', () => {
+  const { toc, timers, contents, context } = contentsRuntime()
+  // With a viewport meta, Chromium updates style to answer innerWidth. Read after is-open is gone, that update
+  // settles the bare closed state, which has no transition, and is-closing then has nothing left to fade.
+  let width = 390
+  const reads = []
+  Object.defineProperty(context, 'innerWidth', {
+    get: () => { reads.push(toc.classList.contains('is-open') ? 'open' : 'closed'); return width },
+    set: value => { width = value }
+  })
+  contents.open()
+  reads.length = 0
+  contents.close()
+  assert.ok(reads.length > 0, 'the breakpoint decides whether the overlay fades')
+  assert.deepEqual(reads.filter(state => state !== 'open'), [], 'no read waits until after is-open is removed')
+  assert.equal(toc.classList.contains('is-closing'), true)
+  timers.advance(210)
+
+  // A closed overlay forces no style update at all.
+  reads.length = 0
+  contents.close()
+  assert.deepEqual(reads, [])
+})
+
 test('the contents overlay styles keep every transition off its closed state', () => {
   const css = read('source/css/toybox-theme.css')
   const rule = selector => {
