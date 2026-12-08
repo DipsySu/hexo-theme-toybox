@@ -53,11 +53,19 @@ async function renderStylusEntries () {
     }
     rendered.set(route, digest(hash => hash.update(css)))
     const published = hexo.public_dir && path.join(hexo.public_dir, route)
-    const current = published && readFile(published)
+    const current = published && !serving() && readFile(published)
     if (current && !current.equals(Buffer.from(css))) {
       try { fs.unlinkSync(published) } catch {}
     }
   }))
+}
+
+// `hexo server` serves every route from memory and never writes public/, so a file removed there would stay
+// missing until the next `hexo generate`, and a bare `hexo deploy` would ship the site without its stylesheet.
+function serving () {
+  const alias = (hexo.extend && hexo.extend.console && hexo.extend.console.alias) || {}
+  const cmd = hexo.env && hexo.env.cmd
+  return Boolean(cmd) && (alias[cmd] || cmd) === 'server'
 }
 
 function digest (update) {

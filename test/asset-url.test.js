@@ -133,6 +133,14 @@ test('rendered Stylus entries are versioned by their output and stale copies are
   await assets.regenerate()
   assert.equal(version(assets.url('/css/index.css')), md5(output))
   assert.equal(fs.readFileSync(published, 'utf8'), output, 'an up-to-date render is left alone')
+
+  // `hexo server` (alias s) renders from memory and never rewrites public/, so the stale copy stays for generate.
+  assets.hexo.env = { cmd: 's' }
+  assets.hexo.extend.console = { alias: { s: 'server', server: 'server' } }
+  output = 'body{color:teal}'
+  await assets.regenerate()
+  assert.equal(version(assets.url('/css/index.css')), md5(output))
+  assert.equal(fs.readFileSync(published, 'utf8'), 'body{color:green}', 'serving leaves public/ alone')
 })
 
 test('symlinked theme source files are versioned by their target and dangling links do not crash', { skip: process.platform === 'win32' }, () => {
