@@ -126,7 +126,9 @@ map $arg_v $toybox_cache_control {
 
 站点安装了 [terser](https://github.com/terser/terser)（`npm install terser`）时，主题会在
 生成时压缩自己的 `source/js` 脚本，保留 `/*!` 许可注释，不改动全局变量名；未安装时
-脚本按原样输出。`?v=` 始终按源文件计算。
+脚本按原样输出。安装或卸载 terser 后先运行一次 `hexo clean`（或 `hexo generate --force`）：
+增量生成不会重写源文件没变的脚本，`public/` 里会留着旧版本。`?v=` 始终按源文件计算，
+所以链接不变，已缓存旧版本的访客会继续使用它（两种版本功能相同），直到脚本下次修改。
 
 相关推荐按共同标签数、发布时间、路径排序，每次构建结果一致。文章目录只在文章页
 显示，可在 front matter 中用 `toc: false` 关闭。404 页面图片可用
