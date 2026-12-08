@@ -7,6 +7,15 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+### Added
+
+- A skip link to the main content.
+- A switch for the A/B keys in the quick controls. B no longer jumps to the
+  site root without a same-origin referrer, and the keys pause while the
+  mobile contents are open.
+- Print styles: articles print with their images loaded, wrapped code and the
+  light palette.
+
 ### Changed
 
 - Font Awesome is no longer loaded; every icon is a pixel mask inlined in the
@@ -17,9 +26,32 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   font stylesheet.
 - Theme assets are versioned by content, so unchanged files keep their URL and
   cache across deploys, and identical builds produce identical HTML.
-- Fancybox loads on demand on pages with article images; vanilla-lazyload no
-  longer blocks theme start-up and falls back to native lazy loading.
-- The search index preloads when the browser is idle after page load.
+- Fancybox loads when a reader first reaches for an article image, and a click
+  on an image shows it is busy instead of waiting on a stalled CDN.
+- vanilla-lazyload is gone: images keep their real `src` and use native
+  `loading="lazy"`. Only the first two home covers load eagerly, and the mint
+  default cover is a 45 KB JPEG.
+- The search index downloads when the search button is first hovered, touched
+  or focused (`local_search.preload: true` still warms it after load), and it
+  is revalidated, so a new post is searchable at once.
+- share.js loads asynchronously and builds its buttons as soon as it runs;
+  share images are absolute URLs.
+- busuanzi loads only on articles, for the read count, and shows `--` when the
+  counter never answers.
+- The navigation bar is pinned from the first frame (`nav.fixed` now defaults
+  to `true`); with `false` it stays in the page flow instead of popping in.
+- Canonical and `og:url` links use the slash URL, never `index.html`.
+- The interface language defaults to the site language when
+  `toybox.settings.locale.default` is unset; an unknown saved language falls
+  back to it too.
+- Motion uses shared duration and easing tokens, transitions name their
+  properties, fades pause during color mode switches, and the search, contents
+  and settings overlays animate both ways.
+- Sprites repaint only when they move to a new pixel and draw at whole-pixel
+  scales; the paper meadow is WebP with a smaller JPEG fallback.
+- Theme scripts are minified when the site has terser installed.
+- Tall code blocks are measured in one pass, and the code toolbar holds its
+  height before it is inserted.
 - Related posts are ranked deterministically; social preview images match the
   cover shown on the page.
 - Dead and duplicated CSS, JavaScript, template code and tests were trimmed,
@@ -27,6 +59,43 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Search: hits stay aligned when lower-casing changes length, input waits for
+  committed IME text, results are escaped and titles shown as written, the
+  dialog stays on screen with one scrolling area, focus returns to the opener
+  and the page behind it is inert, and touch screens get 16px fields so iOS
+  stops zooming. Pages render when local search is on without
+  hexo-generator-searchdb.
+- Esc closes only the topmost layer, and the mobile contents, search results
+  and drawer no longer scroll the page behind them. The mobile drawer is an
+  accessible toggle.
+- Fragment jumps land below the pinned bar; on short viewports the bar and the
+  reading toolbar scroll away while the contents stay one tap away.
+- The active contents entry stays inside the contents box, scroll anchoring
+  works on articles, and the reading position survives the aside switch.
+- Back to top honours reduced motion and moves keyboard focus with the page;
+  hidden rightside controls are out of reach.
+- Dates older than a year keep their server-rendered form, every date tooltip
+  follows the picked language, and posts without an updated date show the
+  publish date.
+- Preferences follow other tabs and back/forward cache restores, the saved
+  language applies before first paint, and `theme-color` and `color-scheme`
+  match the resolved theme.
+- Reading saves stay on the saved block while late images load, resume from the
+  heading anchor, survive a glance at another article, and store relative
+  sleeve art as site paths.
+- Content and edge controls stay clear of notches and the home indicator; the
+  settings panel and mobile contents stay inside the viewport; the mobile
+  collection rail swaps to its picker before first paint.
+- The motion toggle shows the effective state when the system reduces motion;
+  Sprite Lab previews and grid stay in view; the footer pac-man canvas matches
+  its box and screen density.
+- Code tools follow Hexo 7+ `syntax_highlighter`, and code copy reports its
+  real result in the picked language.
+- avif and post asset covers resolve on `.html` permalinks, home pages are
+  recognised under a project root or a custom pagination directory, local
+  friend links are escaped and rooted once, ledger excerpts show entities as
+  text, and code line numbers stay out of meta descriptions.
+- The 404 image shows whole and crisp.
 - Remote friend lists configured with `flink_url` render again, including
   subdirectory deployments, safe text rendering, and avatar fallbacks.
 - Pages no longer stop initialising when jsDelivr is unreachable.
@@ -39,6 +108,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - Unused stylesheets, cursors, images and Butterfly runtime code, plus the
   config keys listed in the README upgrade notes.
+- vanilla-lazyload and its options, `local_search.unescape`, and the
+  `busuanzi.site_uv` / `busuanzi.site_pv` counters, which no template showed.
 
 ## [1.0.0] - 2026-07-15
 
