@@ -393,8 +393,9 @@ test('Esc in search closes only the search: page handlers see it handled', () =>
 // The contents overlay main.js builds (scrollFnToDo), over a fake page.
 function contentsRuntime () {
   const timers = clock()
-  const link = { focus () {} }
-  const content = { classList: classList(), querySelector: () => link, querySelectorAll: () => [], addEventListener () {} }
+  const rect = { top: 0, bottom: 20, height: 20 }
+  const link = { focus () {}, getBoundingClientRect: () => rect }
+  const content = { classList: classList(), querySelector: () => link, querySelectorAll: () => [], addEventListener () {}, getBoundingClientRect: () => ({ top: 0, bottom: 400 }), scrollTop: 0, clientHeight: 400 }
   const toc = { classList: classList(), querySelector: selector => selector === '.toc-content' ? content : null }
   const article = { querySelectorAll: () => [] }
   // As toybox-theme.css declares them: only is-open and is-closing carry transitions.
@@ -405,7 +406,7 @@ function contentsRuntime () {
   const context = Object.assign({
     GLOBAL_CONFIG: { isAnchor: false, percent: { toc: false } },
     GLOBAL_CONFIG_SITE: { isToc: true },
-    document: { getElementById: id => ({ 'article-container': article, 'card-toc': toc })[id] || null, querySelectorAll: () => [] },
+    document: { body: { classList: { add () {}, remove () {} } }, getElementById: id => ({ 'article-container': article, 'card-toc': toc })[id] || null, querySelectorAll: () => [] },
     btf: { throttle: fn => fn },
     scrollY: 0,
     addEventListener () {},
@@ -457,7 +458,7 @@ test('the contents overlay styles keep every transition off its closed state', (
 })
 
 // The Esc listener main.js registers first, over a fake page.
-function mainEscape ({ readMode = false, toc = false, panelOpen = false, lightbox = false } = {}) {
+function mainEscape ({ readMode = false, toc = false, panelOpen = false, lightbox = false, drawer = false } = {}) {
   const calls = []
   const listeners = []
   const document = {
@@ -470,7 +471,8 @@ function mainEscape ({ readMode = false, toc = false, panelOpen = false, lightbo
     })[selector] || null
   }
   const window = { mobileToc: { close: restoreFocus => calls.push(['close toc', restoreFocus]) } }
-  vm.runInNewContext(section('source/js/main.js', '  // One Esc closes one layer.', '  /**\n   * table overflow'), { document, window })
+  const sidebarFn = { close: restoreFocus => calls.push(['close drawer', restoreFocus]) }
+  vm.runInNewContext(section('source/js/main.js', '  // One Esc closes one layer.', '  /**\n   * table overflow'), { document, window, mobileSidebarOpen: drawer, sidebarFn })
   assert.equal(listeners.length, 1)
   const press = extra => { const event = escape(extra); listeners[0](event); return event }
   return { calls, press }
@@ -495,6 +497,10 @@ test('main.js leaves Esc to the lightbox, search and an open settings panel', ()
   const idle = mainEscape()
   assert.equal(idle.press().defaultPrevented, false)
   assert.deepEqual(idle.calls, [])
+  // The open drawer covers reading mode and the contents, so it is the layer Esc closes.
+  const drawer = mainEscape({ readMode: true, toc: true, drawer: true })
+  assert.equal(drawer.press().defaultPrevented, true)
+  assert.deepEqual(drawer.calls, [['close drawer', true]])
 })
 
 test('the sprite lab closes on Esc unless the lightbox or another layer has it', () => {

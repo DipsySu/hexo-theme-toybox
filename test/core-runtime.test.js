@@ -348,12 +348,17 @@ test('the theme pins the navigation from the first frame and keeps Butterfly nav
 
 test('short viewports let the pinned bar and the reading toolbar scroll away', () => {
   const css = read('source/css/toybox-theme.css')
-  const block = query => {
-    const start = css.indexOf(`@media ${query} {`)
-    assert.ok(start >= 0, query)
-    return css.slice(start, css.indexOf('\n}', start))
+  // Several blocks may share a query (search keeps its own short-screen rules next to the dialog styles).
+  const blocks = query => {
+    const found = []
+    for (let start = css.indexOf(`@media ${query} {`); start >= 0; start = css.indexOf(`@media ${query} {`, start + 1)) {
+      found.push(css.slice(start, css.indexOf('\n}', start)))
+    }
+    assert.ok(found.length, query)
+    return found
   }
-  const short = block('(max-height: 500px)')
+  const block = query => blocks(query).join('\n')
+  const short = blocks('(max-height: 500px)').find(css => css.includes('#page-header')) || ''
   assert.match(short, /body\.toybox-theme #page-header\.fixed #nav, body\.toybox-post #page-header #nav \{ position: absolute; \}/, 'covers the first-frame .fixed pin too')
   assert.match(short, /\.toybox-reader-toolbar \{ position: static; \}/)
   assert.match(short, /scroll-margin-top: 24px/)
@@ -364,7 +369,7 @@ test('short viewports let the pinned bar and the reading toolbar scroll away', (
   // The toolbar holds the only contents button on narrow article pages; once it scrolls away the rightside one takes over.
   assert.match(css, /body\.toybox-post #mobile-toc-button \{ display: none !important; \}/)
   assert.match(shortPhone, /body\.toybox-post #rightside #mobile-toc-button \{ display: grid !important; \}/)
-  assert.ok(css.indexOf('@media (max-height: 500px)') > css.lastIndexOf('@media (max-width: 900px) {'), 'the overrides follow the rules they replace')
+  assert.ok(css.indexOf(short) > css.lastIndexOf('@media (max-width: 900px) {'), 'the overrides follow the rules they replace')
 })
 
 test('the rightside contents button opens the panel as a disclosure, like the toolbar one', () => {
@@ -382,7 +387,10 @@ test('the rightside contents button opens the panel as a disclosure, like the to
       getElementById: id => ({ 'article-container': { querySelectorAll: () => [] }, 'card-toc': layout, 'mobile-toc-button': rightside })[id],
       querySelectorAll: selector => selector === '[data-reader-action="toc"], #mobile-toc-button' ? [reader, rightside] : []
     },
-    btf: { throttle: fn => fn }
+    btf: { throttle: fn => fn },
+    setTimeout: () => 0,
+    clearTimeout () {},
+    getComputedStyle: () => ({ transitionDuration: '0s', transitionDelay: '0s' })
   }
   context.window = Object.assign(context, { addEventListener () {} })
   evaluate(section('source/js/main.js', '  const scrollFnToDo = function () {', '  /**\n   * Rightside'), context, 'scrollFnToDo()')
@@ -452,7 +460,7 @@ test('the drawer is a named toggle that Escape closes and closed links cannot be
   assert.match(nav, /<div id="toggle-menu"><button type="button" aria-label="Menu" title="Menu" aria-controls="sidebar-menus" aria-expanded="false"[^>]*><i class="fas fa-bars fa-fw" aria-hidden="true"><\/i><\/button>/)
   const main = read('source/js/main.js')
   assert.match(main, /if \(mobileSidebarOpen\) sidebarFn\.close\(true\)\n\s+else sidebarFn\.open\(\)/)
-  assert.match(section('source/js/main.js', "  document.addEventListener('keydown'", '  /**'), /if \(mobileSidebarOpen\) \{\n\s+sidebarFn\.close\(true\)/)
+  assert.match(section('source/js/main.js', "  document.addEventListener('keydown'", '  /**'), /if \(mobileSidebarOpen\) \{\n(?:\s+event\.preventDefault\(\)\n)?\s+sidebarFn\.close\(true\)/)
   assert.doesNotMatch(main, /to_hide|animationend/)
 
   const css = read('source/css/_layout/sidebar.styl')
