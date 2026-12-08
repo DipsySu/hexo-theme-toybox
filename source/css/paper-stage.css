@@ -74,6 +74,8 @@ body.toybox-paper button { border-radius: 3px; }
 .toybox-paper .toybox-card-row {
   position: relative; isolation: isolate; border: 2px solid var(--paper-outline);
   border-radius: 8px; background: var(--paper-sky) url('../img/paper-stage/meadow.jpg') center bottom / cover no-repeat;
+  /* WebP is about a third of the JPEG; browsers without image-set() type() keep the JPEG above. */
+  background-image: image-set(url('../img/paper-stage/meadow.webp') type('image/webp'), url('../img/paper-stage/meadow.jpg') type('image/jpeg'));
   background-attachment: scroll;
   box-shadow: 0 4px 0 var(--paper-stack), 0 5px 0 var(--paper-outline);
 }
@@ -212,6 +214,8 @@ body.toybox-paper #local-search .search-dialog,
   .toybox-paper .toybox-deck-header { gap: 10px; margin-bottom: 12px; }
   .toybox-paper .toybox-recent-title { font-size: 19px; }
   .toybox-paper .toybox-card-track { --rack-height: 440px; padding: 40px 16px 44px; min-height: calc(var(--rack-height) + 84px); gap: 20px; }
+  /* A phone row shows the meadow about 800 CSS px wide, so 1x screens take the 960 px copy. */
+  .toybox-paper .toybox-card-row { background-image: image-set(url('../img/paper-stage/meadow-960.webp') type('image/webp') 1x, url('../img/paper-stage/meadow.webp') type('image/webp') 2x, url('../img/paper-stage/meadow.jpg') type('image/jpeg')); }
   body.toybox-paper.toybox-home #recent-posts .recent-post-item { flex-basis: 196px; }
   body.toybox-paper.toybox-home #recent-posts .recent-post-item.toybox-featured { flex-basis: min(280px, calc(100vw - 76px)); }
   body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-title { font-size: 21px; }

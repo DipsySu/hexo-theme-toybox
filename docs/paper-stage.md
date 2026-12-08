@@ -32,6 +32,20 @@ on 2026-10-15 and encoded as JPEG for delivery. Existing cover art was preserved
 The backdrop contains no game characters or logos. Its CSS URL is relative so
 the theme also works under a GitHub Pages project root.
 
+The stage ships three encodings of the same 1536 x 1024 artwork, chosen with
+`image-set()` in `paper-stage.css`:
+
+| File | Size | Served to |
+| --- | --- | --- |
+| `meadow.webp` | 1536 px, about 130 KB | Every browser that understands `image-set()` with `type()` |
+| `meadow-960.webp` | 960 px, about 35 KB | Phone-width layouts on 1x screens |
+| `meadow.jpg` | 1536 px, about 165 KB | Older browsers, through the `background` shorthand |
+
+They were encoded from the original with `cwebp -q 86 -f 25 -m 6 -sharp_yuv`
+(960 px copy: Lanczos resize, then `-q 84`) and `cjpeg -quality 82 -optimize
+-progressive`. Check the sky and cloud shadows at 2x zoom after any re-encode:
+the paper grain should survive and the shadows should not band.
+
 Generation prompt:
 
 > Use case: stylized-concept. Asset type: actual full-width website stage backdrop,
