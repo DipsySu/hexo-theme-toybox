@@ -72,8 +72,9 @@ $code-block
         padding-right: 10px
         color: var(--hl-color)
 
-        &:hover
-          border-bottom-color: var(--hl-color)
+        @media (hover: hover)
+          &:hover
+            border-bottom-color: var(--hl-color)
 
     &.copy-true
       -webkit-user-select: all
@@ -130,10 +131,11 @@ $code-block
       position: absolute
       right: 14px
       cursor: pointer
-      transition: color .2s
+      transition: color var(--motion-fast) var(--ease-out)
 
-      &:hover
-        color: $theme-color
+      @media (hover: hover)
+        &:hover
+          color: var(--accent-primary)
 
   .gutter
     -webkit-user-select: none

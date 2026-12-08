@@ -18,16 +18,18 @@
       #blog-info
         color: var(--font-color)
 
-        &:hover
-          color: $light-blue
+        @media (hover: hover)
+          &:hover
+            color: var(--accent-primary)
 
       a,
       #toggle-menu
         color: var(--font-color)
         text-shadow: none
 
-        &:hover
-          color: $light-blue
+        @media (hover: hover)
+          &:hover
+            color: var(--accent-primary)
 
   &.nav-visible:not(.fixed)
     #nav
@@ -70,8 +72,9 @@
     a
       transition: all .3s ease-out
 
-      &:hover
-        text-decoration: underline
+      @media (hover: hover)
+        &:hover
+          text-decoration: underline
 
     if hexo-config('post_meta.post.date_format') == 'relative'
       time
@@ -136,8 +139,12 @@
         li
           list-style: none
 
-          &:hover
-            background: var(--text-bg-hover)
+          @media (hover: hover)
+            &:hover
+              background: var(--color-surface-soft)
+
+          &:active
+            background: var(--color-surface-soft)
 
           &:first-child
             border-top-left-radius: 5px

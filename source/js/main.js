@@ -7,6 +7,10 @@ if (GLOBAL_CONFIG.islazyload) {
   window.addEventListener('LazyLoad::Initialized', e => { window.lazyLoadInstance = e.detail.instance }, { once: true })
 }
 
+// iOS Safari applies :active only while some touchstart listener exists; this empty one gives taps their
+// pressed look, which stands in for the hover looks that are gated to (hover: hover).
+document.addEventListener('touchstart', () => {}, { passive: true })
+
 document.addEventListener('DOMContentLoaded', function () {
   let headerContentWidth, $nav
   let mobileSidebarOpen = false

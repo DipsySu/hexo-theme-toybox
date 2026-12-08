@@ -63,8 +63,10 @@
   padding: 10px 12px 6px;
 }
 
+/* The pressed and hovered variants keep the base button looks from repainting the active filter. */
 .pixel-sprite-test-filters button.is-active,
-.pixel-sprite-test-filters button.is-active:hover {
+.pixel-sprite-test-filters button.is-active:hover,
+.pixel-sprite-test-filters button.is-active:active {
   color: #fff;
   background: #cc3b34;
   box-shadow: 0 3px 0 #a62c27;
@@ -93,11 +95,18 @@
   gap: 1px;
 }
 
-.pixel-sprite-test-cell:hover,
-.pixel-sprite-test-cell:focus-visible,
-.pixel-sprite-test-cell.is-active {
+/* body.toybox-theme lifts the cell looks above the base button hover and press looks. */
+body.toybox-theme .pixel-sprite-test-cell:focus-visible,
+body.toybox-theme .pixel-sprite-test-cell.is-active {
   border-color: var(--accent-primary);
   background: var(--toy-yellow-soft);
+}
+
+@media (hover: hover) {
+  body.toybox-theme .pixel-sprite-test-cell:hover {
+    border-color: var(--accent-primary);
+    background: var(--toy-yellow-soft);
+  }
 }
 
 /* Focus adds its own ring to the selected look, drawn inside the cell so the scrolling grid cannot clip it.

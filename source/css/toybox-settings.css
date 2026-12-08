@@ -10,7 +10,8 @@
 .toybox-segmented { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 4px; padding: 4px; border: 1px solid var(--color-border); border-radius: 7px; background: var(--color-desk); }
 body.toybox-theme .toybox-segmented button { min-width: 0; min-height: 44px; padding: 6px 8px; border: 1px solid transparent; border-radius: 4px; box-shadow: none; background: transparent; font-size: 13px; line-height: 1.4; }
 body.toybox-theme .toybox-segmented button.is-active { border-color: var(--color-border); background: var(--color-surface); color: var(--accent-primary-ink); box-shadow: 0 2px 4px #20344812; font-weight: 700; }
-body.toybox-theme .toybox-segmented button:hover { background: var(--color-surface-soft); }
+@media (hover: hover) { body.toybox-theme .toybox-segmented button:hover { background: var(--color-surface-soft); } }
+body.toybox-theme .toybox-segmented button:active { background: var(--color-surface-soft); }
 .toybox-action-grid { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 10px; }
 body.toybox-theme .toybox-action-grid button { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; text-align: left; font-size: 12px; line-height: 1.4; }
 .toybox-action-grid button i { flex-shrink: 0; font-size: 16px; }

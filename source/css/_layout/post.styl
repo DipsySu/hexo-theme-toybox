@@ -6,8 +6,9 @@ beautify()
       margin-left: unit((-(fontsize + 6)), 'px')
       font-size: unit(fontsize, 'px')
 
-    &:hover
-      padding-left: unit(fontsize + 18, 'px')
+    @media (hover: hover)
+      &:hover
+        padding-left: unit(fontsize + 18, 'px')
 
   h1,
   h2,
@@ -25,9 +26,10 @@ beautify()
       transition: all .2s ease-out
       pixelIcon($pixel-icon-link)
 
-    &:hover
-      &:before
-        color: $light-blue
+    @media (hover: hover)
+      &:hover
+        &:before
+          color: var(--accent-secondary)
 
   h1
     headStyle(20)
@@ -58,9 +60,10 @@ beautify()
       font-weight: 600
       font-size: 1.05em
 
-    &:hover
-      &::marker
-        color: var(--pseudo-hover)
+    @media (hover: hover)
+      &:hover
+        &::marker
+          color: var(--pseudo-hover)
 
   ul > li
     list-style-type: circle
@@ -72,8 +75,9 @@ beautify()
   a
     color: $theme-link-color
 
-    &:hover
-      text-decoration: underline
+    @media (hover: hover)
+      &:hover
+        text-decoration: underline
 
   img
     display: block
@@ -110,9 +114,10 @@ beautify()
         font-size: .95em
         transition: all .3s
 
-      &:hover
-        &:after
-          color: var(--pseudo-hover)
+      @media (hover: hover)
+        &:hover
+          &:after
+            color: var(--pseudo-hover)
 
     if !hexo-config('anchor.button.always_show')
       a.headerlink
@@ -168,7 +173,13 @@ beautify()
     .post-meta__tags
       transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out)
 
-      &:hover
+      @media (hover: hover)
+        &:hover
+          border-color: var(--accent-secondary)
+          background: var(--toy-aqua-soft)
+
+      // A tap cannot hover, so the press shows the same chip look.
+      &:active
         border-color: var(--accent-secondary)
         background: var(--toy-aqua-soft)
 
@@ -195,5 +206,6 @@ beautify()
           text-decoration: underline
           word-break: break-word
 
-          &:hover
-            text-decoration: none
+          @media (hover: hover)
+            &:hover
+              text-decoration: none

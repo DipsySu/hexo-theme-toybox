@@ -30,8 +30,9 @@ pixelIcon(icon, forced = CanvasText)
   box-shadow: var(--card-box-shadow)
   transition: all .3s
 
-  &:hover
-    box-shadow: var(--card-hover-box-shadow)
+  @media (hover: hover)
+    &:hover
+      box-shadow: var(--card-hover-box-shadow)
 
 .imgHover
   width: 100%
@@ -39,14 +40,16 @@ pixelIcon(icon, forced = CanvasText)
   transition: filter 375ms ease-in .2s, transform .6s
   object-fit: cover
 
-  &:hover
-    transform: scale(1.1)
+  @media (hover: hover)
+    &:hover
+      transform: scale(1.1)
 
 .postImgHover
-  &:hover
-    .cover
-      opacity: .8
-      transform: scale(1.1)
+  @media (hover: hover)
+    &:hover
+      .cover
+        opacity: .8
+        transform: scale(1.1)
 
   .cover
     transition: all .6s, filter 375ms ease-in .2s
