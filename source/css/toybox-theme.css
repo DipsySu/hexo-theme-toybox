@@ -16,6 +16,8 @@ body.toybox-theme #page-header #nav { position: relative; top: 0; left: 0; displ
 body.toybox-theme #page-header.fixed #nav { position: fixed; top: 0; left: 0; width: 100%; border-bottom: 1px solid var(--color-border); transition: border-color var(--motion-fast) var(--ease-out); }
 body.toybox-theme:not(.toybox-post) #page-header.fixed:not(.nav-fixed) #nav { border-bottom-color: transparent; }
 body.toybox-theme #page-header.fixed { padding-top: 128px; }
+/* Fragment jumps and focus scrolling stop below the pinned bar (article headings carry their own scroll-margin-top). */
+html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) { scroll-padding-top: 144px; }
 body.toybox-theme #page-header #blog-info { flex: 1 1 auto; min-width: 0; overflow: hidden; }
 body.toybox-theme .site-brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
 body.toybox-theme #nav #blog-info .site-icon { flex: 0 0 62px; width: 62px; height: 68px; object-fit: contain; image-rendering: pixelated; }
@@ -75,6 +77,8 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 .toybox-collection-view .toybox-collection-nav-link.is-active { color: var(--accent-primary); border-bottom-color: var(--accent-primary); }
 .toybox-collection-view .toybox-ledger { display: grid; grid-template-columns: 192px minmax(0, 1fr); gap: 32px; align-items: start; }
 .toybox-collection-view .toybox-collection-rail { position: sticky; top: 152px; min-width: 0; max-height: calc(100svh - 176px); overflow-y: auto; }
+/* Without the pinned bar (nav.fixed: false) the header scrolls away, so the rail sticks near the top instead. */
+.toybox-collection-view :where(#page-header:not(.fixed) ~ #content-inner) .toybox-collection-rail { top: 24px; max-height: calc(100svh - 48px); }
 .toybox-collection-view .toybox-rail-back { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 8px; color: var(--color-muted); font-size: 13px; }
 .toybox-collection-view .toybox-rail-list { margin: 0; padding: 0; list-style: none; border-left: 1px solid var(--color-border); }
 .toybox-collection-view .toybox-rail-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-left: -1px; padding: 8px 10px 8px calc(14px + var(--rail-depth, 0) * 14px); border-left: 3px solid transparent; color: var(--color-ink); font-size: 14px; transition: background-color 150ms, color 150ms; }
@@ -351,6 +355,7 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
   body.toybox-theme #page-header #nav { height: 88px; gap: 16px; }
   body.toybox-theme #page-header { min-height: 88px; }
   body.toybox-theme #page-header.fixed { padding-top: 88px; }
+  html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) { scroll-padding-top: 104px; }
   body.toybox-theme #nav .menus_items { display: none; }
   body.toybox-theme #nav #toggle-menu { display: block; }
   body.toybox-theme #nav #blog-info .site-icon { width: 48px; height: 52px; flex-basis: 48px; }
@@ -398,6 +403,7 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
    up to 87% of the height, so both scroll away with the page and the sticky panels move up. */
 @media (max-height: 500px) {
   body.toybox-theme #page-header.fixed #nav, body.toybox-post #page-header #nav { position: absolute; }
+  html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) { scroll-padding-top: auto; }
   body.toybox-post { --reader-top: 16px; }
   .toybox-reader-toolbar { position: static; }
   body.toybox-post #article-container :is(h1,h2,h3,h4,h5,h6) { scroll-margin-top: 24px; }

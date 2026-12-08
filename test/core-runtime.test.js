@@ -286,6 +286,18 @@ test('the theme pins the navigation from the first frame and keeps Butterfly nav
   for (const file of ['source/css/toybox-theme.css', 'source/css/paper-stage.css']) {
     assert.doesNotMatch(read(file), /\.nav-fixed[^{}]*\{[^}]*(position: fixed|padding-top)/, file)
   }
+
+  const css = read('source/css/toybox-theme.css')
+  // The last block for the query: the navigation one comes after the collection one.
+  const block = query => css.slice(css.lastIndexOf(`@media ${query} {`), css.indexOf('\n}', css.lastIndexOf(`@media ${query} {`)))
+  // The rail's 152px offset clears the pinned bar; with nav.fixed: false the header scrolls away. :where() keeps
+  // the rule as weak as the base one, so the narrow-screen static rail and the short-screen offset still win.
+  assert.match(css, /\.toybox-collection-view :where\(#page-header:not\(\.fixed\) ~ #content-inner\) \.toybox-collection-rail \{ top: 24px; max-height: calc\(100svh - 48px\); \}/)
+  // Fragment jumps (heading links, the skip link) and focus scrolling land below the pinned bar on non-article pages.
+  const padding = value => `html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) { scroll-padding-top: ${value}; }`
+  assert.ok(css.slice(0, css.indexOf('@media')).includes(padding('144px')), '128px bar')
+  assert.ok(block('(max-width: 900px)').includes(padding('104px')), '88px bar')
+  assert.ok(block('(max-height: 500px)').includes(padding('auto')), 'the bar scrolls away on short screens')
 })
 
 test('short viewports let the pinned bar and the reading toolbar scroll away', () => {
