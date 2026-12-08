@@ -3,18 +3,29 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const vm = require('node:vm')
+const pug = require('pug')
 const { classList, compile, loadHexo, read, section, settingsRuntime, storage } = require('./helpers')
 
 const head = read('layout/includes/head.pug')
 const defaultBlock = head.match(/^-\n((?: {2}.+\n)+)/m)[1]
 const bootstrapSource = head.match(/^script\.\n((?: {2}.*\n)+)/m)[1].replace(/^ {2}/gm, '')
+const themeColorTag = head.match(/^meta\(name='theme-color'.*\n/m)[0]
+// layout.pug's data-theme for <html>, set before it includes head.pug.
+const initialTheme = read('layout/includes/layout.pug').match(/^- var toyboxInitialTheme = (.+)$/m)[1]
 const THEME_COLOR = 'meta[name="theme-color"]'
 
 // The head's Pug variables as rendered for a configured default and skin.
 function rendered (configured, paper = false, locale = 'zh-CN') {
   const context = { theme: { toybox: { settings: { color_mode: { default: configured } } } }, toyboxPaper: paper, toybox_locale: () => locale }
+  context.toyboxInitialTheme = vm.runInNewContext(initialTheme, context)
   vm.runInNewContext(defaultBlock, context)
   return context
+}
+
+// The theme-color meta exactly as the server renders it, before any script runs.
+const renderThemeColor = pug.compile('-\n' + defaultBlock + themeColorTag)
+function serverThemeColor (configured, paper = false) {
+  return renderThemeColor(rendered(configured, paper)).match(/^<meta name="theme-color" content="([^"]*)"\/?>$/)[1]
 }
 
 // Each skin's --color-surface per resolved theme, read from its stylesheet.
@@ -36,7 +47,7 @@ function bootstrap ({ storage: seed = {}, prefersDark = false, configured = 'aut
   const attributes = {}
   const classes = classList(hideAside ? ['hide-aside'] : [])
   const pug = rendered(configured, paper, locale)
-  const meta = themeColorMeta(pug.toyboxSurface.light)
+  const meta = themeColorMeta(serverThemeColor(configured, paper))
   const root = { lang: 'en-GB', classList: classes, setAttribute (key, value) { attributes[key] = String(value) } }
   const context = { document: { documentElement: root, querySelector: selector => (selector === THEME_COLOR ? meta : null) } }
   context.window = context
@@ -56,7 +67,7 @@ function runBootstrap (options) {
 
 // head/config.pug passes the configured default through unnormalized.
 function runSettings ({ storage, prefersDark = false, configured = 'auto', paper = false }) {
-  const meta = themeColorMeta(rendered(configured, paper).toyboxSurface.light)
+  const meta = themeColorMeta(serverThemeColor(configured, paper))
   const runtime = settingsRuntime({ storage, prefersDark, defaultMode: configured, nodes: { [THEME_COLOR]: meta }, surface: SURFACES[paper ? 'paper' : 'cartridge'] })
   return { theme: runtime.attributes['data-theme'], mode: runtime.root.dataset.toyboxColorMode, themeColor: meta.content }
 }
@@ -102,6 +113,21 @@ test('pre-paint bootstrap sets lang from a saved locale exactly as toybox-settin
     assert.equal(root.lang, 'en-GB', JSON.stringify(options))
     assert.equal(attributes['data-toybox-locale'], undefined)
   }
+})
+
+test('without script, theme-color is the surface of the theme the server renders', () => {
+  // A dark configured default renders data-theme="dark"; auto starts light, as it cannot read the system theme.
+  for (const paper of [false, true]) {
+    const skin = SURFACES[paper ? 'paper' : 'cartridge']
+    for (const configured of ['auto', 'light', 'dark', 'bogus', undefined]) {
+      const theme = rendered(configured, paper).toyboxInitialTheme
+      assert.equal(theme, configured === 'dark' ? 'dark' : 'light')
+      assert.equal(serverThemeColor(configured, paper), skin[theme], `${configured} ${paper ? 'paper' : 'cartridge'}`)
+    }
+  }
+  // With script, the visitor's saved choice still wins over a dark default.
+  assert.equal(runBootstrap({ configured: 'dark', storage: { 'toybox-color-mode': 'light' } }).themeColor, SURFACES.cartridge.light)
+  assert.equal(runBootstrap({ configured: 'dark', paper: true, prefersDark: false, storage: { 'toybox-color-mode': 'auto' } }).themeColor, SURFACES.paper.light)
 })
 
 test('one theme-color meta follows the resolved theme and the live skin surface', () => {

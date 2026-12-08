@@ -22,7 +22,8 @@ meta(name='format-detection' content='telephone=no')
   // Browser UI colour per resolved theme: the skin's --color-surface (cartridge-tokens.css,
   // paper-stage.css), which toybox-settings.js re-reads from the live styles after load.
   var toyboxSurface = toyboxPaper ? { light: '#fffefa', dark: '#2d3835' } : { light: '#ffffff', dark: '#242a31' }
-meta(name='theme-color' content=toyboxSurface.light)
+//- Without script the theme layout.pug renders is the one on screen; the pre-paint script below re-resolves it.
+meta(name='theme-color' content=toyboxInitialTheme === 'dark' ? toyboxSurface.dark : toyboxSurface.light)
 script document.documentElement.classList.add('toybox-js')
 //- Pre-paint mirror of toybox-settings.js initialize()/applyColorMode()/applyLocale(), which still run later.
 //- A saved locale only sets lang here (the text is translated by the runtime); the saved aside
