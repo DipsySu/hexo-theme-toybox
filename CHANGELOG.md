@@ -16,9 +16,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - A switch for the A/B keys in the quick controls. B no longer jumps to the
   site root without a same-origin referrer, and the keys pause while the
   mobile contents are open.
-- Print styles: articles print with wrapped code and the light palette. Lazy
-  images are left to the browser: Chrome loads them and waits for them before
-  it lays out the pages.
+- Print styles: articles print with wrapped code, in the light palette on white
+  paper even from dark mode. Lazy images are left to the browser: Chrome loads
+  them and waits for them before it lays out the pages.
 
 ### Changed
 

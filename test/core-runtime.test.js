@@ -791,6 +791,12 @@ test('print styles drop the page furniture, wrap code and print dark mode in the
   assert.deepEqual(Object.keys(printedCode).sort(), Object.keys(darkCode).sort(), 'print resets every dark syntax colour')
   for (const name of Object.keys(printedCode)) assert.equal(printedCode[name], lightCode[name], name)
   assert.match(print, /\[data-theme='dark'\] body\.toybox-post #article-container a, [^{]*\{ color: var\(--accent-secondary-depth\); \}/)
+  // With backgrounds printed, the canvas fills the page margins in the colour of its color-scheme. The print rule
+  // repeats the screen rule's selector and comes after it in index.css; plain html would lose to it on specificity.
+  assert.match(tokens, /\nhtml\[data-theme='dark'\] \{ color-scheme: dark; \}/)
+  assert.ok(rules.some(rule => rule.selector === "html[data-theme='dark']" && rule.body.trim() === 'color-scheme: light;'), 'dark mode prints on a light canvas')
+  const bundle = read('source/css/index.styl')
+  assert.ok(bundle.indexOf("@import 'cartridge-tokens.css'") < bundle.indexOf("@import 'toybox-theme.css'"), 'the print rule follows the screen rule')
 
   // paper-stage.css loads after index.css, so its dark block outranks the reset above: the paper appearance (the
   // theme default) resets its own tokens, plus the paper ones that reset overrides (the shadows), in its print block.

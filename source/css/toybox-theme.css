@@ -522,6 +522,9 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
   [data-theme='dark'] body.toybox-theme { --color-desk: #f4f7fa; --color-surface: #ffffff; --color-surface-soft: #edf2f6; --color-surface-muted: #e5ebf0; --color-ink: #202633; --color-muted: #5e6b7c; --color-border: #d9e0e7; --color-border-strong: #aab7c4; --accent-primary: #ef4b43; --accent-primary-depth: #b93130; --accent-primary-ink: var(--accent-primary-depth); --accent-secondary: #16a6c8; --accent-secondary-depth: #08768f; --accent-secondary-ink: var(--accent-secondary-depth); --accent-warning: #ffc643; --accent-success: #51bd71; --toy-aqua-soft: #e5f5f9; --toy-yellow-soft: #fff3d4; --shadow-control: 0 2px 0 #c9d2db, inset 0 1px 0 #fff; --shadow-card: 0 3px 0 #d9dfe4, 0 10px 24px #293b5114; --shadow-panel: 0 16px 48px #20344824; }
   [data-theme='dark'] body.toybox-post #article-container .highlight { --reader-code-keyword: #a32954; --reader-code-string: #256640; --reader-code-number: #825910; --reader-code-builtin: #0a6a7e; --reader-code-title: #3555b5; --reader-code-var: #ad3b14; --reader-code-meta: #6f42c1; }
   [data-theme='dark'] body.toybox-post #article-container a, [data-theme='dark'] body.toybox-post #body-wrap #post-info #post-meta a { color: var(--accent-secondary-depth); }
+  /* The canvas follows color-scheme, and it fills the page margins when backgrounds are printed. This rule has the
+     selector of the dark one in cartridge-tokens.css and comes after it in index.css: plain html would lose to it. */
+  html[data-theme='dark'] { color-scheme: light; }
   /* Code wraps at the page edge instead of being cut off; line numbers and the code toolbar stay on screen. */
   body.toybox-theme #article-container :is(figure.highlight, figure.highlight > table, pre) { overflow: visible !important; }
   body.toybox-theme #article-container figure.highlight > :is(table, pre) { display: block !important; height: auto !important; }
