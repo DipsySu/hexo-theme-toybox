@@ -137,8 +137,9 @@ $code-block
 
   // Hold the post toolbar's 44px (toybox-theme.css) until main.js inserts it, so code blocks
   // do not jump down when theme scripts run late. Its own rule: older engines drop a whole
-  // selector list over :has(), and they simply skip this one.
-  if $highlight_enable && (hexo-config('highlight_copy') || hexo-config('highlight_lang') || hexo-config('highlight_shrink') != 'none')
+  // selector list over :has(), and they simply skip this one. Not with highlight_height_limit:
+  // main.js measures each block for it before inserting the toolbar, and the band would count.
+  if $highlight_enable && !hexo-config('highlight_height_limit') && (hexo-config('highlight_copy') || hexo-config('highlight_lang') || hexo-config('highlight_shrink') != 'none')
     .toybox-js body.toybox-post & figure.highlight:not(:has(> .highlight-tools))::before
       display: block
       box-sizing: border-box

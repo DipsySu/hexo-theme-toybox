@@ -39,3 +39,12 @@ test('no space is held when the toolbar is off or Prism draws the code', () => {
   assert.match(codeCss({ highlight_copy: false, highlight_lang: false, highlight_shrink: false }), RESERVE)
   assert.doesNotMatch(codeCss({}, { highlight: false, prismjs: true }), RESERVE)
 })
+
+test('no space is held with highlight_height_limit, whose measure runs before the toolbar exists', () => {
+  // main.js compares figure.offsetHeight with the limit before inserting the toolbar: a held
+  // band would count as code and clamp blocks that fit.
+  const limited = codeCss({ highlight_height_limit: 200 })
+  assert.doesNotMatch(limited, RESERVE)
+  assert.match(limited, /height:200px/)
+  assert.match(codeCss({ highlight_height_limit: false }), RESERVE)
+})
