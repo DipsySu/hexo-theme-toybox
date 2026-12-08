@@ -7,7 +7,7 @@ const ANIM = 'source/js/pixel-anim-toggle.js'
 
 // A rack of `count` cartridges laid out like home-toybox.css at <=1180px: 12px track padding, 18px gaps,
 // 200px cartridges and one 290px selection. Layout follows the classes, without transitions.
-function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () => 0, scrollend = false } = {}) {
+function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () => 0, scrollend = false, lightsWidth = 0 } = {}) {
   const time = clock()
   const scrolls = []
   const cards = Array.from({ length: count }, (_, index) => {
@@ -36,12 +36,14 @@ function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () =
     scrollTo ({ left, behavior }) { scrolls.push({ left, behavior }); this.scrollLeft = left }
   })
   Object.defineProperty(viewport, 'scrollWidth', { get: () => Math.max(viewportWidth, cards.reduce((sum, card) => sum + width(card) + 18, 24 - 18)) })
-  const buttons = Array.from({ length: count }, () => eventTarget({ classList: classList(), setAttribute () {} }))
+  // Lights are 44px slots after 3px of padding; `lightsWidth` narrower than them all makes the lights scroll.
+  const buttons = Array.from({ length: count }, (_, index) => eventTarget({ classList: classList(), setAttribute () {}, offsetLeft: 3 + index * 44, offsetWidth: 44 }))
+  const lights = lightsWidth ? { clientWidth: lightsWidth, scrollWidth: 6 + count * 44, scrollLeft: 0 } : null
   const previous = eventTarget({})
   const next = eventTarget({})
   const deck = {
     isConnected: true,
-    querySelector: selector => ({ '[data-toybox-direction="previous"]': previous, '[data-toybox-direction="next"]': next })[selector] || null,
+    querySelector: selector => ({ '[data-toybox-direction="previous"]': previous, '[data-toybox-direction="next"]': next, '.toybox-selector-lights': lights })[selector] || null,
     querySelectorAll: () => buttons
   }
   const document = eventTarget({ querySelectorAll: () => [] })
@@ -59,7 +61,7 @@ function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () =
   scrolls.length = 0
   const featured = () => cards.findIndex(card => card.classList.contains('toybox-featured'))
   const key = (key, extra = {}) => document.emit('keydown', { key, preventDefault () {}, ...extra })
-  return { cards, buttons, viewport, scrolls, time, document, window, previous, next, featured, key, context, midway }
+  return { cards, buttons, lights, viewport, scrolls, time, document, window, previous, next, featured, key, context, midway }
 }
 
 test('rapid rack input is never dropped while a switch is still settling', () => {
@@ -278,4 +280,38 @@ test('enlarged system text squeezes the featured excerpt before the open button'
   assert.match(css, /#recent-posts \.toybox-featured \.content \{ display: -webkit-box; flex-shrink: 1; min-height: 0;/)
   assert.match(css, /body\.toybox-home \.toybox-open-button \{ display: none; flex-shrink: 0; margin-top: auto; \}/)
   assert.doesNotMatch(css, /text-size-adjust/)
+})
+
+test('a page of many cartridges keeps the current light in view and numbers slots past nine', () => {
+  const shelf = rack({ count: 10, lightsWidth: 200 })
+  shelf.buttons[7].emit('click')
+  shelf.time.frame()
+  // Slot 8 ends at 3 + 8 * 44 = 355px; the 200px lights scroll it to their right edge.
+  assert.equal(shelf.lights.scrollLeft, 155)
+  shelf.previous.emit('click')
+  shelf.time.frame()
+  assert.equal(shelf.lights.scrollLeft, 155, 'slot 7 is already in view')
+  shelf.buttons[1].emit('click')
+  shelf.time.frame()
+  assert.equal(shelf.lights.scrollLeft, 47)
+  const css = read('source/css/home-toybox.css')
+  assert.match(css, /\.toybox-selector-lights \{ position: relative; min-width: 0; overflow-x: auto; scrollbar-width: none;/)
+  assert.match(css, /\.toybox-selector-lights \.toybox-slot:focus-visible \{ outline-offset: -3px; \}/)
+  assert.match(css, /counter-reset: toybox-slot; \}/)
+  assert.match(css, /content: counter\(toybox-slot, decimal-leading-zero\) \/ '';/)
+  assert.doesNotMatch(css, /attr\(data-toybox-number\)/)
+})
+
+test('cartridges keep a usable width on long pages and short pages sit centred', () => {
+  const css = read('source/css/home-toybox.css')
+  assert.match(css, /flex: 1 1 0; min-width: 150px;/)
+  assert.match(css, /\.toybox-featured \{[^}]*flex-grow: 1\.45; min-width: 210px;/)
+  assert.match(css, /height var\(--motion-slow\) var\(--ease-out\), min-width var\(--motion-slow\) var\(--ease-out\), box-shadow/)
+  const tablet = css.slice(css.indexOf('@media (max-width: 1180px) {'))
+  assert.match(tablet, /\.toybox-card-track \{ --rack-height: 550px; gap: 18px; justify-content: safe center; \}/)
+  assert.match(tablet, /\.toybox-featured \{ flex-basis: 290px; flex-grow: 0; \}/)
+  const tilt = read('source/css/cartridge-tilt.css')
+  const list = tilt.match(/#recent-posts \.recent-post-item \{\s*transition: ([^;]+);/)[1].split(', ')
+  const durations = tilt.match(/\.is-tilting \{[^}]*transition-duration: ([^;]+);/)[1].split(', ')
+  assert.equal(durations.length, list.length)
 })

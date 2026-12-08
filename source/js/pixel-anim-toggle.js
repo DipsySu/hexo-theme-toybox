@@ -198,6 +198,8 @@
     var nextButton = deck.querySelector('[data-toybox-direction="next"]')
     var counter = deck.querySelector('.toybox-deck-counter')
     var numberButtons = Array.prototype.slice.call(deck.querySelectorAll('[data-toybox-index]'))
+    var lights = deck.querySelector('.toybox-selector-lights')
+    var lightFrame = 0
     var currentIndex = 0
     var switchTimer = 0
     var lastKeyStep = 0
@@ -222,6 +224,17 @@
         button.classList.toggle('is-current', current)
         button.setAttribute('aria-pressed', current ? 'true' : 'false')
       })
+    }
+
+    // With more cartridges than lights fit, the lights scroll: keep the current one in view.
+    function revealLight() {
+      lightFrame = 0
+      var button = numberButtons[currentIndex]
+      if (!lights || !button || lights.scrollWidth <= lights.clientWidth) return
+      var start = button.offsetLeft
+      var end = start + button.offsetWidth
+      if (start < lights.scrollLeft) lights.scrollLeft = start
+      else if (end > lights.scrollLeft + lights.clientWidth) lights.scrollLeft = end - lights.clientWidth
     }
 
     function updateSlideState() {
@@ -290,6 +303,7 @@
       setCartridgeCardMode(previousCard, false, cards.length)
       setCartridgeCardMode(selectedCard, true, cards.length)
       updateCounter()
+      if (!lightFrame) lightFrame = window.requestAnimationFrame(revealLight)
       bindToyboxText(stage, 'home.currentArticle', { title: ((selectedCard.querySelector('.article-title') || {}).textContent || '').trim() }, 'aria-label')
 
       scrollRack(restingLeft(currentIndex, geometry, view), view, scrollBehavior)
@@ -447,6 +461,7 @@
       window.clearTimeout(switchTimer)
       window.clearTimeout(scrollIdleTimer)
       if (frame) window.cancelAnimationFrame(frame)
+      if (lightFrame) window.cancelAnimationFrame(lightFrame)
       toyboxCarouselCleanup = null
     }
   }

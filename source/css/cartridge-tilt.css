@@ -4,7 +4,7 @@
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   /* Every cartridge can settle back from a tilt; one at rest has no transform and no 3D context. */
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item {
-    transition: transform var(--motion-slow) var(--ease-out), flex-grow var(--motion-slow) var(--ease-out), flex-basis var(--motion-slow) var(--ease-out), height var(--motion-slow) var(--ease-out), box-shadow var(--motion-fast);
+    transition: transform var(--motion-slow) var(--ease-out), flex-grow var(--motion-slow) var(--ease-out), flex-basis var(--motion-slow) var(--ease-out), height var(--motion-slow) var(--ease-out), min-width var(--motion-slow) var(--ease-out), box-shadow var(--motion-fast);
   }
   /* Kept while a cartridge tilts and settles, so the cover sinks back smoothly; the script drops it after. */
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item.toybox-tilt-ready {
@@ -16,7 +16,7 @@
     --cartridge-cast: #1d2c3c3d;
     z-index: 3;
     transform: perspective(1000px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(-2px);
-    transition-duration: var(--motion-press), var(--motion-slow), var(--motion-slow), var(--motion-slow), var(--motion-fast);
+    transition-duration: var(--motion-press), var(--motion-slow), var(--motion-slow), var(--motion-slow), var(--motion-slow), var(--motion-fast);
     will-change: transform;
   }
   body.toybox-home:not(.toybox-paper) .toybox-tilt-ready .post_cover {
