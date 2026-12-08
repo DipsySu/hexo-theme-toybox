@@ -496,6 +496,10 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
    up to 87% of the height, so both scroll away with the page and the sticky panels move up. */
 @media (max-height: 500px) {
   body.toybox-theme #page-header.fixed #nav, body.toybox-post #page-header #nav { position: absolute; }
+  /* Placed in the header, the bar starts inside #body-wrap's safe-area padding. It reaches back over that padding
+     to the screen edges, so the insets on its brand and menus move them in once, as on the pinned bar. Engines
+     without env() drop both declarations and keep the full-width bar. */
+  body.toybox-theme #page-header.fixed #nav, body.toybox-post #page-header #nav { left: calc(0px - env(safe-area-inset-left)); width: calc(100% + env(safe-area-inset-left) + env(safe-area-inset-right)); }
   html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) { scroll-padding-top: auto; }
   /* The skip targets stop 16px down, as articles do: the first rule serves engines without :has(), the others
      replace the zero above. */
