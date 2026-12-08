@@ -1,4 +1,8 @@
 - const coverVal = page.cover_type === 'img' ? toybox_cover(page) : theme.avatar.img
-.social-share(data-image=url_for(coverVal) data-sites= theme.sharejs.sites)
+//- Weibo and QQ fetch the share image themselves, so it needs the site's absolute URL.
+.social-share(data-image=full_url_for(coverVal) data-sites= theme.sharejs.sites)
 link(rel='stylesheet' href=toybox_asset(theme.asset.sharejs_css) media="print" onload="this.media='all'")
-script(src=toybox_asset(theme.asset.sharejs) defer)
+//- async, not defer: DOMContentLoaded (and all theme start-up) would wait for the CDN.
+//- Arriving after DOMContentLoaded, share.js would wait for window load (busuanzi, images)
+//- to build the buttons, so build them when it runs; its own call skips built ones.
+script(async src=toybox_asset(theme.asset.sharejs) onload="window.socialShare && socialShare('.social-share')")

@@ -131,24 +131,23 @@ test('lightbox degrades to plain image links when Fancybox cannot load', async (
   assert.equal(disabled.appended.length, 0)
 })
 
-test('lazyload fallback shows real sources and stands in for later update() calls', () => {
-  const images = []
-  const makeImage = src => {
-    const img = { dataset: { lazySrc: src }, src: 'data:image/gif;base64,', removeAttribute(name) { if (name === 'data-lazy-src') delete this.dataset.lazySrc } }
-    images.push(img)
-    return img
-  }
-  const { btf, context } = createUtils()
-  context.document.querySelectorAll = () => images.filter(img => img.dataset.lazySrc)
-  makeImage('/cover.png')
-  btf.lazyloadFallback()
-  assert.equal(images[0].src, '/cover.png')
-  assert.equal(images[0].loading, 'lazy')
-  assert.equal(images[0].dataset.lazySrc, undefined)
+test('images rely on native lazy loading: no lazy-load script, options, fallback or blur ship', () => {
+  assert.equal(createUtils().btf.lazyloadFallback, undefined)
+  assert.doesNotMatch(read('source/js/main.js'), /lazyLoadOptions|LazyLoad::Initialized|islazyload/)
+  assert.doesNotMatch(read('layout/includes/head/config.pug'), /islazyload/)
+  assert.doesNotMatch(read('source/css/_global/index.styl'), /data-lazy-src/)
+  assert.doesNotMatch(read('_config.yml'), /vanilla-lazyload/)
+})
 
-  makeImage('/later.png')
-  context.lazyLoadInstance.update()
-  assert.equal(images[1].src, '/later.png')
+test('the lightbox still opens the full image for pages cached with data-lazy-src', () => {
+  const lightbox = { css: 'https://cdn.example/fancybox.css', js: 'https://cdn.example/fancybox.js' }
+  const { btf, element } = createUtils({ GLOBAL_CONFIG: { lightbox } })
+  const [cached, current] = lightboxImages(element, 2)
+  delete current.dataset.lazySrc
+  current.src = '/img/current.png'
+  btf.loadLightbox([cached, current])
+  assert.equal(cached.parentNode.attributes.href, '/img/0.png')
+  assert.equal(current.parentNode.attributes.href, '/img/current.png')
 })
 
 test('contents and anchors tolerate pages that enable the TOC without rendering #card-toc', () => {
@@ -254,25 +253,85 @@ test('theme scripts load in dependency order, third-party scripts never block in
   const render = compile('layout/includes/additional-js.pug')
   const page = home => render({
     theme: {
-      asset: { utils: '/js/utils.js', main: '/js/main.js', lazyload: 'https://cdn.example/lazyload.js', busuanzi: '//busuanzi.example/b.js' },
+      asset: { utils: '/js/utils.js', main: '/js/main.js', busuanzi: '//busuanzi.example/b.js' },
       lazyload: { enable: true },
       busuanzi: {},
       local_search: { enable: false }
     },
     toybox_asset: value => value,
     is_home: () => home,
+    is_post: () => !home,
     toyboxCollectionView: false
   })
 
   const homeHtml = page(true)
   const postHtml = page(false)
-  assert.match(homeHtml, /<script async(="async")? src="https:\/\/cdn\.example\/lazyload\.js" onerror="btf\.lazyloadFallback\(\)"><\/script>/)
+  // The article share widget is included by post.pug, after the article.
+  const shareHtml = compile('layout/includes/third-party/share/share-js.pug')({
+    page: {},
+    theme: { avatar: { img: '/img/avatar.png' }, sharejs: { sites: 'qq' }, asset: { sharejs_css: 'https://cdn.example/share.css', sharejs: 'https://cdn.example/share.js' } },
+    full_url_for: value => 'https://example.com' + value,
+    toybox_asset: value => value
+  })
+  const shareScript = shareHtml.match(/<script async(?:="async")? src="https:\/\/cdn\.example\/share\.js" onload="([^"]*)"><\/script>/)
+  assert.ok(shareScript, shareHtml)
+  // Run late, share.js would wait for window load: the buttons are built as soon as it runs.
+  const onload = shareScript[1].replace(/&amp;/g, '&')
+  const built = []
+  const loaded = { socialShare: selector => built.push(selector) }
+  loaded.window = loaded
+  vm.runInNewContext(onload, loaded)
+  assert.deepEqual(built, ['.social-share'])
+  // A share script that failed to define socialShare leaves the page alone.
+  const failed = {}
+  failed.window = failed
+  assert.doesNotThrow(() => vm.runInNewContext(onload, failed))
   // Settings before the reading save, the save before the sprites, the sprites before the controls.
-  assert.match(homeHtml, /\/js\/utils\.js[\s\S]*\/js\/main\.js[\s\S]*lazyload\.js[\s\S]*toybox-settings\.js[\s\S]*toybox-save\.js[\s\S]*pixel-particles\.js[\s\S]*pixel-anim-toggle\.js/)
+  assert.match(homeHtml, /\/js\/utils\.js[\s\S]*\/js\/main\.js[\s\S]*toybox-settings\.js[\s\S]*toybox-save\.js[\s\S]*pixel-particles\.js[\s\S]*pixel-anim-toggle\.js/)
   assert.match(homeHtml, /\/js\/cartridge-tilt\.js/)
   assert.doesNotMatch(postHtml, /cartridge-tilt/)
-  for (const html of [homeHtml, postHtml]) {
-    assert.doesNotMatch(html, /fancybox|pixel-sprite-assets|typed|subtitle/i)
-    assert.equal((html.match(/<script src="https:/g) || []).length, 0)
+  for (const html of [homeHtml, postHtml, shareHtml]) {
+    assert.doesNotMatch(html, /fancybox|lazyload|pixel-sprite-assets|typed|subtitle/i)
+    // DOMContentLoaded, where theme init runs, waits for sync and defer scripts: no CDN script may be either.
+    const external = html.match(/<script\b[^>]*\ssrc="(?:https?:)?\/\/[^>]*>/g) || []
+    external.forEach(tag => assert.match(tag, /\sasync\b/, tag))
+    assert.doesNotMatch(html, /\sdefer\b/)
   }
+})
+
+test('busuanzi loads only on articles that show page views, and a missing count stops spinning', () => {
+  const locals = (post, busuanzi) => ({
+    theme: { asset: { utils: '/js/utils.js', main: '/js/main.js', busuanzi: '//busuanzi.example/b.js' }, busuanzi, local_search: { enable: false } },
+    toybox_asset: value => value,
+    is_home: () => !post,
+    is_post: () => post,
+    toyboxCollectionView: false
+  })
+  const scripts = compile('layout/includes/additional-js.pug')
+  const preconnect = compile('layout/includes/head/preconnect.pug')
+  const all = { site_uv: true, site_pv: true, page_pv: true }
+  // No template renders the site counters, so they no longer pull busuanzi into every page.
+  for (const options of [locals(false, all), locals(true, { site_uv: true, site_pv: true })]) {
+    assert.doesNotMatch(scripts(options), /busuanzi|toyboxPagePvFallback/)
+    assert.doesNotMatch(preconnect(options), /busuanzi/)
+  }
+  assert.match(preconnect(locals(true, all)), /<link rel="preconnect" href="https:\/\/busuanzi\.ibruce\.info"\/?>/)
+  const post = scripts(locals(true, all))
+  assert.match(post, /<script async(="async")? src="\/\/busuanzi\.example\/b\.js" onerror="toyboxPagePvFallback\(\)"><\/script>/)
+
+  // The JSONP may never call back: '--' after 8s or on error, but never over a count that arrived.
+  const fallback = post.split('<script>').map(part => part.split('</script>')[0]).find(code => code.includes('function toyboxPagePvFallback'))
+  const value = { textContent: '' }
+  const timers = []
+  const context = { document: { getElementById: id => id === 'busuanzi_value_page_pv' ? value : null }, setTimeout: (callback, delay) => timers.push({ callback, delay }) }
+  vm.runInNewContext(fallback, context)
+  assert.deepEqual(timers.map(timer => timer.delay), [8000])
+  assert.equal(value.textContent, '')
+  timers[0].callback()
+  assert.equal(value.textContent, '--')
+  value.textContent = '1024'
+  context.toyboxPagePvFallback()
+  assert.equal(value.textContent, '1024')
+  context.document.getElementById = () => null
+  assert.doesNotThrow(() => context.toyboxPagePvFallback())
 })

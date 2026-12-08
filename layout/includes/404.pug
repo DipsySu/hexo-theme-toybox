@@ -1,9 +1,11 @@
 - var top_img_404 = theme.error_404.background || theme.error_img.post_page || theme.default_top_img
+//- The bundled image is a 48px pixel avatar; a site's own picture keeps the normal cover fit.
+- var is_pixel_art = /(^|\/)avatar-pixel\.png$/.test(top_img_404)
 
 #error-wrap
   .error-content
     .error-img
-      img(src=url_for(top_img_404) alt='Page not found')
+      img(src=url_for(top_img_404) alt='Page not found' class=is_pixel_art ? 'is-pixel-art' : false data-no-lazy)
     .error-info
       h1.error_title= '404'
       .error_subtitle= theme.error_404.subtitle || _p('error404')

@@ -58,4 +58,5 @@ page replacement, reading state, and optional decoration; it does not assemble
 the initial layout. Cover assignment happens during generation (the
 `toybox_cover` helper) and is shared by home, archives, article headers,
 recommendations, and social previews (`og:image`, `twitter:image`, share image).
-The visible home stage covers load with the page; other theme images stay lazy.
+The first two home stage covers load with the page (the first at high priority);
+the other covers and theme images use native lazy loading.

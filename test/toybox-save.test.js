@@ -59,8 +59,7 @@ function createRuntime(options = {}) {
   const posts = { querySelector: selector => (selector === '.toybox-resume' ? view.home.mount : null) }
   const title = { textContent: '  <b>Hello</b>\n World ' }
   const cover = createElement()
-  cover.setAttribute('src', 'data:image/gif;base64,placeholder')
-  cover.setAttribute('data-lazy-src', '/blog/img/cover.webp')
+  for (const [name, value] of Object.entries(options.coverAttributes || { src: '/blog/img/cover.webp' })) cover.setAttribute(name, value)
   const article = {
     isConnected: true,
     scrollHeight: 3000,
@@ -141,6 +140,13 @@ test('loading the runtime twice keeps one API', () => {
   vm.runInContext(saveSource, runtime.context)
   assert.equal(runtime.context.ToyboxSave, runtime.api)
   assert.deepEqual(Object.keys(runtime.api).sort(), ['refresh', 'update'])
+})
+
+test('an article page cached with a data-lazy-src sleeve still saves the real cover', () => {
+  const runtime = createRuntime({ pathname: '/blog/posts/b/', coverAttributes: { src: 'data:image/gif;base64,placeholder', 'data-lazy-src': '/blog/img/cover.webp' } })
+  runtime.update(30)
+  runtime.fire('pagehide')
+  assert.equal(runtime.save().cover, '/blog/img/cover.webp')
 })
 
 test('rejects unsafe or corrupt saves and renders the title as plain text', () => {

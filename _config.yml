@@ -139,11 +139,11 @@ wordcount:
 fancybox: true
 photofigcaption: false
 
+# Native loading="lazy" for images without their own loading or data-no-lazy;
+# field: site (whole pages) or post (article content only).
 lazyload:
   enable: true
   field: site
-  placeholder:
-  blur: true
 
 readmode: true
 display_mode: light
@@ -176,7 +176,7 @@ toybox:
       - src: /img/home-toybox/card-aqua-scene.jpg
       - src: /img/home-toybox/card-yellow-scene.jpg
       - src: /img/home-toybox/card-coral-scene.jpg
-      - src: /img/home-toybox/card-mint-wing-scene.png
+      - src: /img/home-toybox/card-mint-wing-scene.jpg
   settings:
     enable: true
     color_mode:
@@ -192,7 +192,6 @@ asset:
   utils: /js/utils.js
   main: /js/main.js
   local_search: /js/search/local-search.js
-  lazyload: https://cdn.jsdelivr.net/npm/vanilla-lazyload@17.8.3/dist/lazyload.iife.min.js
   fancybox_css: https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0.17/dist/fancybox/fancybox.css
   fancybox: https://cdn.jsdelivr.net/npm/@fancyapps/ui@5.0.17/dist/fancybox/fancybox.umd.js
   sharejs_css: https://cdn.jsdelivr.net/npm/butterfly-extsrc@1.1.3/sharejs/dist/css/share.min.css

@@ -29,8 +29,22 @@ if hexo-config('error_404.enable')
             height: 45%
 
           img
-            @extend .imgHover
+            width: 100%
+            height: 100%
             background-color: $theme-color
+            object-fit: cover
+            transition: transform var(--motion-base) var(--ease-out)
+
+            // The bundled 48px pixel avatar: show all of it, with crisp pixels when it is
+            // scaled up. A site's own picture keeps the cover fit and smooth scaling.
+            &.is-pixel-art
+              background: transparent
+              object-fit: contain
+              image-rendering: pixelated
+
+            @media (hover: hover)
+              &:hover
+                transform: scale(1.04)
 
         .error-info
           display: inline-flex

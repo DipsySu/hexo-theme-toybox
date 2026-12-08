@@ -1,3 +1,4 @@
 link(rel='preconnect' href='https://cdn.jsdelivr.net')
-if theme.busuanzi.site_uv || theme.busuanzi.site_pv || theme.busuanzi.page_pv
+//- Same condition as the busuanzi script in additional-js.pug.
+if theme.busuanzi.page_pv && is_post()
   link(rel='preconnect' href='https://busuanzi.ibruce.info')

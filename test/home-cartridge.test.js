@@ -53,14 +53,15 @@ test('home selection decorations do not leak into other post lists', () => {
   assert.match(html, /class="article-title"/)
 })
 
-test('the visible home stage loads its covers with the page and only the first is high priority', () => {
+test('the first two home covers load with the page and only the first is high priority', () => {
   const covers = numbered(6).match(/<img class="post-bg"[^>]*>/g)
   assert.equal(covers.length, 6)
   assert.match(covers[0], /loading="eager" fetchpriority="high"/)
   assert.doesNotMatch(covers[0], /decoding=/)
-  covers.slice(1, 5).forEach(cover => assert.match(cover, /loading="eager" decoding="async"/))
+  assert.match(covers[1], /loading="eager" decoding="async"/)
   covers.slice(1).forEach(cover => assert.doesNotMatch(cover, /fetchpriority/))
-  assert.match(covers[5], /loading="lazy" decoding="async"/)
+  // Off-screen on phones; a desktop still fetches the visible ones at once.
+  covers.slice(2).forEach(cover => assert.match(cover, /loading="lazy" decoding="async"/))
   numbered(2, { home: false }).match(/<img class="post-bg"[^>]*>/g).forEach(cover => {
     assert.match(cover, /loading="lazy" decoding="async"/)
     assert.doesNotMatch(cover, /fetchpriority/)

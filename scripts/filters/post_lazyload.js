@@ -1,21 +1,24 @@
-/** Apply the configured lazy-loading attributes to article images. */
+/** Give article images the browser's native lazy loading. */
 
 'use strict'
 
-const urlFor = require('hexo-util').url_for.bind(hexo)
-
 // One whole <img> tag, including quoted attributes that contain ">".
 const IMAGE_TAG = /<img\b(?:"[^"]*"|'[^']*'|[^"'<>])*>/ig
-// The tag up to its real src attribute, never a "src=" inside a quoted value.
-const IMAGE_SRC = /^(<img\b(?:"[^"]*"|'[^']*'|[^"'<>])*?\ssrc\s*=)/i
-// Images that already choose native loading, or opt out, keep their src.
+// Images that already choose native loading, or opt out, are left as they are.
 const OPT_OUT = /\s(?:loading\s*=|data-no-lazy(?=[\s=/>]))/i
+// Only images with a real source: one that a script fills in later should load at once.
+const HAS_SRC = /\ssrc\s*=/i
+const HAS_DECODING = /\sdecoding\s*=/i
 
+// The src stays in place, so images show even when no script runs; the browser
+// defers the off-screen ones itself.
 function lazyload (htmlContent) {
-  const bg = hexo.theme.config.lazyload.placeholder ? urlFor(hexo.theme.config.lazyload.placeholder) : 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'
   return htmlContent.replace(IMAGE_TAG, tag => {
-    if (OPT_OUT.test(tag.replace(/"[^"]*"|'[^']*'/g, '""'))) return tag
-    return tag.replace(IMAGE_SRC, `$1 "${bg}" data-lazy-src=`)
+    // Match attribute names only, never text inside quoted values.
+    const names = tag.replace(/"[^"]*"|'[^']*'/g, '""')
+    if (OPT_OUT.test(names) || !HAS_SRC.test(names)) return tag
+    const attributes = HAS_DECODING.test(names) ? ' loading="lazy"' : ' loading="lazy" decoding="async"'
+    return tag.slice(0, 4) + attributes + tag.slice(4)
   })
 }
 
