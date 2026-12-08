@@ -580,6 +580,9 @@
         if (parsed.title) document.title = parsed.title
         window.scrollTo({ top: previousScrollTop, left: 0, behavior: 'auto' })
         enhancePixelUi()
+        // The fetched cards carry server-rendered dates; convert them as the first page's were.
+        var relativeDate = window.GLOBAL_CONFIG && window.GLOBAL_CONFIG.relativeDate
+        if (relativeDate && relativeDate.homepage && window.btf && typeof window.btf.relativeDate === 'function') window.btf.relativeDate(importedPosts)
         if (window.lazyLoadInstance) window.lazyLoadInstance.update()
         var focusSelector = trigger.tagName === 'SELECT' ? '#toybox-page-select' : trigger.classList.contains('prev') ? '.toybox-page-step.prev' : '.toybox-page-step.next'
         var focusTarget = importedPosts.querySelector(focusSelector) || importedPosts.querySelector('#toybox-page-select')

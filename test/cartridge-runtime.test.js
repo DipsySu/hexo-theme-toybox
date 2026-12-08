@@ -139,6 +139,18 @@ test('leaving waits exactly as long as the rack transition before the next page 
   assert.deepEqual(page.assigned, ['https://example.test/page/3/'])
 })
 
+test('AJAX pagination converts the new cards\' relative dates once they are in', async () => {
+  for (const homepage of [true, false]) {
+    const page = flipPage({ homepage, fetch: () => Promise.resolve({ ok: true, text: () => Promise.resolve('<main></main>') }) })
+    page.click()
+    page.timers[0].fn()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(page.recentPosts.replacedWith, page.imported)
+    assert.deepEqual(page.dated, homepage ? [page.imported] : [])
+    assert.deepEqual(page.assigned, [])
+  }
+})
+
 test('fallback artwork stays consistent across views and leaves explicit covers alone', () => {
   const { helpers: { toybox_cover: helper }, filters: { before_generate: reset } } = loadHexo('scripts/helpers/cartridge-cover.js')
   const posts = ['a', 'b', 'c'].map(path => ({ path, cover: 'old', toybox_cover_source: 'fallback' }))
