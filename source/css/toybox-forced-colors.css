@@ -2,10 +2,12 @@
    told apart only by colour or background gets a system-colour shape here. Selectors outrank the home and
    paper skin rules, and !important keeps the system colours ahead of later skin declarations. */
 @media (forced-colors: active) {
-  /* Transparent bars turn into visible lines in this mode, so resting items paint theirs Canvas. */
+  /* Transparent bars turn into visible lines in this mode, so resting items paint theirs Canvas. The deck
+     arrows draw their key on the inner icon, so their own transparent frame goes too. */
   body.toybox-theme #nav .menus_item > .site-page,
   .toybox-collection-view .toybox-collection-nav-link,
-  body.toybox-post #card-toc .toc-link { border-color: Canvas !important; }
+  body.toybox-post #card-toc .toc-link,
+  body.toybox-theme .toybox-deck-controls [data-toybox-direction] { border-color: Canvas !important; }
   /* Current items: a Highlight bar plus an underline, which does not rely on colour at all. */
   body.toybox-theme #nav .menus_item > .site-page.pixel-active,
   body.toybox-theme #sidebar-menus .site-page.pixel-active,

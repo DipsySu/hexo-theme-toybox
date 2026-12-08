@@ -22,7 +22,7 @@ test('Stylus pixel icons take a system text colour in forced colours', () => {
 test('forced colours keep current and pressed states visible without relying on colour', () => {
   // Transparent bars would turn visible, so resting items paint them Canvas.
   const resting = selectorsOf('border-color: Canvas !important; }')
-  for (const selector of ['#nav .menus_item > .site-page', '.toybox-collection-nav-link', '#card-toc .toc-link']) assert.ok(resting.includes(selector), selector)
+  for (const selector of ['#nav .menus_item > .site-page', '.toybox-collection-nav-link', '#card-toc .toc-link', '.toybox-deck-controls [data-toybox-direction]']) assert.ok(resting.includes(selector), selector)
   assert.match(forced, /\(min-width: 901px\) \{\n\s+\.toybox-collection-view \.toybox-rail-link:not\(\.is-current\) \{ border-left-color: Canvas !important; \}/)
 
   const current = selectorsOf('border-color: Highlight !important; text-decoration: underline 2px;')
