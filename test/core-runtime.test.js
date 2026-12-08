@@ -15,8 +15,10 @@ function createUtils(globals = {}) {
     tagName: tagName.toUpperCase(),
     attributes: {},
     children: [],
+    classList: classList(),
     // href reflects like the DOM property the lightbox fallback reads.
     setAttribute(name, value) { this.attributes[name] = value; if (name === 'href') this.href = value },
+    removeAttribute(name) { delete this.attributes[name] },
     appendChild(child) { this.children.push(child); child.parentNode = this },
     remove() { this.removed = true }
   })
@@ -129,15 +131,20 @@ test('an image clicked while Fancybox is loading opens in the lightbox once it i
   page.fire('click', first, { metaKey: true })
   assert.equal(page.prevented(), 0, 'modified clicks keep their browser behaviour')
   assert.deepEqual(page.appended, [])
+  const busy = link => [link.classList.contains('is-loading'), link.attributes['aria-busy']]
   page.fire('click', first)
+  assert.deepEqual(busy(first), [true, 'true'], 'a held click shows at once that it was taken')
   page.fire('click', second)
   assert.equal(page.prevented(), 2, 'an early click does not leave the article')
   assert.deepEqual(page.appended.map(ele => ele.tagName), ['LINK', 'SCRIPT'], 'a click is intent too')
+  assert.deepEqual(busy(first), [false, undefined], 'only the latest held click looks busy')
+  assert.deepEqual(busy(second), [true, 'true'])
 
   page.load()
   await page.settle()
   assert.deepEqual(page.opened, ['second'], 'only the latest held click is replayed into Fancybox')
-  page.timers.advance(5000)
+  assert.deepEqual(busy(second), [false, undefined])
+  page.timers.advance(10000)
   assert.deepEqual(page.assigned, [], 'the fallback timer is cleared')
 
   page.fire('click', first)
@@ -159,13 +166,19 @@ test('lightbox opens the full-size image when Fancybox fails or is slow, and ret
   slow.btf.loadLightbox(slow.images)
   slow.links()[0].click = () => slow.opened.push('late')
   slow.fire('click', slow.links()[0])
-  slow.timers.advance(2999)
-  assert.deepEqual(slow.assigned, [])
+  slow.timers.advance(7999)
+  assert.deepEqual(slow.assigned, [], 'a slow but working CDN, shown as busy, gets time to finish')
   slow.timers.advance(1)
   assert.deepEqual(slow.assigned, ['/img/0.png'], 'a stalled CDN does not swallow the click')
+  assert.equal(slow.links()[0].classList.contains('is-loading'), false)
+  slow.fire('click', slow.links()[1])
+  assert.equal(slow.prevented(), 1, 'after one stall the browser opens the next image at once')
+  assert.equal(slow.timers.timers.size, 0, 'and nothing waits for the CDN again')
   slow.load()
   await slow.settle()
   assert.deepEqual(slow.opened, [], 'a late Fancybox does not open over the image')
+  slow.fire('click', slow.links()[1])
+  assert.equal(slow.prevented(), 1, 'once bound, Fancybox takes the clicks')
 
   const missing = lightboxRuntime({ Fancybox: undefined })
   missing.btf.loadLightbox(missing.images)

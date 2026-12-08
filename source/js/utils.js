@@ -207,8 +207,9 @@ const btf = {
   /**
    * Article images open in Fancybox, fetched from the CDN only once a reader
    * shows intent: pointing at, focusing or touching a wrapped image warms it up,
-   * and a click that arrives while it loads is held and replayed. If it fails or
-   * takes longer than 3 s, the click opens the full-size image instead.
+   * and a click that arrives while it loads is held, shown as busy, and replayed.
+   * If it fails or takes longer than 8 s, the click opens the full-size image
+   * instead, and after such a stall later clicks open their images at once.
    */
   loadLightbox: ele => {
     const source = GLOBAL_CONFIG.lightbox
@@ -237,20 +238,36 @@ const btf = {
     intents.forEach(type => document.addEventListener(type, warm, { capture: true, passive: true }))
 
     let held = null
+    let timer = null
+    const release = () => {
+      clearTimeout(timer)
+      if (held) {
+        held.classList.remove('is-loading')
+        held.removeAttribute('aria-busy')
+      }
+      held = null
+    }
     document.addEventListener('click', e => {
       const link = imageLink(e)
       if (!link || btf.lightboxBound || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+      // One stall is enough: the browser opens later images while Fancybox keeps loading.
+      if (btf.lightboxStalled) return
       e.preventDefault()
-      // Only the latest held click is replayed.
+      // Only the latest click is held; it looks busy (toybox-theme.css) until it opens.
+      release()
       held = link
+      link.classList.add('is-loading')
+      link.setAttribute('aria-busy', 'true')
       const settle = open => {
-        clearTimeout(timer)
         if (held !== link) return
-        held = null
+        release()
         open()
       }
       const openImage = () => window.location.assign(link.href)
-      const timer = setTimeout(() => settle(openImage), 3000)
+      timer = setTimeout(() => {
+        btf.lightboxStalled = true
+        settle(openImage)
+      }, 8000)
       btf.ensureLightbox().then(() => settle(() => link.click()), () => settle(openImage))
     }, true)
   },

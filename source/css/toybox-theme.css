@@ -279,6 +279,9 @@ body.toybox-post #article-container .table-wrap table td, body.toybox-post #arti
 .pixel-media-frame { margin: 24px 0; max-width: 100%; overflow: hidden; }
 body.toybox-theme #article-container .pixel-media-frame img { height: auto; margin: 0 auto; }
 body.toybox-theme #article-container .pixel-media-frame iframe { width: 100%; aspect-ratio: 16/9; }
+/* A click held while Fancybox downloads (utils.js) shows at once that it was taken. */
+body.toybox-theme #article-container a.is-loading { cursor: progress; }
+body.toybox-theme #article-container a.is-loading img { opacity: .6; transition: opacity var(--motion-fast) var(--ease-out); }
 .toybox-article-footer { margin-left: 268px; padding-top: 16px; }
 .pixel-manual-body.is-single-page + .toybox-article-footer, html.hide-aside .toybox-article-footer { max-width: var(--reading-max); margin: 0 auto; }
 body.toybox-post #post .post-copyright { padding: 20px; margin: 40px 0 20px; background: var(--color-surface-soft); border-left: 3px solid var(--color-border-strong); font-size: 13px; }
