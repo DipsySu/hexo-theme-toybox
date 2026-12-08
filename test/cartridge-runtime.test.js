@@ -283,7 +283,9 @@ test('failed or unavailable AJAX navigates with the current rack visible and its
   }
 })
 
-test('AJAX pagination converts the new cards\' relative dates once they are in', async () => {
+test('AJAX pagination relabels the new cards\' date tooltips, and converts relative dates, once they are in', async () => {
+  // Whatever the home date format: the tooltips follow the picked language, and btf.relativeDate
+  // itself converts the text only where home dates are relative.
   for (const homepage of [true, false]) {
     const page = flipPage({ homepage, fetch: fetchPage })
     page.click()
@@ -291,7 +293,7 @@ test('AJAX pagination converts the new cards\' relative dates once they are in',
     page.timers[0].fn()
     await flushRequests()
     assert.equal(page.recentPosts.replacedWith, page.imported)
-    assert.deepEqual(page.dated, homepage ? [page.imported] : [])
+    assert.deepEqual(page.dated, [page.imported])
     assert.deepEqual(page.assigned, [])
   }
 })

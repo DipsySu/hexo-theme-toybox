@@ -781,9 +781,9 @@
         if (nextTitle) document.title = nextTitle
         window.scrollTo({ top: previousScrollTop, left: 0, behavior: 'auto' })
         enhancePixelUi()
-        // The fetched cards carry server-rendered dates; convert them as the first page's were.
-        var relativeDate = window.GLOBAL_CONFIG && window.GLOBAL_CONFIG.relativeDate
-        if (relativeDate && relativeDate.homepage && typeof btf !== 'undefined' && typeof btf.relativeDate === 'function') btf.relativeDate(importedPosts)
+        // The fetched cards carry server-rendered stamps: relabel their tooltips in the current language,
+        // and convert them as the first page's were when home dates are relative (btf.relativeDate checks).
+        if (typeof btf !== 'undefined' && typeof btf.relativeDate === 'function') btf.relativeDate(importedPosts)
         if (window.lazyLoadInstance) window.lazyLoadInstance.update()
         var focusSelector = trigger.tagName === 'SELECT' ? '#toybox-page-select' : trigger.classList.contains('prev') ? '.toybox-page-step.prev' : '.toybox-page-step.next'
         var focusTarget = importedPosts.querySelector(focusSelector) || importedPosts.querySelector('#toybox-page-select')
