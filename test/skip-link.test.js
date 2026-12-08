@@ -33,7 +33,7 @@ test('the skip link jumps past the reader toolbar on articles and to the main co
 test('every skip target exists without a lasting tabindex, so clicks on its text do not focus it', () => {
   assert.match(layout, /main#content-inner\.layout\(class=hideAside\)/)
 
-  const reader = compile('layout/includes/post/reader.pug')({ showToc: false, theme: {}, page: { content: '<p>Body</p>' } })
+  const reader = compile('layout/includes/post/reader.pug')({ showToc: false, theme: {}, page: { content: '<p>Body</p>' }, toybox_image_sizes: html => html })
   assert.match(reader, /<article class="post-content" id="article-container"><p>Body<\/p><\/article>/)
 
   const notFound = compile('layout/includes/404.pug')({

@@ -7,7 +7,7 @@ const renderReader = compile('layout/includes/post/reader.pug')
 const main = read('source/js/main.js')
 
 function reader(showToc, readmode = true) {
-  return renderReader({ showToc, theme: { readmode, toc: { number: true, expand: false } }, page: { content: '<h2 id="section">Section</h2><p>Body</p>' }, is_post: () => true, _p: key => key, toc: () => '<ol><li><a class="toc-link" href="#section">Section</a></li></ol>' })
+  return renderReader({ showToc, theme: { readmode, toc: { number: true, expand: false } }, page: { content: '<h2 id="section">Section</h2><p>Body</p>' }, toybox_image_sizes: html => html, is_post: () => true, _p: key => key, toc: () => '<ol><li><a class="toc-link" href="#section">Section</a></li></ol>' })
 }
 
 test('article, contents and progress are present before JavaScript runs', () => {

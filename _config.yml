@@ -144,6 +144,13 @@ lazyload:
   enable: true
   field: site
 
+# Article images get width and height from the site's source/_data/<data>.yml
+# (URL: [width, height]), so text does not jump as they load; unlisted images,
+# and images that set width, height or data-no-size, stay as written.
+image_size:
+  enable: true
+  data: image_sizes
+
 readmode: true
 rightside_scroll_percent: false
 rightside-bottom: 40px

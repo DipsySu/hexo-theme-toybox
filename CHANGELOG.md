@@ -19,6 +19,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Print styles: articles print with wrapped code, in the light palette on white
   paper even from dark mode. Lazy images are left to the browser: Chrome loads
   them and waits for them before it lays out the pages.
+- `image_size`: article images listed with `[width, height]` in the site's
+  `source/_data/image_sizes.yml` get `width` and `height` as the article page
+  renders, reserving space before download with or without `lazyload`. A
+  changed or removed entry applies on the next generate without `hexo clean`.
+  Images that set their own size or `data-no-size`, images in a `<picture>`, and
+  unlisted URLs are unchanged; only sized images get `height: auto`, so a
+  narrowed image keeps its ratio and an author's own size stays exact.
 
 ### Changed
 
@@ -63,6 +70,11 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   with no change in behaviour.
 
 ### Fixed
+
+- Up and Down move keyboard focus between the search field and its results.
+- Enabled heading permalinks have a 44-pixel pointer target and a visible keyboard focus ring.
+- Short-screen cards reserve two lines for the selected title so the cover stays steady
+  when switching posts. On the shortest paper racks, idle cards show a whole title line.
 
 - The cartridge rack follows quick key presses and touch scrolling. Resizing
   keeps the selected cartridge visible. Both home appearances keep the open

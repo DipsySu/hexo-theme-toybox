@@ -86,6 +86,10 @@ beautify()
     max-width: 100%
     transition: filter 375ms ease-in .2s
 
+    // Sized from the image_size list: auto height keeps the ratio when max-width narrows it.
+    &[data-image-size]
+      height: auto
+
   p
     margin: 0 0 16px
 

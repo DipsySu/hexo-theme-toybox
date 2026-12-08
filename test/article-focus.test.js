@@ -132,6 +132,7 @@ test('the reading toolbar and the contents sit outside the article, so taking fo
     tocHtml: '<ol class="toc"><li><a class="toc-link" href="#one">One</a></li></ol>',
     theme: { toc: {}, readmode: true },
     page: { content: '<h2 id="one">One</h2><p>Body</p>' },
+    toybox_image_sizes: html => html,
     _p: key => key
   })
   const article = html.indexOf('<article')

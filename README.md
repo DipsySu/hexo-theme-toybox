@@ -110,6 +110,34 @@ toybox:
 其余卡带封面使用原生 `loading="lazy"`。旧的 `lazyload.placeholder`、`lazyload.blur`
 与 `asset.lazyload` 已不再生效，可以删除。
 
+文章图片的宽高（`image_size`，默认开启，与 `lazyload` 无关）在渲染文章页时写入：站点在
+`source/_data/image_sizes.yml`（文件名由 `image_size.data` 指定，Hexo 不会发布
+`_data` 目录）里列出图片 URL 与像素宽高，主题给文章正文里 `src` 与之相同的 `<img>`
+加上 `width`、`height` 和 `data-image-size`，浏览器在图片下载前就留出位置，减少图片加载引起的
+布局跳动。只有带 `data-image-size` 的图片设置 `height: auto`，窄屏缩小时保持比例。首页
+摘要和独立页面不处理。
+
+```yaml
+# source/_data/image_sizes.yml —— URL: [宽, 高]
+https://img.example.com/2024/diagram.png: [1202, 526]
+/img/posts/local-photo.jpg: [1600, 900] # 本地图片写生成后的 src 路径
+```
+
+- 键写文章 HTML 中实际的 `src`：本地图片写站点内路径（开启 `post_asset_folder` 时
+  是解析后的路径），远程图片写完整 URL。`http://`、`https://` 与 `//` 开头的同一
+  地址共用一条记录，主机名不区分大小写；路径区分大小写（`%20` 这类转义与原字符等同），
+  查询参数须与 `src` 逐字一致（包括其中的转义），带裁剪或缩放参数（如 `?w=200`）的
+  地址需要单独一条，不会套用原图尺寸。
+- 构建不读取图片文件，也不访问网络；尺寸由作者自行测量后填写（如 macOS 上
+  `sips -g pixelWidth -g pixelHeight 图片`）。未列出、已失效或无法测量的图片保持原样。
+- 已写 `width` 或 `height`（哪怕只有一个）、带 `data-no-size` 属性、没有 `src` 或位于
+  `<picture>` 中的图片不会被改动，注释、代码和属性值里形似 `<img>` 的文字也不会。
+  也可以直接在文章里写 `<img src="…" width="…" height="…">`，主题按作者写的尺寸显示。
+- 同一图片出现两条不同尺寸，或值不是两个正整数时，该条不生效，`hexo generate`
+  会给出 `image_size:` 警告。
+- 修改或删除列表条目后，下一次 `hexo generate`（或 `hexo server` 刷新页面）即生效，
+  不需要 `hexo clean`。
+
 主题 CSS/JS 链接中的 `?v=` 由文件内容生成：文件不变，链接就不变，未修改主题的
 部署不会让访客重新下载这些资源；由 Stylus 生成的 `index.css` 随主题样式源文件和
 主题配置变化。带 `?v=` 的请求可以长期缓存；主题字体的文件名本身就是内容哈希，
