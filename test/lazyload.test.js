@@ -2,7 +2,9 @@
 
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { compile, loadHexo, read } = require('./helpers')
+const stylus = require('stylus')
+const yaml = require('js-yaml')
+const { compile, file, loadHexo, read } = require('./helpers')
 
 const createFilter = (field = 'site', enable = true) => loadHexo('scripts/filters/post_lazyload.js', { theme: { config: { lazyload: { enable, field } } } }).filters
 const LAZY = ' loading="lazy" decoding="async"'
@@ -72,18 +74,39 @@ test('the article sleeve cover loads with the page and the filter leaves it alon
   assert.equal(createFilter()['after_render:html'](sleeve), sleeve)
 })
 
-test('the 404 image loads with the page and keeps its pixel art crisp', () => {
-  const html = compile('layout/includes/404.pug')({
-    theme: { error_404: {}, error_img: { post_page: '/img/avatar-pixel.png' } },
+test('the 404 image loads with the page and only the bundled pixel avatar is scaled as pixel art', () => {
+  const render = compile('layout/includes/404.pug')
+  const image = theme => render({
+    theme: Object.assign({ error_404: {}, error_img: { post_page: '/img/avatar-pixel.png' } }, theme),
     url_for: value => value,
     toybox_text: key => key,
     _p: key => key
-  })
-  const image = html.match(/<img[^>]*>/)[0]
-  assert.match(image, /src="\/img\/avatar-pixel\.png"/)
-  assert.match(image, /data-no-lazy/)
-  assert.equal(createFilter()['after_render:html'](image), image)
-  const style = read('source/css/_page/404.styl')
-  assert.match(style, /image-rendering: pixelated/)
-  assert.match(style, /object-fit: contain/)
+  }).match(/<img[^>]*>/)[0]
+  const avatar = image({})
+  assert.match(avatar, /src="\/img\/avatar-pixel\.png"/)
+  assert.match(avatar, /class="is-pixel-art"/)
+  assert.match(avatar, /data-no-lazy/)
+  assert.equal(createFilter()['after_render:html'](avatar), avatar)
+  // A site's own picture, for the 404 page or for broken post images, is no pixel art.
+  for (const theme of [{ error_404: { background: '/img/lost.jpg' } }, { error_img: { post_page: '/img/broken.jpg' } }]) {
+    const own = image(theme)
+    assert.doesNotMatch(own, /class=/)
+    assert.match(own, /data-no-lazy/)
+  }
+
+  const config = yaml.load(read('_config.yml'))
+  const css = stylus("@import '_variables'\n@import '_global/function'\n@import '_page/404'\n")
+    .set('filename', file('source/css/error-page.styl'))
+    .set('compress', true)
+    .define('hexo-config', data => data.val.split('.').reduce((value, key) => value == null ? value : value[key], config))
+    .render()
+  const rule = selector => (css.match(new RegExp(`(?:^|\\})${selector.replace(/\./g, '\\.')}\\{([^}]*)\\}`)) || [])[1]
+  const base = rule('.error404 #error-wrap .error-content .error-img img')
+  const pixel = rule('.error404 #error-wrap .error-content .error-img img.is-pixel-art')
+  assert.match(base, /object-fit:cover/)
+  assert.match(pixel, /object-fit:contain/)
+  assert.match(pixel, /image-rendering:pixelated/)
+  assert.match(pixel, /background:transparent/)
+  // Contain and nearest-neighbour scaling come from the avatar's own rule only.
+  assert.equal(css.match(/image-rendering:pixelated|object-fit:contain/g).length, 2)
 })
