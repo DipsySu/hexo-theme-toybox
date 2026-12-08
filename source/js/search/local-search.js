@@ -298,6 +298,11 @@ class LocalSearch {
     const searchText = LocalSearch.fold(input.value.trim())
     const keywords = searchText.split(/[-\s]+/)
     const container = document.getElementById('local-search-results')
+    // The list is replaced in place, so a focused hit would be dropped. Put the same href
+    // back when a later redraw still has it (the index can arrive while a hit is focused);
+    // a hit that is gone returns to the input.
+    const active = document.activeElement
+    const activeHref = active && container.contains(active) && active.href ? active.href : ''
     let resultItems = []
     if (searchText.length > 0) {
     // Perform local searching
@@ -326,6 +331,11 @@ class LocalSearch {
       container.classList.remove('no-result')
       container.innerHTML = `<div class="search-result-list">${resultItems.map(result => result.item).join('')}</div>`
       statsItem.innerHTML = `<hr><div class="search-result-stats">${stats}</div>`
+    }
+    if (activeHref) {
+      const same = [...container.querySelectorAll('a[href]')].find(link => link.href === activeHref)
+      if (same) same.focus()
+      else input.focus()
     }
   }
 
@@ -422,6 +432,27 @@ class LocalSearch {
         event.preventDefault()
         first.focus()
       }
+    } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      // Plain arrows walk the visible hits: down from the input to the first, then between
+      // them, and up from the first back to the input. A chord keeps the browser shortcut.
+      if (event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return
+      const box = document.getElementById('local-search-results')
+      if (!box) return
+      const links = [...box.querySelectorAll('a[href]')].filter(el => el.getClientRects().length)
+      if (!links.length) return
+      const current = links.indexOf(document.activeElement)
+      let target = null
+      if (event.key === 'ArrowDown') {
+        if (document.activeElement === input) target = links[0]
+        else if (current >= 0 && current < links.length - 1) target = links[current + 1]
+      } else if (current === 0) {
+        target = input
+      } else if (current > 0) {
+        target = links[current - 1]
+      }
+      if (!target) return
+      event.preventDefault()
+      target.focus()
     }
   }
 

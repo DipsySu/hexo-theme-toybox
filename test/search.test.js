@@ -149,7 +149,7 @@ test('lower-casing that changes length (İ) neither hangs the search nor shifts 
 
 // The whole of local-search.js on a page with an 11px classic scrollbar. With `gutter`, scrollbar-gutter
 // keeps its space while search is open; without it the root widens and the body is padded instead.
-function searchPage({ gutter = true } = {}) {
+function searchPage({ gutter = true, languages = {}, index = null } = {}) {
   const time = clock()
   const style = () => {
     const custom = new Map()
@@ -162,7 +162,11 @@ function searchPage({ gutter = true } = {}) {
     setAttribute(key, value) { this.attributes[key] = String(value) },
     removeAttribute(key) { delete this.attributes[key] },
     hasAttribute(key) { return key in this.attributes },
-    focus() {},
+    focus() { document.activeElement = this },
+    getClientRects() { return [{ width: 1, height: 1 }] },
+    querySelectorAll() { return [] },
+    contains() { return false },
+    value: '',
     closest: () => null
   }, extra))
   const root = element({ getBoundingClientRect: () => ({ width: gutter || root.style.overflow !== 'hidden' ? 1269 : 1280 }) })
@@ -170,6 +174,37 @@ function searchPage({ gutter = true } = {}) {
   const paint = { color: 'rgb(255, 255, 255)' }
   const nodes = {}
   for (const selector of ['#local-search-input input', '#local-search-stats-wrap', '#search-mask', '#local-search .search-dialog', '#loading-database', '#search-error', '#search-button > .search', '#local-search .search-close-button', '#search-retry']) nodes[selector] = element()
+  const hits = []
+  const results = element()
+  Object.defineProperties(results, {
+    textContent: {
+      get() { return this._text || '' },
+      set(value) {
+        this._text = String(value)
+        hits.length = 0
+      }
+    },
+    innerHTML: {
+      get() { return this._html || '' },
+      set(html) {
+        this._html = String(html)
+        hits.length = 0
+        const pattern = /<a href="([^"]*)"/g
+        let match
+        while ((match = pattern.exec(this._html))) {
+          const href = match[1].replace(/&amp;/g, '&').replace(/&quot;/g, '"')
+          hits.push(element({
+            href,
+            getClientRects() { return this.hidden ? [] : [{ width: 10, height: 10 }] }
+          }))
+        }
+      }
+    }
+  })
+  results.querySelectorAll = selector => selector === 'a[href]' ? hits.slice() : []
+  results.contains = node => hits.includes(node)
+  nodes['#local-search-results'] = results
+  const input = nodes['#local-search-input input']
   const document = eventTarget({ documentElement: root, body, activeElement: null, readyState: 'complete', querySelector: selector => nodes[selector] || null, getElementById: id => nodes['#' + id] || null })
   const window = eventTarget({ innerWidth: 1280, dispatchEvent: event => window.emit(event.type, event) })
   vm.runInNewContext(read('source/js/search/local-search.js'), {
@@ -177,10 +212,10 @@ function searchPage({ gutter = true } = {}) {
     document,
     window,
     location: { href: 'https://example.test/', origin: 'https://example.test' },
-    GLOBAL_CONFIG: { localSearch: { path: '/search.xml', top_n_per_article: 1, languages: {}, preload: false } },
+    GLOBAL_CONFIG: { localSearch: { path: index ? '/search.json' : '/search.xml', top_n_per_article: 1, languages, preload: false } },
     // The body reports the colour of the theme on screen; the dialog's exit animation takes no time.
     getComputedStyle: el => el === body ? { backgroundColor: paint.color } : { animationDuration: '0s' },
-    fetch: () => new Promise(() => {}),
+    fetch: index ? async () => ({ ok: true, text: async () => JSON.stringify(index) }) : () => new Promise(() => {}),
     AbortController,
     Event,
     URL
@@ -189,6 +224,18 @@ function searchPage({ gutter = true } = {}) {
     root,
     body,
     paint,
+    input,
+    results,
+    active: () => document.activeElement,
+    key: event => {
+      let prevented = false
+      document.emit('keydown', Object.assign({ keyCode: 0, isComposing: false }, event, {
+        preventDefault() { prevented = true }
+      }))
+      return prevented
+    },
+    redraw: () => window.dispatchEvent({ type: 'search:loaded' }),
+    load: () => new Promise(resolve => window.addEventListener('search:loaded', resolve)),
     pagePaint: () => root.style.getPropertyValue('--toybox-page-paint'),
     changeMode: color => { paint.color = color; document.emit('toybox:color-mode-change') },
     open: () => nodes['#search-button > .search'].emit('click'),
@@ -218,4 +265,74 @@ test('the kept scrollbar gutter takes the new page colour when the colour mode c
   padded.changeMode('rgb(36, 42, 49)')
   assert.equal(padded.root.classList.contains('toybox-gutter-paint'), false)
   assert.equal(padded.pagePaint(), '')
+})
+
+test('arrow keys walk visible search results and a redraw keeps the focused hit', async () => {
+  const page = searchPage({
+    languages: { hits_empty: 'empty ${query}', hits_stats: '${hits} results' },
+    index: [
+      { title: 'Alpha post', content: 'alpha words here', url: '/alpha/' },
+      { title: 'Beta post', content: 'beta words here', url: '/beta/' }
+    ]
+  })
+  const pathnames = () => page.results.querySelectorAll('a[href]').map(link => new URL(link.href).pathname)
+  page.input.value = 'words'
+  const loaded = page.load()
+  page.open()
+  await loaded
+  assert.deepEqual(pathnames(), ['/beta/', '/alpha/'])
+  assert.equal(page.active(), page.input)
+  page.redraw()
+  assert.equal(page.active(), page.input)
+  assert.deepEqual(pathnames(), ['/beta/', '/alpha/'])
+
+  for (const modifier of ['altKey', 'ctrlKey', 'metaKey', 'shiftKey']) {
+    assert.equal(page.key({ key: 'ArrowDown', [modifier]: true }), false, modifier)
+    assert.equal(page.active(), page.input)
+  }
+  assert.equal(page.key({ key: 'ArrowDown', isComposing: true }), false)
+  assert.equal(page.key({ key: 'ArrowDown', keyCode: 229 }), false)
+  assert.equal(page.key({ key: 'Enter' }), false)
+  assert.equal(page.key({ key: 'ArrowUp' }), false)
+  assert.equal(page.active(), page.input)
+
+  assert.equal(page.key({ key: 'ArrowDown' }), true)
+  assert.equal(page.active().href, page.results.querySelectorAll('a[href]')[0].href)
+  assert.equal(page.key({ key: 'Enter' }), false)
+  assert.equal(page.key({ key: 'ArrowDown', metaKey: true }), false)
+  assert.equal(page.active().href, page.results.querySelectorAll('a[href]')[0].href)
+  assert.equal(page.key({ key: 'ArrowDown' }), true)
+  assert.equal(page.active().href, page.results.querySelectorAll('a[href]')[1].href)
+  assert.equal(page.key({ key: 'ArrowDown' }), false)
+  assert.equal(page.active().href, page.results.querySelectorAll('a[href]')[1].href)
+  assert.equal(page.key({ key: 'ArrowUp' }), true)
+  assert.equal(page.active().href, page.results.querySelectorAll('a[href]')[0].href)
+  assert.equal(page.key({ key: 'ArrowUp' }), true)
+  assert.equal(page.active(), page.input)
+
+  // A hit that paints nothing is not a stop. Up from the first visible hit returns to the input.
+  page.results.querySelectorAll('a[href]')[0].hidden = true
+  assert.equal(page.key({ key: 'ArrowDown' }), true)
+  assert.equal(new URL(page.active().href).pathname, '/alpha/')
+  assert.equal(page.key({ key: 'ArrowUp' }), true)
+  assert.equal(page.active(), page.input)
+  assert.equal(page.key({ key: 'ArrowDown' }), true)
+  const focused = page.active()
+  page.redraw()
+  assert.notEqual(page.active(), focused)
+  assert.equal(page.active().href, focused.href)
+  assert.equal(page.results.contains(page.active()), true)
+
+  page.input.value = 'beta'
+  page.redraw()
+  assert.equal(page.active(), page.input)
+  assert.deepEqual(pathnames(), ['/beta/'])
+
+  page.input.value = 'missing'
+  page.redraw()
+  assert.equal(pathnames().length, 0)
+  assert.equal(page.active(), page.input)
+  assert.equal(page.key({ key: 'ArrowDown' }), false)
+  assert.equal(page.key({ key: 'ArrowUp' }), false)
+  assert.equal(page.active(), page.input)
 })
