@@ -2,10 +2,14 @@
 .toybox-card-foil, .toybox-card-glare { display: none; pointer-events: none; }
 
 @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  /* Every cartridge can settle back from a tilt; one at rest has no transform and no 3D context. */
+  body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item {
+    transition: transform var(--motion-slow) var(--ease-out), flex-grow var(--motion-slow) var(--ease-out), flex-basis var(--motion-slow) var(--ease-out), height var(--motion-slow) var(--ease-out), box-shadow var(--motion-fast);
+  }
+  /* Kept while a cartridge tilts and settles, so the cover sinks back smoothly; the script drops it after. */
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item.toybox-tilt-ready {
     transform: perspective(1000px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(0);
     transform-style: preserve-3d;
-    transition: transform var(--motion-slow) var(--ease-out), flex-grow var(--motion-slow) var(--ease-out), flex-basis var(--motion-slow) var(--ease-out), height var(--motion-slow) var(--ease-out), box-shadow var(--motion-fast);
   }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item.is-tilting {
     --cartridge-edge: #ffffffa6;
@@ -20,14 +24,15 @@
     transition: transform var(--motion-slow) var(--ease-out), flex-basis var(--motion-slow) var(--ease-out), height var(--motion-slow) var(--ease-out);
   }
   body.toybox-home:not(.toybox-paper) .is-tilting .post_cover { transform: translateZ(12px); }
-  body.toybox-home:not(.toybox-paper) .toybox-tilt-ready .post_cover > a { position: relative; }
-  body.toybox-home:not(.toybox-paper) .toybox-tilt-ready .toybox-card-foil {
+  body.toybox-home:not(.toybox-paper) .post_cover > a { position: relative; }
+  /* Foil and glare are always in place but transparent, so even the first tilt fades them in. */
+  body.toybox-home:not(.toybox-paper) .toybox-card-foil {
     display: block;
     position: absolute;
     inset: 0;
     overflow: hidden;
     opacity: 0;
-    transition: opacity 420ms ease;
+    transition: opacity var(--motion-slow) var(--ease-out);
   }
   body.toybox-home:not(.toybox-paper) .is-tilting .toybox-card-foil { opacity: .6; }
   .toybox-card-foil::before, .toybox-card-foil::after {
@@ -47,7 +52,7 @@
     mix-blend-mode: screen;
     opacity: .4;
   }
-  body.toybox-home:not(.toybox-paper) .toybox-tilt-ready .toybox-card-glare {
+  body.toybox-home:not(.toybox-paper) .toybox-card-glare {
     display: block;
     position: absolute;
     inset: 0;
@@ -57,7 +62,7 @@
     background-size: 250% 250%;
     background-position: var(--foil-x, 50%) var(--foil-y, 50%);
     opacity: 0;
-    transition: opacity 420ms ease;
+    transition: opacity var(--motion-slow) var(--ease-out);
   }
   body.toybox-home:not(.toybox-paper) .is-tilting .toybox-card-glare { opacity: .18; }
   [data-theme='dark'] body.toybox-home:not(.toybox-paper) .is-tilting .toybox-card-foil { opacity: .48; }

@@ -8,9 +8,13 @@ const source = read('source/js/cartridge-tilt.js')
 
 function cartridge() {
   const styles = new Map()
+  const log = []
   const card = {
-    classList: classList(), styles, isConnected: true,
-    style: { setProperty: (key, value) => styles.set(key, value), removeProperty: key => styles.delete(key) },
+    classList: classList(), styles, log, isConnected: true,
+    style: {
+      setProperty: (key, value) => { log.push(['set', key, value]); styles.set(key, value) },
+      removeProperty: key => { log.push(['remove', key]); styles.delete(key) }
+    },
     offsetParent: { getBoundingClientRect: () => ({ left: 20, top: 100 }) },
     offsetLeft: 10, offsetTop: 30, offsetWidth: 200, offsetHeight: 400,
     closest: () => card, contains: node => node === card || node === card.child
@@ -25,13 +29,14 @@ function setup(options = {}) {
   const document = eventTarget({ hidden: false, body: { classList: classList(['toybox-home']) } })
   const time = clock()
   const window = eventTarget({
+    getComputedStyle: el => { el.log.push(['computed']); return { transform: 'none' } },
     matchMedia: query => query.includes('reduced') ? motion : pointer,
     localStorage: { getItem() { if (options.storageBlocked) throw Error('blocked'); return options.off ? 'off' : null } },
     ...time.globals
   })
   const context = vm.createContext({ window, document })
   vm.runInContext(source, context)
-  return { document, window, pointer, motion, frames: time.frames, context, tick: time.frame,
+  return { document, window, pointer, motion, frames: time.frames, timers: time.timers, context, tick: time.frame, advance: time.advance,
     move(card, x = 130, y = 330, pointerType = 'mouse') { document.emit('pointermove', { target: card, clientX: x, clientY: y, pointerType }) }
   }
 }
@@ -160,8 +165,8 @@ test('delegation supports AJAX card replacement without duplicating listeners', 
   assert.equal(env.document.events.get('pointermove').length, 1)
 })
 
-test('scroll, resize, tab hiding, and keyboard interaction clear stale tilt', () => {
-  for (const [scope, event] of [['document', 'scroll'], ['window', 'resize'], ['window', 'blur'], ['document', 'visibilitychange'], ['document', 'keydown']]) {
+test('scroll, resize, blur and keys let the tilt settle; hiding the tab flattens it at once', () => {
+  for (const [scope, event, hard] of [['document', 'scroll'], ['window', 'resize'], ['window', 'blur'], ['document', 'keydown'], ['document', 'visibilitychange', true], ['document', 'toybox:page-arrived', true], ['document', 'pointercancel', true]]) {
     const env = setup()
     const card = cartridge()
     env.move(card)
@@ -169,7 +174,69 @@ test('scroll, resize, tab hiding, and keyboard interaction clear stale tilt', ()
     env[scope].emit(event)
     assert.equal(card.classList.contains('is-tilting'), false, event)
     assert.equal(card.styles.size, 0, event)
+    assert.equal(card.classList.contains('toybox-tilt-ready'), !hard, event)
   }
+})
+
+test('a settled cartridge drops its 3D layer 600ms after the pointer leaves, unless it tilts again', () => {
+  const env = setup()
+  const card = cartridge()
+  env.move(card)
+  env.tick()
+  env.document.emit('pointerout', { relatedTarget: null })
+  assert.equal(card.classList.contains('toybox-tilt-ready'), true)
+  env.advance(599)
+  assert.equal(card.classList.contains('toybox-tilt-ready'), true)
+  env.advance(1)
+  assert.equal(card.classList.contains('toybox-tilt-ready'), false)
+  env.move(card)
+  env.document.emit('pointerout', { relatedTarget: null })
+  env.advance(300)
+  env.move(card)
+  env.advance(400)
+  assert.equal(card.classList.contains('toybox-tilt-ready'), true)
+  assert.equal(env.timers.size, 0)
+})
+
+test('hard resets flatten every tilted or settling cartridge without a transition', () => {
+  const env = setup()
+  const first = cartridge()
+  const second = cartridge()
+  env.move(first)
+  env.document.emit('pointerout', { relatedTarget: null })
+  env.move(second)
+  env.tick()
+  first.log.length = 0
+  env.window.emit('pixel-animation-toggle', { detail: { enabled: false } })
+  for (const card of [first, second]) {
+    assert.equal(card.classList.contains('toybox-tilt-ready'), false)
+    assert.deepEqual(card.log.filter(entry => entry[1] === 'transition' || entry[0] === 'computed'), [['set', 'transition', 'none'], ['computed'], ['remove', 'transition']])
+    assert.equal(card.styles.size, 0)
+  }
+  assert.equal(env.timers.size, 0)
+})
+
+test('the tilt follows a cartridge that a selection switch resizes under a still pointer', () => {
+  const env = setup()
+  const card = cartridge()
+  env.move(card)
+  env.tick()
+  assert.equal(card.styles.get('--tilt-y'), '0.00deg')
+  card.offsetWidth = 290
+  env.move(card)
+  env.tick()
+  // The footprint is now 30px to 320px wide, so x = 130px sits at (130 - 30) / 290 of it.
+  assert.equal(card.styles.get('--tilt-y'), '-2.79deg')
+})
+
+test('resting cartridges carry no transform, and foil and glare fade in from transparent', () => {
+  const css = read('source/css/cartridge-tilt.css')
+  const media = css.slice(css.indexOf('@media'))
+  assert.match(media, /#recent-posts \.recent-post-item \{\s*transition: transform var\(--motion-slow\) var\(--ease-out\), flex-grow/)
+  assert.match(media, /\.toybox-card-foil \{\s*display: block;[^}]*opacity: 0;\s*transition: opacity var\(--motion-slow\) var\(--ease-out\);/)
+  assert.match(media, /\.toybox-card-glare \{\s*display: block;[^}]*opacity: 0;\s*transition: opacity var\(--motion-slow\) var\(--ease-out\);/)
+  assert.doesNotMatch(media, /\.toybox-tilt-ready \.toybox-card-(foil|glare)/)
+  assert.doesNotMatch(css, /\d+ms/)
 })
 
 test('storage failures are harmless and paper/other views do not enable the effect', () => {
