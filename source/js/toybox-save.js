@@ -356,6 +356,9 @@
       if (!jumped) {
         jumped = true
         clearMarker()
+        // The limit runs from the jump: a hidden page keeps running timers
+        // but no frames, so an earlier limit could end the restore unseen.
+        if (observer) limitTimer = window.setTimeout(finish, SETTLE_LIMIT)
       }
       if (!observer) return finish()
       window.clearTimeout(quietTimer)
@@ -373,7 +376,6 @@
         observer = new window.ResizeObserver(schedule)
         observer.observe(state.article)
         if (document.body) observer.observe(document.body)
-        limitTimer = window.setTimeout(finish, SETTLE_LIMIT)
       } catch (error) {
         observer = null
       }

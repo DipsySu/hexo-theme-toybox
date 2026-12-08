@@ -454,6 +454,23 @@ test('resume stops following at the time limit or when the reader presses, taps 
   }
 })
 
+test('a resume page hidden before its jump still jumps once it is shown again', async () => {
+  const runtime = createRuntime({ pathname: '/blog/posts/a/', hash: '#toybox-resume', storage: { [SAVE_KEY]: record({ progress: 50 }) }, resizeObserver: true })
+  runtime.update(0)
+  // Fonts are ready; a hidden page keeps running timers but no frames.
+  await new Promise(resolve => setImmediate(resolve))
+  runtime.advance(5000)
+  assert.deepEqual(runtime.scrolls, [])
+  assert.deepEqual(runtime.replaced, [])
+
+  await runtime.settle()
+  assert.deepEqual(runtime.scrolls, [1445])
+  assert.deepEqual(runtime.replaced, ['/blog/posts/a/'])
+  // From the jump on, the restore ends as usual: here after a quiet second.
+  runtime.advance(1000)
+  assert.equal(runtime.timers.size, 0)
+})
+
 test('fresh homepage mounts pick up the save, clear only it and follow other tabs', () => {
   const runtime = createRuntime({ storage: { [SAVE_KEY]: record(), pixelAnim: 'on', 'toyboxClearedPosts:v1': '{"version":1,"posts":{}}' } })
   runtime.api.refresh()
