@@ -181,8 +181,10 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
   .toybox-collection-view .toybox-rail-list { display: flex; flex-wrap: wrap; gap: 8px; width: 100%; border-left: 0; }
   .toybox-collection-view .toybox-rail-link { margin: 0; padding: 8px 12px; border: 1px solid var(--color-border); border-radius: 6px; }
   .toybox-collection-view .toybox-rail-link.is-current { border-color: var(--accent-primary); }
-  .toybox-collection-view .toybox-collection-rail.is-enhanced .toybox-rail-list { display: none; }
-  .toybox-collection-view .toybox-collection-rail.is-enhanced .toybox-rail-picker { display: block; flex: 1 1 240px; }
+  /* Swapped before first paint (head.pug sets toybox-js), not after collection-ui.js runs, so the
+     content below does not jump up; the select stays disabled until the script binds it. */
+  html.toybox-js .toybox-collection-view .toybox-rail-list { display: none; }
+  html.toybox-js .toybox-collection-view .toybox-rail-picker { display: block; flex: 1 1 240px; }
 }
 @media (max-width: 680px) {
   body.toybox-theme #page-site-info.toybox-collection-head #site-title { font-size: 24px; }
@@ -330,26 +332,55 @@ body.toybox-theme #footer-wrap { display: flex; justify-content: center; flex-wr
 body.toybox-theme #footer-wrap a { color: var(--color-muted); }
 body.toybox-theme #rightside { right: 16px; }
 body.toybox-theme #rightside > div > button { display: grid; place-items: center; width: 44px; height: 44px; margin: 8px 0; border-radius: 6px; background: var(--color-surface); box-shadow: var(--shadow-control); }
-body.toybox-theme #search-mask { background: #15253666; backdrop-filter: blur(4px); }
-body.toybox-theme #local-search .search-dialog { top: max(32px, 12svh); left: 50%; transform: translateX(-50%); width: min(680px, calc(100% - 32px)); max-height: calc(100svh - 64px); height: auto; margin: 0; padding: 24px; overflow-y: auto; background: var(--color-surface); border: 1px solid var(--color-border); border-top: 4px solid var(--accent-secondary); border-radius: 8px; box-shadow: var(--shadow-panel); }
+/* The mask stays rendered and fades with opacity; at rest visibility keeps it unpainted, so its blur costs nothing, and clicks pass through while it fades out. */
+body.toybox-theme #search-mask { display: block; visibility: hidden; opacity: 0; pointer-events: none; background: #15253666; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); transition: opacity var(--motion-fast) var(--ease-in), visibility 0s linear var(--motion-fast); }
+html.toybox-search-open body.toybox-theme #search-mask { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity var(--motion-fast) var(--ease-out); }
+/* A classic scrollbar's gutter, kept while search locks scrolling, lies outside every fixed box, the mask included; only the canvas paints there.
+   So lockScroll paints the canvas in the page's own colour, which dims in step with the mask (#15253666 is #152536 at 40%);
+   the colour stays opaque at every step, so the browser's blank canvas never shows through it mid-fade. */
+@property --toybox-gutter-dim { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+html.toybox-gutter-paint { background-color: color-mix(in srgb, #152536 var(--toybox-gutter-dim), var(--toybox-page-paint)); transition: --toybox-gutter-dim var(--motion-fast) var(--ease-in); }
+html.toybox-gutter-paint.toybox-search-open { --toybox-gutter-dim: 40%; transition-timing-function: var(--ease-out); }
+/* Once the mask is opaque, animated canvases under it stop forcing the blur to be recomputed every frame. */
+html.toybox-search-open #pixel-particles-canvas, html.toybox-search-open #pacman-canvas { visibility: hidden; transition: visibility 0s linear var(--motion-fast); }
+/* A column held 32px off the bottom whatever its top; the results take the height left under the search box
+   and are the one thing that scrolls. Each svh value follows a vh fallback. */
+body.toybox-theme #local-search .search-dialog { top: max(32px, 12vh); top: max(32px, 12svh); left: 50%; transform: translateX(-50%); flex-direction: column; width: min(680px, calc(100% - 32px)); max-height: calc(100vh - max(32px, 12vh) - 32px); max-height: calc(100svh - max(32px, 12svh) - 32px); height: auto; margin: 0; padding: 24px; overflow-y: auto; overscroll-behavior: contain; background: var(--color-surface); border: 1px solid var(--color-border); border-top: 4px solid var(--accent-secondary); border-radius: 8px; box-shadow: var(--shadow-panel); }
 body.toybox-theme #local-search .search-nav { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; font-size: 20px; font-weight: 700; }
 body.toybox-theme #local-search .search-close-button { margin-left: auto; width: 44px; height: 44px; padding: 0; color: var(--color-muted); }
 body.toybox-theme #local-search .local-search-box input { min-height: 52px; padding: 12px 16px; border: 1px solid var(--color-border-strong); border-radius: 6px; background: var(--color-desk); color: var(--color-ink); font: inherit; }
 body.toybox-theme #local-search .local-search-box input:focus { outline: 2px solid var(--accent-secondary); outline-offset: 2px; }
 body.toybox-theme #local-search hr { border: 0; border-top: 1px solid var(--color-border); margin: 20px 0; }
-body.toybox-theme #local-search .search-result-list { max-height: 55svh; overflow-y: auto; }
+body.toybox-theme #local-search .search-wrap { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+body.toybox-theme #local-search #local-search-results { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 body.toybox-theme #local-search .local-search-hit-item { padding: 16px 0; border-bottom: 1px solid var(--color-border); }
 body.toybox-theme #local-search .search-result-title { font-size: 17px; color: var(--color-ink); }
 body.toybox-theme #local-search .search-result { margin: 8px 0 0; font-size: 14px; color: var(--color-muted); }
 body.toybox-theme #local-search .search-keyword { color: var(--accent-primary); background: transparent; }
 body.toybox-theme #local-search .search-result-stats, body.toybox-theme #loading-database { margin-top: 16px; color: var(--color-muted); font-size: 13px; }
-#search-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0; color: var(--accent-primary); font-size: 14px; }
+#search-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 0; color: var(--accent-primary); font-size: 14px; }
 #search-error[hidden], #loading-database[hidden] { display: none; }
-#local-search .search-dialog.is-open { display: block; animation: search-appear 160ms ease-out; }
-@keyframes search-appear { from { opacity: 0; } to { opacity: 1; } }
+#local-search .search-dialog.is-open { display: flex; animation: search-appear var(--motion-fast) var(--ease-out); }
+#local-search .search-dialog.is-closing { pointer-events: none; animation: search-leave var(--motion-fast) var(--ease-in) forwards; }
+/* The dialog is centred with translateX(-50%), so both keyframes keep it. */
+@keyframes search-appear { from { opacity: 0; transform: translate(-50%, 8px) scale(.98); } }
+@keyframes search-leave { to { opacity: 0; transform: translate(-50%, 8px) scale(.98); } }
+/* Too short to split (phones held sideways): the whole dialog scrolls instead of a sliver of results.
+   The results stop being a scroll container too, or their overscroll containment keeps wheel and swipes from the dialog. */
+@media (max-height: 500px) {
+  body.toybox-theme #local-search .search-dialog { top: 8px; max-height: calc(100vh - 16px); max-height: calc(100svh - 16px); }
+  body.toybox-theme #local-search .search-wrap, body.toybox-theme #local-search #local-search-results { flex: none; }
+  body.toybox-theme #local-search #local-search-results { overflow-y: visible; }
+}
+/* iOS Safari and WeChat zoom into a focused control set under 16px and never zoom back out.
+   Every touch device gets 16px controls (any-pointer also covers iPads with a trackpad);
+   mouse-only screens keep the denser sizes. */
+@media (any-pointer: coarse) {
+  .toybox-collection-view .toybox-select select, .toybox-collection-view .toybox-rail-picker select, .toybox-collection-pager .toybox-page-picker select, .toybox-collection-view .toybox-filter-input input, body.toybox-theme #local-search .local-search-box input { font-size: 16px; }
+}
 #pixel-particles-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; image-rendering: pixelated; }
 body.toybox-theme .pixel-cover-fallback { min-height: 100%; background-size: cover !important; background-position: center !important; }
-body.toybox-theme #sidebar-menus { background: var(--color-surface); color: var(--color-ink); }
+body.toybox-theme #sidebar-menus { overscroll-behavior: contain; background: var(--color-surface); color: var(--color-ink); }
 body.toybox-theme #sidebar-menus .site-page { min-height: 44px; display: flex; align-items: center; gap: 12px; }
 body.toybox-theme #sidebar-menus .site-page.pixel-active { color: var(--accent-primary); }
 body.toybox-theme #error-wrap { max-width: 1040px; margin: 48px auto; }
@@ -378,11 +409,20 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
   .pixel-manual-body { grid-template-columns: minmax(0,1fr); }
   .toybox-article-footer { margin-left: 0; }
   body.toybox-post .toybox-reader-toc { display: grid; place-items: center; }
-  body.toybox-post #card-toc.pixel-manual-index { position: fixed; right: 16px; top: 156px; z-index: 100; width: min(340px, calc(100% - 32px)); padding: 16px; max-height: calc(100svh - 180px); background: var(--color-surface); border: 1px solid var(--color-border); border-top: 3px solid var(--accent-secondary); border-radius: 6px; box-shadow: var(--shadow-panel); opacity: 0; visibility: hidden; pointer-events: none; }
-  body.toybox-post #card-toc.pixel-manual-index.is-open { display: block !important; opacity: 1; visibility: visible; pointer-events: auto; }
-  body.toybox-post #card-toc .toc-content { max-height: calc(100svh - 264px); }
+  /* The contents overlay stays rendered (even with the aside hidden) so it can fade and rise both ways; visibility follows the fade out.
+     The fades sit on is-open and is-closing (main.js), not on the closed state, so crossing 900px does not flash the sidebar card past as a fading overlay.
+     It is a column whose list takes the height left under the headline and scrolls, so zoomed text never runs off the screen. */
+  body.toybox-post #card-toc.pixel-manual-index { display: flex !important; flex-direction: column; position: fixed; right: 16px; top: 156px; z-index: 100; width: min(340px, calc(100% - 32px)); padding: 16px; max-height: calc(100vh - 168px); max-height: calc(100dvh - 168px); background: var(--color-surface); border: 1px solid var(--color-border); border-top: 3px solid var(--accent-secondary); border-radius: 6px; box-shadow: var(--shadow-panel); opacity: 0; visibility: hidden; pointer-events: none; transform: translateY(8px); }
+  body.toybox-post #card-toc.pixel-manual-index.is-open { opacity: 1; visibility: visible; pointer-events: auto; transform: none; transition: opacity var(--motion-fast) var(--ease-out), transform var(--motion-fast) var(--ease-out); }
+  body.toybox-post #card-toc.pixel-manual-index.is-closing { transition: opacity var(--motion-fast) var(--ease-in), transform var(--motion-fast) var(--ease-in), visibility 0s linear var(--motion-fast); }
+  /* Reaching the end of the list must not scroll the article behind it, which would make the list follow along and jump. */
+  body.toybox-post #card-toc .toc-content { flex: 1 1 auto; min-height: 0; max-height: none; overscroll-behavior: contain; }
   body.toybox-post #card-toc .item-headline { margin-bottom: 8px; }
   body.toybox-post .toybox-toc-close { display: grid; place-items: center; width: 44px; height: 44px; margin-left: auto; padding: 0; border: 0; box-shadow: none; }
+}
+/* Phones held sideways: the contents overlay uses the full height instead of starting under the toolbar. */
+@media (max-width: 900px) and (max-height: 600px) {
+  body.toybox-post #card-toc.pixel-manual-index { top: 8px; max-height: calc(100vh - 16px); max-height: calc(100dvh - 16px); }
 }
 @media (max-width: 680px) {
   body.toybox-theme #page-header #nav { padding: 0 16px; gap: 8px; }

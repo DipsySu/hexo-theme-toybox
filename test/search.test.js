@@ -10,7 +10,14 @@ function searchFixture(fetch) {
   const events = []
   const context = { fetch, Event, AbortController, setTimeout, clearTimeout, URL, location: { origin: 'https://example.test' }, window: { dispatchEvent: event => events.push(event.type) } }
   vm.runInNewContext(source + '\nthis.Search = LocalSearch', context)
-  return { search: new context.Search({ path: '/search.json' }), events }
+  const search = new context.Search({ path: '/search.json' })
+  // Runs a query inside the vm with a watchdog, so a hang fails the test instead of freezing it.
+  const query = keywords => {
+    context.keywords = keywords
+    context.search = search
+    return vm.runInContext('search.getResultItems(keywords)', context, { timeout: 1000 })
+  }
+  return { search, events, query }
 }
 
 test('search retries after a network failure without getting stuck loading', async () => {
@@ -49,14 +56,62 @@ test('search shares in-flight requests and reuses a successfully parsed index', 
   assert.equal(requests, 1)
 })
 
+test('search revalidates the unversioned index instead of trusting a cached copy', async () => {
+  const calls = []
+  const { search } = searchFixture(async (url, options) => {
+    calls.push({ url, options })
+    return { ok: true, text: async () => '[]' }
+  })
+  assert.equal(await search.fetchData(), true)
+  assert.equal(calls.length, 1)
+  assert.equal(calls[0].url, '/search.json')
+  assert.equal(calls[0].options.cache, 'no-cache')
+  assert.ok(calls[0].options.signal)
+})
+
 test('search escapes index content and rejects script URLs', async () => {
   const { search } = searchFixture(async () => ({ ok: true, text: async () => JSON.stringify([
-    { title: '<img src=x>', url: '/post/' },
+    { title: '<img src=x>', content: 'An &lt;img onerror&gt; probe', url: '/post/' },
     { title: 'Bad', url: 'javascript:alert(1)' }
   ]) }))
   await search.fetchData()
   assert.equal(search.datas.length, 1)
-  assert.equal(search.datas[0].title, '&lt;img src=x&gt;')
+  assert.equal(search.datas[0].title, '<img src=x>')
+  const [hit] = search.getResultItems(['img'])
+  assert.match(hit.item, /&lt;<mark class="search-keyword">img<\/mark> src=x&gt;/)
+  assert.match(hit.item, /An &lt;<mark class="search-keyword">img<\/mark> onerror&gt; probe/)
+  assert.doesNotMatch(hit.item, /<img/)
+  const [plain] = search.getResultItems(['probe'])
+  assert.match(plain.item, /<span class="search-result-title">&lt;img src=x&gt;<\/span>/)
+})
+
+test('search decodes the HTML index once so code symbols match and entity names do not', async () => {
+  const { search } = searchFixture(async () => ({ ok: true, text: async () => JSON.stringify([
+    { title: 'Shifts & arrows', content: '<p>a &lt;&lt; 2 &amp;&amp; b =&gt; c</p>\n<pre>if (x) &#123; y &#125; &#x2F;&#x2F; done</pre>', url: '/code/' },
+    { title: 'Speech', content: 'He said &quot;hi&quot; &amp;lt;b&amp;gt; &#39;ok&#39;', url: '/speech/' }
+  ]) }))
+  await search.fetchData()
+  assert.equal(search.datas[0].title, 'Shifts & arrows')
+  assert.equal(search.datas[0].content, 'a << 2 && b => c\nif (x) { y } // done')
+  // One decoding pass only: an escaped entity in the article stays visible as written.
+  assert.equal(search.datas[1].content, `He said "hi" &lt;b&gt; 'ok'`)
+  for (const symbol of ['<<', '&&', '=>', '{', '//']) assert.equal(search.getResultItems([symbol]).length, 1, symbol)
+  for (const name of ['quot', '125', '#x2f', 'amp']) assert.equal(search.getResultItems([name]).length, 0, name)
+  assert.match(search.getResultItems(['=>'])[0].item, /b <mark class="search-keyword">=&gt;<\/mark> c/)
+  assert.match(search.getResultItems(['said'])[0].item, /He <mark class="search-keyword">said<\/mark> &quot;hi&quot; &amp;lt;b&amp;gt; &#39;ok&#39;/)
+})
+
+test('search shows titles as written: the index holds them as plain text, not HTML', async () => {
+  const { search } = searchFixture(async () => ({ ok: true, text: async () => JSON.stringify([
+    { title: 'HTML 里的 &lt; 和 &amp;copy;', content: 'Entities', url: '/entities/' },
+    { title: 'iOS 扩展&代理&通知', content: 'Extensions', url: '/ios/' }
+  ]) }))
+  await search.fetchData()
+  assert.equal(search.datas[0].title, 'HTML 里的 &lt; 和 &amp;copy;')
+  // Escaped once for the page, so the result reads exactly like the post's own heading.
+  assert.match(search.getResultItems(['entities'])[0].item, /<span class="search-result-title">HTML 里的 &amp;lt; 和 &amp;amp;copy;<\/span>/)
+  assert.match(search.getResultItems(['&lt;'])[0].item, /HTML 里的 <mark class="search-keyword">&amp;lt;<\/mark> 和/)
+  assert.match(search.getResultItems(['代理'])[0].item, /iOS 扩展&amp;<mark class="search-keyword">代理<\/mark>&amp;通知/)
 })
 
 test('search matches any letter case and highlights the original text', async () => {
@@ -71,4 +126,17 @@ test('search matches any letter case and highlights the original text', async ()
   assert.match(results[0].item, /<mark class="search-keyword">Gradient<\/mark>/)
   assert.match(results[0].item, /Linear<mark class="search-keyword">Gradient<\/mark>/)
   assert.equal(results[0].includedCount, 1)
+})
+
+test('lower-casing that changes length (İ) neither hangs the search nor shifts highlights', async () => {
+  const { search, query } = searchFixture(async () => ({ ok: true, text: async () => JSON.stringify([
+    { title: 'İzmir notes', content: 'İİİ abc', url: '/izmir/' },
+    { title: 'Trip', content: 'Visit İstanbul now', url: '/trip/' }
+  ]) }))
+  await search.fetchData()
+  assert.equal(search.datas[0].contentLc.length, search.datas[0].content.length)
+  assert.equal(query(['abc']).length, 1)
+  const [trip] = query(['İSTANBUL'])
+  assert.match(trip.item, /Visit <mark class="search-keyword">İstanbul<\/mark> now/)
+  assert.match(query(['izmir'])[0].item, /<mark class="search-keyword">İzmir<\/mark> notes/)
 })

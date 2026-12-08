@@ -7,14 +7,33 @@
 class LocalSearch {
   constructor ({
     path = '',
-    unescape = false,
     top_n_per_article = 1
   }) {
     this.path = path
-    this.unescape = unescape
     this.top_n_per_article = top_n_per_article
     this.isfetched = false
     this.datas = null
+  }
+
+  static escape (value) {
+    return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]))
+  }
+
+  // Article content in the index is HTML text (`&lt;`, `&#123;`, `&#x2F;`...). Decode it
+  // once, without the DOM, so code symbols can be searched and entity names never match.
+  static decode (value) {
+    const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', copy: '©', reg: '®', trade: '™', hellip: '…', mdash: '—', ndash: '–', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»', middot: '·', bull: '•', times: '×', divide: '÷', deg: '°' }
+    return String(value).replace(/&(#\d+|#x[\da-f]+|[a-z]+\d*);/gi, (entity, name) => {
+      if (name[0] !== '#') return Object.prototype.hasOwnProperty.call(named, name) ? named[name] : entity
+      const code = /^#x/i.test(name) ? parseInt(name.slice(2), 16) : parseInt(name.slice(1), 10)
+      return code > 0 && code <= 0x10ffff && (code < 0xd800 || code > 0xdfff) ? String.fromCodePoint(code) : entity
+    })
+  }
+
+  // Lower-case without changing the length: 'İ'.toLowerCase() is two code units,
+  // which would shift every hit after it away from the original text.
+  static fold (value) {
+    return String(value).replace(/İ/g, 'i').toLowerCase()
   }
 
   getIndexByWord (words, text, caseSensitive = false) {
@@ -22,21 +41,16 @@ class LocalSearch {
     const included = new Set()
 
     if (!caseSensitive) {
-      text = text.toLowerCase()
+      text = LocalSearch.fold(text)
     }
     words.forEach(word => {
-      if (this.unescape) {
-        const div = document.createElement('div')
-        div.innerText = word
-        word = div.innerHTML
+      if (!caseSensitive) {
+        word = LocalSearch.fold(word)
       }
       const wordLen = word.length
       if (wordLen === 0) return
       let startPosition = 0
       let position = -1
-      if (!caseSensitive) {
-        word = word.toLowerCase()
-      }
       while ((position = text.indexOf(word, startPosition)) > -1) {
         index.push({ position, word })
         included.add(word)
@@ -88,23 +102,24 @@ class LocalSearch {
     }
   }
 
-  // Highlight title and content
+  // Highlight title and content; the index is plain text, so every piece is escaped here.
   highlightKeyword (val, slice) {
+    const escape = LocalSearch.escape
     let result = ''
     let index = slice.start
     for (const { position, length } of slice.hits) {
-      result += val.substring(index, position)
+      result += escape(val.substring(index, position))
       index = position + length
-      result += `<mark class="search-keyword">${val.substr(position, length)}</mark>`
+      result += `<mark class="search-keyword">${escape(val.substring(position, index))}</mark>`
     }
-    result += val.substring(index, slice.end)
+    result += escape(val.substring(index, slice.end))
     return result
   }
 
   getResultItems (keywords) {
     const resultItems = []
-    // Entries carry lower-cased copies, so only the keywords need folding here.
-    const words = keywords.map(word => word.toLowerCase())
+    // Entries carry folded copies, so only the keywords need folding here.
+    const words = keywords.map(LocalSearch.fold)
     this.datas.forEach(({ title, content, url, titleLc, contentLc }) => {
       // The number of different keywords included in the article.
       const [indexOfTitle, keysOfTitle] = this.getIndexByWord(words, titleLc, true)
@@ -115,16 +130,20 @@ class LocalSearch {
       const hitCount = indexOfTitle.length + indexOfContent.length
       if (hitCount === 0) return
 
-      const titleHtml = indexOfTitle.length ? this.highlightKeyword(title, this.mergeIntoSlice(0, title.length, indexOfTitle)) : title
+      const titleHtml = indexOfTitle.length ? this.highlightKeyword(title, this.mergeIntoSlice(0, title.length, indexOfTitle)) : LocalSearch.escape(title)
 
       let slicesOfContent = []
       while (indexOfContent.length !== 0) {
+        const remaining = indexOfContent.length
         const item = indexOfContent[0]
         const { position } = item
         // Cut out 120 characters. The maxlength of .search-input is 80.
         const start = Math.max(0, position - 20)
         const end = Math.min(content.length, position + 100)
-        slicesOfContent.push(this.mergeIntoSlice(start, end, indexOfContent))
+        const slice = this.mergeIntoSlice(start, end, indexOfContent)
+        // Every pass must consume a hit; one that cannot fit its own slice is dropped.
+        if (indexOfContent.length === remaining) indexOfContent.shift()
+        else slicesOfContent.push(slice)
       }
 
       // Sort slices in content by included keywords' count and hits' count
@@ -171,8 +190,8 @@ class LocalSearch {
     window.dispatchEvent(new Event('search:loading'))
     const controller = new AbortController()
     const timeout = setTimeout(() => controller.abort(), 12000)
-    const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]))
-    this.request = fetch(this.path, { signal: controller.signal })
+    // The index URL is not versioned: revalidate it so a new post shows up at once.
+    this.request = fetch(this.path, { signal: controller.signal, cache: 'no-cache' })
       .then(response => {
         if (!response.ok) throw new Error('Search index unavailable')
         return response.text()
@@ -193,14 +212,17 @@ class LocalSearch {
         this.datas = entries.filter(data => data && data.title && data.url).map(data => {
           const url = new URL(data.url, location.origin)
           if (!/^https?:$/.test(url.protocol)) return null
-          const title = escape(String(data.title).trim())
-          const content = escape(String(data.content || '').trim().replace(/<[^>]+>/g, ''))
+          // Plain text from here on. Titles already are (front-matter text, which the XML index
+          // escapes and textContent unescapes); content is HTML, so its tags are stripped before
+          // decoding and `&lt;div&gt;` stays text.
+          const title = String(data.title).trim()
+          const content = LocalSearch.decode(String(data.content || '').replace(/<[^>]+>/g, '')).trim()
           return {
             title,
             content,
             url: url.href,
-            titleLc: title.toLowerCase(),
-            contentLc: content.toLowerCase()
+            titleLc: LocalSearch.fold(title),
+            contentLc: LocalSearch.fold(content)
           }
         }).filter(Boolean)
         this.isfetched = true
@@ -261,11 +283,10 @@ class LocalSearch {
 
 ;(() => {
 // Search
-  const { path, top_n_per_article, unescape, languages } = GLOBAL_CONFIG.localSearch
+  const { path, top_n_per_article, languages } = GLOBAL_CONFIG.localSearch
   const localSearch = new LocalSearch({
     path,
-    top_n_per_article,
-    unescape
+    top_n_per_article
   })
 
   const input = document.querySelector('#local-search-input input')
@@ -273,7 +294,7 @@ class LocalSearch {
 
   const inputEventFunction = () => {
     if (!localSearch.isfetched) return
-    const searchText = input.value.trim().toLowerCase()
+    const searchText = LocalSearch.fold(input.value.trim())
     const keywords = searchText.split(/[-\s]+/)
     const container = document.getElementById('local-search-results')
     let resultItems = []
@@ -311,10 +332,73 @@ class LocalSearch {
   const $searchDialog = document.querySelector('#local-search .search-dialog')
   const $loadDataItem = document.getElementById('loading-database')
   const $error = document.getElementById('search-error')
-  let previousFocus
-  let previousOverflow = ''
+  const trigger = document.querySelector('#search-button > .search')
+  const root = document.documentElement
+  let previousFocus = null
+  let inertElements = []
+  let unlockScroll = null
+  let hideTimer = 0
+
+  // Stop the page scrolling without shifting it sideways when a classic scrollbar goes
+  // away: keep its gutter, or, where the gutter goes too (no scrollbar-gutter support,
+  // ::-webkit-scrollbar styled scrollbars), pad the body by the width it gave back.
+  // The root's box is measured because Chromium only updates its clientWidth next frame.
+  // No fixed box reaches into a kept gutter, the mask included; only the canvas paints
+  // there, so the canvas gets the page's colour to dim with the mask (toybox-theme.css).
+  const lockScroll = () => {
+    const { body } = document
+    const saved = [root.style.overflow, root.style.scrollbarGutter, body.style.paddingRight]
+    const width = () => root.getBoundingClientRect().width
+    const before = width()
+    if (window.innerWidth - before > 0.5) root.style.scrollbarGutter = 'stable'
+    root.style.overflow = 'hidden'
+    const gap = width() - before
+    if (gap > 0.5) {
+      root.style.scrollbarGutter = saved[1]
+      body.style.paddingRight = gap + 'px'
+    } else if (root.style.scrollbarGutter === 'stable') {
+      root.style.setProperty('--toybox-page-paint', getComputedStyle(body).backgroundColor)
+      root.classList.add('toybox-gutter-paint')
+    }
+    return () => {
+      root.style.overflow = saved[0]
+      root.style.scrollbarGutter = saved[1]
+      body.style.paddingRight = saved[2]
+      root.classList.remove('toybox-gutter-paint')
+      root.style.removeProperty('--toybox-page-paint')
+    }
+  }
+
+  // While the dialog is open the rest of the page leaves the tab order and the
+  // accessibility tree; elements that were inert already are left alone.
+  const setPageInert = inert => {
+    if (!inert) {
+      inertElements.forEach(el => el.removeAttribute('inert'))
+      inertElements = []
+      return
+    }
+    const host = $searchDialog.closest('body > *')
+    inertElements = Array.from(document.body.children).filter(el => el !== host && !el.hasAttribute('inert'))
+    inertElements.forEach(el => el.setAttribute('inert', ''))
+  }
+
+  // Back to the element that opened the dialog, or to the search button when that was the
+  // page itself (Safari does not focus links on click) or it no longer takes focus: gone or
+  // hidden. Hidden includes visibility: hidden (the closed contents overlay), which keeps its
+  // boxes, so the attempt is checked instead of guessed from layout.
+  const restoreFocus = () => {
+    const target = previousFocus
+    previousFocus = null
+    if (target && target !== document.body && target.isConnected) {
+      target.focus({ preventScroll: true })
+      if (document.activeElement === target) return
+    }
+    if (trigger) trigger.focus({ preventScroll: true })
+  }
 
   const onDialogKeydown = event => {
+    // While an IME composes, Esc cancels the candidate list instead of closing the dialog.
+    if (event.isComposing || event.keyCode === 229) return
     if (event.key === 'Escape') {
       event.preventDefault()
       closeSearch()
@@ -332,36 +416,68 @@ class LocalSearch {
     }
   }
 
+  // Scrolling comes back with the dialog gone, once the gutter's shade has faded out too.
+  const hideDialog = () => {
+    clearTimeout(hideTimer)
+    $searchDialog.removeEventListener('animationend', onExitEnd)
+    $searchDialog.classList.remove('is-open', 'is-closing')
+    $searchDialog.removeAttribute('inert')
+    if (unlockScroll) unlockScroll()
+    unlockScroll = null
+  }
+  const onExitEnd = event => {
+    if (event.target === $searchDialog) hideDialog()
+  }
+
   const openSearch = () => {
-    if ($searchDialog.classList.contains('is-open')) return
-    if (window.ToyboxSettings) window.ToyboxSettings.closePanel()
+    if ($searchDialog.classList.contains('is-open') && !$searchDialog.classList.contains('is-closing')) return
+    hideDialog()
+    // Taken before the settings panel closes, since closing it can move focus.
     previousFocus = document.activeElement
-    previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    $searchMask.style.display = 'block'
+    if (window.ToyboxSettings) window.ToyboxSettings.closePanel()
+    unlockScroll = lockScroll()
+    setPageInert(true)
+    // Shows the mask and hides the animated canvases under its blur (toybox-theme.css).
+    root.classList.add('toybox-search-open')
     $searchDialog.classList.add('is-open')
     $searchDialog.setAttribute('aria-hidden', 'false')
-    document.addEventListener('keydown', onDialogKeydown)
+    // Capture phase: the modal sees Esc before the page's handlers, which skip a handled key.
+    document.addEventListener('keydown', onDialogKeydown, true)
     input.focus()
     localSearch.fetchData()
   }
 
   const closeSearch = () => {
-    if (!$searchDialog.classList.contains('is-open')) return
-    document.body.style.overflow = previousOverflow
-    $searchDialog.classList.remove('is-open')
+    if (!$searchDialog.classList.contains('is-open') || $searchDialog.classList.contains('is-closing')) return
+    document.removeEventListener('keydown', onDialogKeydown, true)
     $searchDialog.setAttribute('aria-hidden', 'true')
-    $searchMask.style.display = 'none'
-    document.removeEventListener('keydown', onDialogKeydown)
-    if (previousFocus && previousFocus.isConnected) previousFocus.focus()
+    root.classList.remove('toybox-search-open')
+    // The page must be interactive again before focus can return to it.
+    setPageInert(false)
+    restoreFocus()
+    // Play the exit animation, then hide. The fallback timer follows the animation's
+    // computed (token) duration in case animationend never arrives.
+    $searchDialog.setAttribute('inert', '')
+    $searchDialog.classList.add('is-closing')
+    $searchDialog.addEventListener('animationend', onExitEnd)
+    const duration = parseFloat(getComputedStyle($searchDialog).animationDuration) || 0
+    hideTimer = setTimeout(hideDialog, duration * 1000 + 50)
   }
 
   // Results are rebuilt from the whole index, so wait for a short typing pause.
   let inputTimer = 0
-  input.addEventListener('input', () => {
+  const scheduleSearch = () => {
     clearTimeout(inputTimer)
     inputTimer = setTimeout(inputEventFunction, 120)
+  }
+  // Pinyin and other IMEs fire input for every intermediate state: search the committed text.
+  // Android predictive keyboards compose Latin words the same way, so there results follow
+  // each committed word (space, Enter, a suggestion) rather than each letter. That is the
+  // trade-off: searching mid-composition after a pause would flash pinyin matches again.
+  input.addEventListener('input', event => {
+    if (!event.isComposing) scheduleSearch()
   })
+  input.addEventListener('compositionend', scheduleSearch)
   document.querySelector('#local-search .search-close-button').addEventListener('click', closeSearch)
   document.getElementById('search-retry').addEventListener('click', () => localSearch.fetchData())
   $searchMask.addEventListener('click', closeSearch)
@@ -381,16 +497,24 @@ class LocalSearch {
     $searchDialog.setAttribute('aria-busy', 'false')
     inputEventFunction()
   })
-  // Warm the index once the page has finished loading and the main thread is idle;
-  // opening the dialog still fetches it on demand.
+  const saveData = () => Boolean(navigator.connection && navigator.connection.saveData)
+  // With `preload`, warm the index once the page has finished loading and the main
+  // thread is idle; opening the dialog still fetches it on demand.
   const preloadIndex = () => {
-    if (navigator.connection && navigator.connection.saveData) return
+    if (saveData()) return
     if (window.requestIdleCallback) window.requestIdleCallback(() => localSearch.fetchData(), { timeout: 5000 })
     else setTimeout(() => localSearch.fetchData(), 1500)
   }
+  // Otherwise start the download when the pointer, a finger or focus reaches the search
+  // button, a moment before the click that needs it.
+  const warmIndex = () => {
+    if (!saveData()) localSearch.fetchData()
+  }
 
-  const trigger = document.querySelector('#search-button > .search')
-  if (trigger) trigger.addEventListener('click', openSearch)
+  if (trigger) {
+    trigger.addEventListener('click', openSearch)
+    for (const type of ['pointerenter', 'touchstart', 'focusin']) trigger.addEventListener(type, warmIndex, { once: true, passive: true })
+  }
   if (GLOBAL_CONFIG.localSearch.preload) {
     if (document.readyState === 'complete') preloadIndex()
     else window.addEventListener('load', preloadIndex, { once: true })

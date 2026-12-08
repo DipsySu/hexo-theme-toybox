@@ -261,8 +261,24 @@ document.addEventListener('DOMContentLoaded', function () {
       }
 
       // body.toybox-toc-open moves #rightside out of the panel's corner (rightside.styl).
+      // The overlay's fades are declared on is-open and is-closing (toybox-theme.css), not on
+      // the closed state, so crossing the 900px breakpoint plays neither. is-closing is
+      // dropped once the fade out is over.
+      let closingTimer = 0
+      const endClosing = () => {
+        clearTimeout(closingTimer)
+        $cardTocLayout.classList.remove('is-closing')
+      }
+      // The longest transition including its delay, in ms (computed times are in seconds).
+      const transitionMs = () => {
+        const style = window.getComputedStyle($cardTocLayout)
+        const delays = style.transitionDelay.split(',')
+        return Math.max(0, ...style.transitionDuration.split(',').map((time, i) => (parseFloat(time) + parseFloat(delays[i % delays.length])) * 1000))
+      }
+
       window.mobileToc = {
         open: (trigger) => {
+          endClosing()
           $cardTocLayout.classList.add('is-open')
           document.body.classList.add('toybox-toc-open')
           window.mobileToc.trigger = trigger
@@ -275,7 +291,13 @@ document.addEventListener('DOMContentLoaded', function () {
           }
         },
         close: (restoreFocus = false) => {
+          const wasOpen = $cardTocLayout.classList.contains('is-open')
           $cardTocLayout.classList.remove('is-open')
+          if (wasOpen) {
+            $cardTocLayout.classList.add('is-closing')
+            clearTimeout(closingTimer)
+            closingTimer = setTimeout(endClosing, transitionMs() + 50)
+          }
           document.body.classList.remove('toybox-toc-open')
           tocButtons().forEach(button => button.setAttribute('aria-expanded', 'false'))
           if (restoreFocus && window.mobileToc.trigger) window.mobileToc.trigger.focus({ preventScroll: true })
@@ -475,16 +497,24 @@ document.addEventListener('DOMContentLoaded', function () {
     }
   })
 
+  // One Esc closes one layer. The lightbox and search come first (search marks the key
+  // handled); this listener runs before the settings panel's, so it waits for an open panel.
   document.addEventListener('keydown', function (event) {
-    if (event.key !== 'Escape') return
+    if (event.key !== 'Escape' || event.defaultPrevented || document.querySelector('.fancybox__container')) return
+    const panel = document.getElementById('toybox-preferences-panel')
+    if (panel && !panel.hidden) return
     // The drawer covers everything else, so it closes first.
     if (mobileSidebarOpen) {
+      event.preventDefault()
       sidebarFn.close(true)
       return
     }
     const exit = document.querySelector('.exit-readmode')
+    const toc = window.mobileToc && document.querySelector('#card-toc.is-open')
+    if (!exit && !toc) return
+    event.preventDefault()
     if (exit) exit.click()
-    else if (window.mobileToc && document.querySelector('#card-toc.is-open')) window.mobileToc.close(true)
+    else window.mobileToc.close(true)
   })
 
   /**

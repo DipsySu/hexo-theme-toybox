@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const vm = require('node:vm')
-const { compile, loadHexo, read, settingsRuntime } = require('./helpers')
+const { compile, loadHexo, read, section, settingsRuntime } = require('./helpers')
 
 const { helpers } = loadHexo('scripts/helpers/collections.js')
 const excerptHelpers = loadHexo('scripts/helpers/excerpt.js').helpers
@@ -310,9 +310,10 @@ test('a settings file that fails to run is reported once and pages still render'
   }
 })
 
-test('tag filtering and sorting work over the full SSR index and keep focus', () => {
-  let focused = null
-  const control = props => Object.assign({ hidden: false, disabled: true, value: '', dataset: {}, listeners: {}, addEventListener (type, callback) { this.listeners[type] = callback }, focus () { focused = this } }, props)
+// collection-ui.js running over a fake tag index with three tags.
+function tagIndexRuntime () {
+  const state = { focused: null }
+  const control = props => Object.assign({ hidden: false, disabled: true, value: '', dataset: {}, listeners: {}, addEventListener (type, callback) { this.listeners[type] = callback }, focus () { state.focused = this } }, props)
   const item = (name, count) => ({ hidden: false, name, dataset: { count }, querySelector: () => ({ textContent: name }) })
   const items = [item('Hexo', 5), item('Zebra', 3), item('alpha', 1)]
   const grid = { hidden: false, children: items.slice(), appendChild (node) { this.children.splice(this.children.indexOf(node), 1); this.children.push(node) } }
@@ -332,21 +333,25 @@ test('tag filtering and sorting work over the full SSR index and keep focus', ()
   }
   runtime.window = runtime
   vm.runInNewContext(collectionUi, runtime)
+  return { state, items, grid, input, sort, clear, reset, status, empty }
+}
 
+test('tag filtering and sorting work over the full SSR index and keep focus', () => {
+  const { state, items, grid, input, sort, clear, reset, status, empty } = tagIndexRuntime()
   assert.equal(input.disabled, false)
   assert.equal(sort.disabled, false)
   input.value = 'HE'
-  input.listeners.input()
+  input.listeners.input({})
   assert.deepEqual(items.map(entry => entry.hidden), [false, true, true])
   assert.equal(clear.hidden, false)
   assert.match(status.textContent, /collection\.tagResults .*"shown":1,"total":3/)
 
   input.value = 'zzz'
-  input.listeners.input()
+  input.listeners.input({})
   assert.equal(empty.hidden, false)
   assert.equal(grid.hidden, true)
   reset.listeners.click()
-  assert.equal(focused, input)
+  assert.equal(state.focused, input)
   assert.equal(input.value, '')
   assert.deepEqual(items.map(entry => entry.hidden), [false, false, false])
   assert.match(status.textContent, /collection\.tagAll/)
@@ -359,6 +364,30 @@ test('tag filtering and sorting work over the full SSR index and keep focus', ()
   assert.deepEqual(grid.children.map(entry => entry.name), ['Hexo', 'Zebra', 'alpha'])
 })
 
+test('tag filtering waits for committed IME text and leaves Esc to the IME', () => {
+  const { items, input, status } = tagIndexRuntime()
+  const visible = () => items.filter(entry => !entry.hidden).map(entry => entry.name)
+  // Pinyin for 'he' composes through intermediate Latin states before committing.
+  for (const value of ['h', 'he']) {
+    input.value = value
+    input.listeners.input({ isComposing: true })
+    assert.deepEqual(visible(), ['Hexo', 'Zebra', 'alpha'])
+  }
+  let prevented = false
+  input.listeners.keydown({ key: 'Escape', isComposing: true, keyCode: 229, preventDefault () { prevented = true }, stopPropagation () {} })
+  assert.equal(prevented, false)
+  assert.equal(input.value, 'he')
+
+  input.value = 'Hexo'
+  input.listeners.compositionend({})
+  assert.deepEqual(visible(), ['Hexo'])
+  assert.match(status.textContent, /"shown":1/)
+  input.listeners.keydown({ key: 'Escape', keyCode: 27, preventDefault () { prevented = true }, stopPropagation () {} })
+  assert.equal(prevented, true)
+  assert.equal(input.value, '')
+  assert.deepEqual(visible(), ['Hexo', 'Zebra', 'alpha'])
+})
+
 test('destination pickers commit keyboard steps on Enter and retain native pointer navigation', () => {
   const destinations = ['/archives/', '/archives/page/2/', '/archives/page/3/']
   const assigned = []
@@ -367,8 +396,7 @@ test('destination pickers commit keyboard steps on Enter and retain native point
     options: destinations.map(value => ({ value })),
     get value () { return destinations[this.selectedIndex] },
     set value (value) { this.selectedIndex = destinations.indexOf(value) },
-    addEventListener (event, callback) { this.listeners[event] = callback },
-    closest () { return null }
+    addEventListener (event, callback) { this.listeners[event] = callback }
   }
   const runtime = {
     document: { readyState: 'complete', querySelectorAll: selector => selector === 'select[data-toybox-destination]' ? [select] : [] },
@@ -394,4 +422,14 @@ test('destination pickers commit keyboard steps on Enter and retain native point
   select.value = destinations[2]
   select.listeners.change()
   assert.deepEqual(assigned, [destinations[1], destinations[2]])
+})
+
+test('the mobile rail shows its picker from the first paint, not once the script has run', () => {
+  const mobile = section('source/css/toybox-theme.css', '@media (max-width: 900px) {', '\n}\n')
+  assert.match(mobile, /html\.toybox-js \.toybox-collection-view \.toybox-rail-list { display: none; }/)
+  assert.match(mobile, /html\.toybox-js \.toybox-collection-view \.toybox-rail-picker { display: block;/)
+  assert.doesNotMatch(read('source/css/toybox-theme.css') + collectionUi, /is-enhanced/)
+  assert.match(read('layout/includes/head.pug'), /^script document\.documentElement\.classList\.add\('toybox-js'\)$/m)
+  // Until collection-ui.js binds it the select cannot navigate, so it is rendered disabled.
+  assert.match(read('layout/includes/collection/rail.pug'), /select#toybox-rail-select\(data-toybox-destination disabled\)/)
 })
