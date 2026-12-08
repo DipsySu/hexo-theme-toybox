@@ -429,6 +429,14 @@ document.addEventListener('DOMContentLoaded', function () {
     },
     scrollToTop: () => { // Back to top
       btf.scrollToDest(0, 500)
+      // The controls hide at the top, which would drop keyboard focus to <body>:
+      // it moves up with the page, so the next Tab starts from the header.
+      const $header = document.getElementById('page-header')
+      const active = document.activeElement
+      if (!$header || !active || !active.closest || !active.closest('#rightside')) return
+      $header.setAttribute('tabindex', '-1')
+      $header.addEventListener('blur', () => $header.removeAttribute('tabindex'), { once: true })
+      $header.focus({ preventScroll: true })
     },
     hideAsideBtn: button => { // Hide aside
       const $htmlDom = document.documentElement.classList

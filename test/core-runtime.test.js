@@ -260,6 +260,40 @@ test('rightside visibility and the nav-fixed hook follow scroll state through cl
   assert.deepEqual(page.writes, [], 'no inline styles: the transform used to push the buttons over the text')
 })
 
+test('back to top hands keyboard focus to the header before the controls hide', () => {
+  const run = active => {
+    const scrolls = []
+    const header = {
+      attributes: {},
+      listeners: {},
+      focused: [],
+      setAttribute (key, value) { this.attributes[key] = value },
+      removeAttribute (key) { delete this.attributes[key] },
+      // Spread: objects made inside the vm context have another realm's prototype.
+      addEventListener (type, listener, options) { this.listeners[type] = { listener, options: { ...options } } },
+      focus (options) { this.focused.push({ ...options }) }
+    }
+    const context = {
+      btf: { scrollToDest: (...args) => scrolls.push(args) },
+      document: { activeElement: active, getElementById: id => id === 'page-header' ? header : null }
+    }
+    const actions = evaluate('', context, '({' + section('source/js/main.js', '    scrollToTop:', '    hideAsideBtn:') + '})')
+    actions.scrollToTop()
+    return { header, scrolls }
+  }
+  const keyboard = run({ closest: selector => selector === '#rightside' ? {} : null })
+  assert.deepEqual(keyboard.scrolls, [[0, 500]])
+  assert.deepEqual(keyboard.header.focused, [{ preventScroll: true }], 'focus follows the page up instead of falling to <body>')
+  assert.equal(keyboard.header.attributes.tabindex, '-1')
+  assert.deepEqual(keyboard.header.listeners.blur.options, { once: true })
+  keyboard.header.listeners.blur.listener()
+  assert.equal(keyboard.header.attributes.tabindex, undefined, 'the header leaves no trace in the tab order')
+
+  const pointer = run({ closest: () => null })
+  assert.deepEqual(pointer.header.focused, [], 'focus elsewhere (a Safari click focuses nothing) stays put')
+  assert.match(read('source/css/toybox-theme.css'), /#page-header\[tabindex='-1'\]:focus \{ outline: none; \}/)
+})
+
 test('a page too short to scroll pins its controls without a scroll listener', () => {
   const page = scrollRuntime(700)
   assert.ok(page.rightside.contains('is-shown'))
