@@ -218,7 +218,7 @@ document.addEventListener('DOMContentLoaded', function () {
     const $header = document.getElementById('page-header')
     const isShowPercent = GLOBAL_CONFIG.percent.rightside
 
-    // A page that cannot scroll keeps its controls out.
+    // A page too short to scroll shows its controls for good, without a scroll listener.
     if (document.body.scrollHeight <= innerHeight) {
       $rightside.classList.add('is-shown', 'is-pinned')
       return
