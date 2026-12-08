@@ -17,12 +17,14 @@
     transition: all .3s
 
 // Skip link (layout.pug): off screen until it takes keyboard focus. Moved with a
-// transform, not top, so it never shifts layout.
+// transform, not top, so it never shifts layout. Above the page chrome (z-index
+// 120 at most) but under the search mask (1000) and dialog, so it never covers
+// an open modal.
 body.toybox-theme .toybox-skip-link
   position: fixed
   top: 12px
   left: 12px
-  z-index: 1010
+  z-index: 999
   display: inline-flex
   align-items: center
   min-height: var(--control-min-size)
@@ -43,8 +45,8 @@ body.toybox-theme .toybox-skip-link
   @media print
     display: none
 
-// Skip targets take focus (tabindex -1) only so the next Tab starts inside them;
-// they are not controls, so no ring. Stop below the fixed nav and reader toolbar.
+// Skip targets hold focus (main.js) only so the next Tab starts inside them; they
+// are not controls, so no ring. Stop below the fixed nav and reader toolbar.
 #content-inner, #article-container, #error-wrap
   &:focus
     outline: none
