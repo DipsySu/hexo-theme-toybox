@@ -5,6 +5,27 @@ const test = require('node:test')
 const { classList, clock, evaluate, eventTarget, read, section } = require('./helpers')
 const ANIM = 'source/js/pixel-anim-toggle.js'
 
+// A stylesheet's rules as { selector, body, media }, where media lists the enclosing at-rule preludes.
+function cssRules (css) {
+  const rules = []
+  const open = []
+  let text = ''
+  for (const char of css.replace(/\/\*[\s\S]*?\*\//g, '')) {
+    if (char === '{') {
+      open.push(text.trim())
+      text = ''
+    } else if (char === '}') {
+      const prelude = open.pop()
+      if (!prelude.startsWith('@')) rules.push({ selector: prelude, body: text.trim(), media: open.slice() })
+      text = ''
+    } else {
+      text += char
+    }
+  }
+  return rules
+}
+const selectors = rule => rule.selector.split(',').map(selector => selector.trim())
+
 // A rack of `count` cartridges laid out like home-toybox.css at <=1180px: 12px track padding, 18px gaps,
 // 200px cartridges and one 290px selection. Layout follows the classes, without transitions.
 function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () => 0, scrollend = false, lightsWidth = 0, motionOff = false, systemReduced = false } = {}) {
@@ -357,6 +378,41 @@ test('enlarged system text squeezes the featured excerpt before the open button'
   assert.match(css, /#recent-posts \.toybox-featured \.content \{ display: -webkit-box; flex-shrink: 1; min-height: 0;/)
   assert.match(css, /body\.toybox-home \.toybox-open-button \{ display: none; flex-shrink: 0; margin-top: auto; \}/)
   assert.doesNotMatch(css, /text-size-adjust/)
+})
+
+test('titles never shrink: the cover gives way to a sticker sized to its text, so no line is cut', () => {
+  const home = cssRules(read('source/css/home-toybox.css'))
+  const paper = cssRules(read('source/css/paper-stage.css'))
+  // line-clamp only drops whole lines, so a title box shrunk by flex would cut through its glyphs.
+  const titles = [...home, ...paper].filter(rule => selectors(rule).some(selector => selector.endsWith('.article-title')))
+  const base = titles.find(rule => rule.selector === 'body.toybox-home #recent-posts .article-title')
+  assert.match(base.body, /flex: 0 0 auto;/)
+  assert.doesNotMatch(base.body, /min-height/)
+  for (const rule of titles.filter(rule => rule !== base)) assert.doesNotMatch(rule.body, /flex|min-height/, rule.selector)
+
+  const unscoped = selector => home.find(rule => rule.selector === selector && !rule.media.length)
+  assert.match(unscoped('body.toybox-home .recent-post-item .post_cover').body, /flex: 0 1000 52%;[\s\S]* min-height: 0;/)
+  assert.equal(unscoped('body.toybox-home #recent-posts .recent-post-item:not(.toybox-featured) .recent-post-info').body, 'flex-basis: auto;')
+  // Elsewhere the selection's sticker keeps a zero basis, so its excerpt is squeezed before the cover gives way.
+  assert.match(unscoped('body.toybox-home .recent-post-item .recent-post-info').body, /flex: 1; min-height: 0;/)
+  // Wherever the selection hides its excerpt, its sticker is sized to its text, so a long title never pushes Ⓐ out.
+  for (const sheet of [home, paper]) {
+    const hidden = sheet.filter(rule => /\.toybox-featured \.content$/.test(rule.selector) && rule.body === 'display: none;')
+    assert.equal(hidden.length, 2)
+    for (const rule of hidden) {
+      const sized = sheet.some(other => /\.toybox-featured \.recent-post-info$/.test(other.selector) && other.body === 'flex-basis: auto;' && other.media.join() === rule.media.join())
+      assert.ok(sized, rule.media.join())
+    }
+  }
+
+  // Cartridge type is larger than paper's: under 440px the other cartridges keep one title line, and under 340px only that.
+  const others = part => home.find(rule => rule.selector === 'body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item:not(.toybox-featured) ' + part)
+  const oneLine = others('.article-title')
+  assert.equal(oneLine.body, '-webkit-line-clamp: 1;')
+  assert.deepEqual(oneLine.media, ['@media (max-width: 1180px) and (max-height: 440px)'])
+  const noDate = others('.article-meta-wrap')
+  assert.equal(noDate.body, 'display: none;')
+  assert.deepEqual(noDate.media, ['@media (max-width: 1180px) and (max-height: 340px)'])
 })
 
 test('a page of many cartridges keeps the current light in view and numbers slots past nine', () => {

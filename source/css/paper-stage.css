@@ -240,6 +240,8 @@ body.toybox-paper #local-search .search-dialog,
     .toybox-paper .toybox-card-track { --rack-height: clamp(250px, calc(100svh - 176px), 450px); }
   }
   body.toybox-paper.toybox-home #recent-posts .toybox-featured .content { display: none; }
+  /* As on cartridges, the selection's text is then sized to its content, so the cover yields to the title and open control. */
+  body.toybox-paper.toybox-home #recent-posts .toybox-featured .recent-post-info { flex-basis: auto; }
 }
 /* Portrait phones around 600–740px tall still need room for the headline and the open control. */
 @media (max-width: 680px) and (min-height: 601px) and (max-height: 740px) {
@@ -248,6 +250,7 @@ body.toybox-paper #local-search .search-dialog,
     .toybox-paper .toybox-card-track { --rack-height: clamp(360px, calc(100svh - 235px), 430px); }
   }
   body.toybox-paper.toybox-home #recent-posts .toybox-featured .content { display: none; }
+  body.toybox-paper.toybox-home #recent-posts .toybox-featured .recent-post-info { flex-basis: auto; }
 }
 @media (max-width: 1180px) and (max-height: 520px) {
   body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-meta-wrap,
