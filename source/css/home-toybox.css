@@ -236,6 +236,10 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
   body.toybox-home:not(.toybox-paper) #recent-posts .toybox-featured .content { display: none; }
   body.toybox-home:not(.toybox-paper) #recent-posts .toybox-featured .recent-post-info { flex-basis: auto; }
 }
+/* Reserve two title lines so switching cartridges keeps the visible cover at the same height. */
+@media (max-width: 1180px) and (min-height: 441px) and (max-height: 600px), (max-width: 680px) and (min-height: 601px) and (max-height: 740px) {
+  body.toybox-home:not(.toybox-paper) #recent-posts .toybox-featured .article-title { min-height: 2.9em; }
+}
 /* Landscape phones: the cover, excerpt and date give way to the title and the Ⓐ button. The other cartridges
    keep their title link, without the arrow that would sit on its second line. */
 @media (max-width: 1180px) and (max-height: 520px) {

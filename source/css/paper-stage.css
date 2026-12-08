@@ -254,6 +254,10 @@ body.toybox-paper #local-search .search-dialog,
   body.toybox-paper.toybox-home #recent-posts .toybox-featured .content { display: none; }
   body.toybox-paper.toybox-home #recent-posts .toybox-featured .recent-post-info { flex-basis: auto; }
 }
+/* Two lines of the paper title's 1.4 line height keep the selected cover steady. */
+@media (max-width: 1180px) and (min-height: 441px) and (max-height: 600px), (max-width: 680px) and (min-height: 601px) and (max-height: 740px) {
+  body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-title { min-height: 2.8em; }
+}
 @media (max-width: 1180px) and (max-height: 520px) {
   body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-meta-wrap,
   body.toybox-paper.toybox-home .toybox-card-arrow { display: none; }
@@ -265,6 +269,11 @@ body.toybox-paper #local-search .search-dialog,
   }
   body.toybox-paper.toybox-home .recent-post-item .post_cover { display: none; }
   body.toybox-paper.toybox-home .recent-post-item .recent-post-info { margin-top: 0; }
+}
+/* Idle paper is 56px shorter than the selection, so on the shortest racks a second line is cut and the date competes. Keep one whole line and let the date yield. */
+@media (max-width: 1180px) and (max-height: 360px) {
+  body.toybox-paper.toybox-home #recent-posts .recent-post-item:not(.toybox-featured) .article-title { -webkit-line-clamp: 1; }
+  body.toybox-paper.toybox-home #recent-posts .recent-post-item:not(.toybox-featured) .article-meta-wrap { display: none; }
 }
 @media (max-width: 680px) and (max-height: 440px) {
   .toybox-paper .toybox-deck-header { flex-wrap: nowrap; }

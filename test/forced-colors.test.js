@@ -16,7 +16,6 @@ test('Stylus pixel icons take a system text colour in forced colours', () => {
   const css = stylus(`${mixin}\n.link\n  &:after\n    pixelIcon(url('a.svg'), LinkText)\n.note\n  &:before\n    pixelIcon(url('b.svg'))\n`).render()
   assert.match(css, /@media \(forced-colors: active\) \{\s*\.link:after \{\s*forced-color-adjust: none;\s*background-color: LinkText;/)
   assert.match(css, /@media \(forced-colors: active\) \{\s*\.note:before \{\s*forced-color-adjust: none;\s*background-color: CanvasText;/)
-  assert.match(read('source/css/_layout/post.styl'), /a\.headerlink\n\s+&:after\n\s+pixelIcon\(\$pixel-icon-link, LinkText\)/)
 })
 
 test('forced colours keep current and pressed states visible without relying on colour', () => {

@@ -107,34 +107,69 @@ beautify()
     line-height: 1em
 
   if hexo-config('anchor.button.enable')
+    // Hexo prints an empty anchor before the heading text. The box is the hit target: the glyph stays centred in it, and the size does not change on hover.
     a.headerlink
+      position: relative
+      display: inline-flex
+      align-items: center
+      justify-content: center
+      vertical-align: middle
+      flex: 0 0 auto
+      box-sizing: border-box
+      width: 44px
+      height: 44px
+      margin-inline-end: 4px
+      text-decoration: none
+
       &:after
         pixelIcon($pixel-icon-link, LinkText)
-        float: right
+        float: none
         color: var(--headline-presudo)
         font-size: .95em
+        line-height: 1
         transition: color var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out)
+
+      &:focus-visible
+        outline: 2px solid var(--accent-secondary)
+        outline-offset: 2px
 
       @media (hover: hover)
         &:hover
+          text-decoration: none
+
           &:after
             color: var(--pseudo-hover)
 
     if !hexo-config('anchor.button.always_show')
-      a.headerlink
-        &:after
-          opacity: 0
+      // Hover-capable pointers keep the glyph hidden until hover or keyboard focus. A touch device has no hover, so the control stays visible and reachable.
+      @media (hover: hover)
+        a.headerlink
+          &:after
+            opacity: 0
 
-      h1,
-      h2,
-      h3,
-      h4,
-      h5,
-      h6
-        &:hover
-          a.headerlink
+          &:focus-visible
             &:after
               opacity: 1
+
+        h1,
+        h2,
+        h3,
+        h4,
+        h5,
+        h6
+          &:hover
+            a.headerlink
+              &:after
+                opacity: 1
+
+          &:focus-within
+            a.headerlink
+              &:after
+                opacity: 1
+  else
+    // An empty anchor would still be a tab stop. Drop it; the heading keeps its own id for a direct # link.
+    a.headerlink
+      display: none
 
   ol,
   ul
