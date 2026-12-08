@@ -25,6 +25,8 @@ test('the mobile menu, friend links and related posts drop the Butterfly hover a
   const flink = read('source/css/_page/flink.styl')
   assert.doesNotMatch(flink, /text-bg-hover|transition: width|margin-left: -10px|width: 0\b/)
   assert.match(flink, /@media \(hover: hover\)\n\s+&:hover\n\s+border-color: var\(--color-border-strong\)\n\s+background: var\(--color-surface-soft\)/)
+  // The card clips its overflow, so the link fills it and rings it from the inside.
+  assert.match(flink, /\n\s+a\n\s+display: block\n\s+height: 100%\n[\s\S]*?&:focus-visible\n\s+outline-offset: -3px\n/)
   assert.doesNotMatch(read('source/css/_layout/relatedposts.styl'), /postImgHover/)
   assert.doesNotMatch(read('source/css/_layout/aside.styl'), /rotate\(360deg\)/)
   // No Stylus hover block paints Butterfly's blue any more.
