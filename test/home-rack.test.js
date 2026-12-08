@@ -125,6 +125,18 @@ test('the motion preference immediately stops carousel scrolling and motion-only
   assert.equal(system.scrolls[0].behavior, 'auto', 'the system setting wins even when the stored preference says on')
 })
 
+test('the motion switch stops every selection fade and every rack transition that reduced motion stops', () => {
+  const rules = cssRules(read('source/css/home-toybox.css'))
+  const off = selectors(rules.find(rule => rule.selector.startsWith('.toybox-stage.toybox-motion-off ') && /animation: none !important; transition: none !important;/.test(rule.body)))
+  const fades = rules.filter(rule => /animation: toybox-detail-in /.test(rule.body)).flatMap(selectors)
+  const reduced = rules.filter(rule => rule.media.includes('@media (prefers-reduced-motion: reduce)')).flatMap(selectors)
+  assert.equal(fades.length, 3)
+  assert.equal(reduced.length, 5)
+  // The stage class stands in for the page scoping, so the motion-off list names the same elements without it.
+  const counterpart = selector => '.toybox-stage.toybox-motion-off ' + selector.replace(/^body\.toybox-home /, '').replace(/^#recent-posts /, '')
+  for (const selector of [...fades, ...reduced]) assert.ok(off.includes(counterpart(selector)), `${selector} still moves with the motion switch off`)
+})
+
 test('only the selected cartridge carries the selection class, added without a forced reflow', () => {
   const shelf = rack()
   assert.equal(shelf.cards.some(card => card.classList.contains('is-toybox-selected')), false)

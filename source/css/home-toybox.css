@@ -153,12 +153,15 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
 .toybox-page-entering[data-toybox-page-direction='previous'] .toybox-card-track { animation-name: rack-arrive-previous; }
 @keyframes rack-arrive-next { from { opacity: 0; transform: translateX(16px); } }
 @keyframes rack-arrive-previous { from { opacity: 0; transform: translateX(-16px); } }
-/* Applies the shared motion preference to the rack even when its preferences control is hidden. */
+/* Applies the shared motion preference to the rack even when its preferences control is hidden: it stops everything the
+   reduced-motion block below stops, and every detail a new selection fades in. */
 .toybox-stage.toybox-motion-off .toybox-card-track,
 .toybox-stage.toybox-motion-off .recent-post-item,
 .toybox-stage.toybox-motion-off .recent-post-item .post_cover,
 .toybox-stage.toybox-motion-off .toybox-selection-frame::before,
 .toybox-stage.toybox-motion-off .toybox-selection-frame::after,
+.toybox-stage.toybox-motion-off .toybox-slot-light,
+.toybox-stage.toybox-motion-off .is-toybox-selected .article-meta-wrap,
 .toybox-stage.toybox-motion-off .is-toybox-selected .content,
 .toybox-stage.toybox-motion-off .is-toybox-selected .toybox-open-button { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 /* Dark theme: muted plastic tones with dark neutral stickers. */
