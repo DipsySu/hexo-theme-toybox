@@ -33,6 +33,29 @@
     return window.ToyboxSettings ? window.ToyboxSettings.bind(el, key, params, attribute) : el
   }
 
+  // Milliseconds until el's CSS transitions (or animations) finish, read from its computed style, so a
+  // timer waiting for them follows the motion tokens, the active skin and reduced motion. With `property`,
+  // only that property's transition counts, unless el does not transition it at all.
+  function motionTime(el, kind, property) {
+    var style = el && window.getComputedStyle ? window.getComputedStyle(el) : null
+    if (!style) return 0
+    var durations = String(style[kind + 'Duration'] || '0s').split(',')
+    var delays = String(style[kind + 'Delay'] || '0s').split(',')
+    // The nth transition property runs for the nth duration and delay (shorter lists repeat).
+    var names = property ? String(style.transitionProperty || 'all').split(',') : []
+    var own = names.map(function(name, index) { name = name.trim(); return name === property || name === 'all' ? index : -1 })
+      .filter(function(index) { return index >= 0 })
+    var counted = own.length ? own : durations.map(function(duration, index) { return index })
+    return counted.reduce(function(longest, index) {
+      return Math.max(longest, cssTime(durations[index % durations.length]) + cssTime(delays[index % delays.length]))
+    }, 0)
+  }
+
+  function cssTime(value) {
+    var number = parseFloat(value) || 0
+    return /ms\s*$/.test(value) ? number : number * 1000
+  }
+
   // Colour and gradient thumbnails share the cover sizing rule in toybox-theme.css.
   function markCoverFallbacks() {
     document.querySelectorAll('.relatedPosts .cover, #pagination .cover').forEach(function(el) {
@@ -184,11 +207,24 @@
     var nextButton = deck.querySelector('[data-toybox-direction="next"]')
     var counter = deck.querySelector('.toybox-deck-counter')
     var numberButtons = Array.prototype.slice.call(deck.querySelectorAll('[data-toybox-index]'))
+    var lights = deck.querySelector('.toybox-selector-lights')
+    var lightFrame = 0
     var currentIndex = 0
-    var switching = false
     var switchTimer = 0
-    var pointerStart = null
+    var lastKeyStep = 0
+    var rest = null
+    var lastWidth = 0
+    var frame = 0
+    var holdFrame = 0
+    var holdTimer = 0
+    // True while the rack is scrolling itself, so only scrolling the visitor does picks a cartridge.
+    var selfScroll = false
+    var scrollIdleTimer = 0
+    var touching = false
+    var settleOnRelease = false
+    var scrollEndEvent = 'onscrollend' in window
     var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    var scrollBehavior = reducedMotion ? 'auto' : 'smooth'
 
     function updateCounter() {
       if (counter) {
@@ -201,6 +237,17 @@
       })
     }
 
+    // With more cartridges than lights fit, the lights scroll: keep the current one in view.
+    function revealLight() {
+      lightFrame = 0
+      var button = numberButtons[currentIndex]
+      if (!lights || !button || lights.scrollWidth <= lights.clientWidth) return
+      var start = button.offsetLeft
+      var end = start + button.offsetWidth
+      if (start < lights.scrollLeft) lights.scrollLeft = start
+      else if (end > lights.scrollLeft + lights.clientWidth) lights.scrollLeft = end - lights.clientWidth
+    }
+
     function updateSlideState() {
       var slides = Array.prototype.slice.call(track.children)
       slides.forEach(function(slide, index) {
@@ -209,50 +256,220 @@
       })
     }
 
-    function centerSelected(card, behavior) {
-      if (!card || !viewport.scrollTo) return
-      var targetLeft = card.offsetLeft - (viewport.clientWidth - card.offsetWidth) / 2
-      var maxLeft = Math.max(0, viewport.scrollWidth - viewport.clientWidth)
-      viewport.scrollTo({
-        left: Math.max(0, Math.min(maxLeft, targetLeft)),
-        behavior: behavior || 'smooth'
-      })
+    function viewState() {
+      return { width: viewport.clientWidth, max: Math.max(0, viewport.scrollWidth - viewport.clientWidth), left: viewport.scrollLeft }
     }
 
-    function selectIndex(nextIndex) {
-      if (switching || cards.length < 2 || nextIndex === currentIndex) return
+    function clampLeft(left, view) {
+      return Math.max(0, Math.min(view.max, left))
+    }
 
-      switching = true
-      window.clearTimeout(switchTimer)
+    function scrollRack(left, view, behavior) {
+      if (!viewport.scrollTo || Math.abs(left - view.left) < 1) return
+      selfScroll = true
+      viewport.scrollTo({ left: left, behavior: behavior })
+    }
+
+    function centerSelected(card, behavior) {
+      var view = viewState()
+      if (card) scrollRack(clampLeft(card.offsetLeft - (view.width - card.offsetWidth) / 2, view), view, behavior)
+    }
+
+    // The rack at rest: the selection is `featured` wide and every other cartridge `regular`. Kept until a
+    // switch settles, so quick switches aim at the layout they lead to, not at a frame of the transition.
+    function restGeometry() {
+      if (!rest) {
+        var first = cards[0]
+        rest = {
+          start: first.offsetLeft,
+          gap: cards[1].offsetLeft - first.offsetLeft - first.offsetWidth,
+          featured: cards[currentIndex].offsetWidth,
+          regular: cards[currentIndex === 0 ? 1 : 0].offsetWidth
+        }
+      }
+      return rest
+    }
+
+    // Where the rack rests with the cartridge at `index` selected and centred, as far as its ends allow.
+    function restingLeft(index, geometry, view) {
+      return clampLeft(geometry.start + index * (geometry.regular + geometry.gap) - (view.width - geometry.featured) / 2, view)
+    }
+
+    // Moves the selection without scrolling: the cartridges' modes, the counter, the lights and the labels.
+    function setCurrent(nextIndex) {
       var previousCard = cards[currentIndex]
-      currentIndex = (nextIndex + cards.length) % cards.length
+      currentIndex = nextIndex
       var selectedCard = cards[currentIndex]
-
+      // Marks a selection made on the rack (not the one rendered with the page). It only ever goes onto a
+      // card without it, so the paper skin's opening animation restarts without a forced reflow.
+      previousCard.classList.remove('is-toybox-selected')
+      selectedCard.classList.add('is-toybox-selected')
       setCartridgeCardMode(previousCard, false, cards.length)
       setCartridgeCardMode(selectedCard, true, cards.length)
       updateCounter()
-      updateSlideState()
+      if (!lightFrame) lightFrame = window.requestAnimationFrame(revealLight)
       bindToyboxText(stage, 'home.currentArticle', { title: ((selectedCard.querySelector('.article-title') || {}).textContent || '').trim() }, 'aria-label')
+      return selectedCard
+    }
 
-      selectedCard.classList.remove('is-toybox-selected')
-      if (!reducedMotion) {
-        void selectedCard.offsetWidth
-        selectedCard.classList.add('is-toybox-selected')
+    // Keeps card's centre `anchor` px from the rack's left edge while the cartridges' sizes tween (`duration`
+    // ms), scrolling the rack each frame by however far the card has moved.
+    function hold(card, anchor, duration) {
+      stopHolding()
+      function step() {
+        var view = viewState()
+        scrollRack(clampLeft(card.offsetLeft + card.offsetWidth / 2 - anchor, view), view, 'auto')
       }
+      function next() {
+        holdFrame = window.requestAnimationFrame(next)
+        step()
+      }
+      holdFrame = window.requestAnimationFrame(next)
+      holdTimer = window.setTimeout(function() {
+        stopHolding()
+        rest = null
+        step()
+      }, duration)
+    }
 
-      window.requestAnimationFrame(function() {
-        centerSelected(selectedCard, reducedMotion ? 'auto' : 'smooth')
-      })
+    function stopHolding() {
+      if (holdFrame) window.cancelAnimationFrame(holdFrame)
+      window.clearTimeout(holdTimer)
+      holdFrame = 0
+      holdTimer = 0
+    }
 
+    function selectIndex(nextIndex) {
+      nextIndex = (nextIndex + cards.length) % cards.length
+      if (cards.length < 2 || nextIndex === currentIndex) return
+
+      // Measure before any class changes, which would otherwise force a layout.
+      var settleDelay = motionTime(cards[currentIndex], 'transition')
+      var geometry = restGeometry()
+      var view = viewState()
+      stopHolding()
+      var selectedCard = setCurrent(nextIndex)
+
+      scrollRack(restingLeft(currentIndex, geometry, view), view, scrollBehavior)
+
+      // Switches never wait for each other; this only corrects the centring once the last one has settled.
+      window.clearTimeout(switchTimer)
       switchTimer = window.setTimeout(function() {
-        selectedCard.classList.remove('is-toybox-selected')
-        centerSelected(selectedCard, reducedMotion ? 'auto' : 'smooth')
-        switching = false
-      }, reducedMotion ? 0 : 340)
+        switchTimer = 0
+        rest = null
+        centerSelected(selectedCard, scrollBehavior)
+      }, settleDelay)
     }
 
     function select(direction) {
       selectIndex((currentIndex + direction + cards.length) % cards.length)
+    }
+
+    // How much of card the rack shows, from 0 to 1.
+    function shownPart(card, view) {
+      var shown = Math.min(card.offsetLeft + card.offsetWidth, view.left + view.width) - Math.max(card.offsetLeft, view.left)
+      return Math.max(0, shown) / card.offsetWidth
+    }
+
+    // The cartridge whose centre is nearest the middle of the rack.
+    function middleIndex(view) {
+      var middle = view.left + view.width / 2
+      var nearest = currentIndex
+      var distance = Infinity
+      cards.forEach(function(card, index) {
+        var offset = Math.abs(card.offsetLeft + card.offsetWidth / 2 - middle)
+        if (offset < distance) {
+          distance = offset
+          nearest = index
+        }
+      })
+      return nearest
+    }
+
+    function keyboardFocusInRack() {
+      var active = document.activeElement
+      if (!active || active === viewport || !viewport.contains(active)) return false
+      try { return active.matches(':focus-visible') } catch (error) { return true }
+    }
+
+    // Once the visitor has scrolled most of the selected cartridge out of the rack, the selection (counter,
+    // lights and Ⓐ) moves to the cartridge in the middle, and the rack only keeps that one where the visitor
+    // left it while it grows. The rack's own scrolls are skipped, and so is scrolling that revealed keyboard
+    // focus: changing the selection there could hide the focused link.
+    function onScrollSettled() {
+      window.clearTimeout(scrollIdleTimer)
+      scrollIdleTimer = 0
+      settleOnRelease = false
+      if (selfScroll || switchTimer || holdFrame) {
+        selfScroll = false
+        return
+      }
+      if (cards.length < 2 || keyboardFocusInRack()) return
+      var view = viewState()
+      if (shownPart(cards[currentIndex], view) >= 0.5) return
+      var index = middleIndex(view)
+      if (index === currentIndex) return
+      var card = cards[index]
+      var anchor = card.offsetLeft + card.offsetWidth / 2 - view.left
+      var duration = motionTime(cards[currentIndex], 'transition')
+      // Measured at rest, for a switch made while this cartridge is still growing.
+      restGeometry()
+      setCurrent(index)
+      hold(card, anchor, duration)
+    }
+
+    // Without scrollend, the rack counts as settled once it has not moved for 150ms with no finger on it.
+    function onScroll() {
+      window.clearTimeout(scrollIdleTimer)
+      scrollIdleTimer = window.setTimeout(function() {
+        scrollIdleTimer = 0
+        if (touching) settleOnRelease = true
+        else onScrollSettled()
+      }, 150)
+    }
+
+    function onTouchStart() {
+      touching = true
+    }
+
+    function onTouchEnd() {
+      touching = false
+      if (settleOnRelease) onScroll()
+    }
+
+    // Input on the rack means the visitor is scrolling it: stop treating the scroll as the rack's own, and
+    // drop the pending re-centring or hold so neither can pull the rack back.
+    function onRackInput() {
+      selfScroll = false
+      window.clearTimeout(switchTimer)
+      switchTimer = 0
+      stopHolding()
+    }
+
+    // Vertical wheels over the rack scroll the page, not the rack.
+    function onRackWheel(event) {
+      if (event.deltaX || event.shiftKey) onRackInput()
+    }
+
+    // Mobile address bars resize the window as the page scrolls; only a change in the rack's width re-centres.
+    // A width that crosses a breakpoint also starts the cartridges' size transitions, so the selection is kept
+    // centred until they have run.
+    function recentre() {
+      frame = 0
+      var width = viewport.clientWidth
+      if (width === lastWidth) return
+      var resized = lastWidth > 0
+      lastWidth = width
+      rest = null
+      window.clearTimeout(switchTimer)
+      switchTimer = 0
+      var card = cards[currentIndex]
+      centerSelected(card, 'auto')
+      if (card && resized) hold(card, width / 2, motionTime(card, 'transition'))
+    }
+
+    function onResize() {
+      if (!frame) frame = window.requestAnimationFrame(recentre)
     }
 
     function onKeydown(event) {
@@ -262,6 +479,10 @@
       if ((!arrow && !openKey) || !deck.isConnected || toyboxShortcutsBlocked(event)) return
       if (arrow) {
         event.preventDefault()
+        // A held key steps at most every 120ms rather than at the keyboard's repeat rate.
+        var now = Date.now()
+        if (event.repeat && now - lastKeyStep < 120) return
+        lastKeyStep = now
         select(event.key === 'ArrowLeft' ? -1 : 1)
         return
       }
@@ -275,24 +496,6 @@
       }
     }
 
-    function onPointerDown(event) {
-      if (!event.isPrimary || event.pointerType === 'mouse') return
-      pointerStart = { x: event.clientX, y: event.clientY }
-    }
-
-    function onPointerUp(event) {
-      if (!pointerStart || !event.isPrimary) return
-      var deltaX = event.clientX - pointerStart.x
-      var deltaY = event.clientY - pointerStart.y
-      pointerStart = null
-      if (Math.abs(deltaX) < 42 || Math.abs(deltaX) <= Math.abs(deltaY)) return
-      select(deltaX > 0 ? -1 : 1)
-    }
-
-    function cancelPointer() {
-      pointerStart = null
-    }
-
     if (previousButton) previousButton.addEventListener('click', function() { select(-1) })
     if (nextButton) nextButton.addEventListener('click', function() { select(1) })
     numberButtons.forEach(function(button, index) {
@@ -303,27 +506,37 @@
       if (nextButton) nextButton.disabled = true
     }
     document.addEventListener('keydown', onKeydown)
-    var onResize = function() {
-      updateSlideState()
-      centerSelected(cards[currentIndex], 'auto')
-    }
     window.addEventListener('resize', onResize)
-    viewport.addEventListener('pointerdown', onPointerDown)
-    viewport.addEventListener('pointerup', onPointerUp)
-    viewport.addEventListener('pointercancel', cancelPointer)
+    viewport.addEventListener('pointerdown', onRackInput, { passive: true })
+    viewport.addEventListener('wheel', onRackWheel, { passive: true })
+    if (scrollEndEvent) {
+      viewport.addEventListener('scrollend', onScrollSettled)
+    } else {
+      viewport.addEventListener('scroll', onScroll, { passive: true })
+      viewport.addEventListener('touchstart', onTouchStart, { passive: true })
+      viewport.addEventListener('touchend', onTouchEnd, { passive: true })
+      viewport.addEventListener('touchcancel', onTouchEnd, { passive: true })
+    }
     updateCounter()
     updateSlideState()
     bindToyboxText(stage, 'home.currentArticle', { title: (((cards[0] && cards[0].querySelector('.article-title')) || {}).textContent || '').trim() }, 'aria-label')
-    window.requestAnimationFrame(function() { centerSelected(cards[0], 'auto') })
+    frame = window.requestAnimationFrame(recentre)
 
     toyboxCarouselCleanup = function() {
       document.removeEventListener('keydown', onKeydown)
       window.removeEventListener('resize', onResize)
-      viewport.removeEventListener('pointerdown', onPointerDown)
-      viewport.removeEventListener('pointerup', onPointerUp)
-      viewport.removeEventListener('pointercancel', cancelPointer)
+      viewport.removeEventListener('pointerdown', onRackInput)
+      viewport.removeEventListener('wheel', onRackWheel)
+      viewport.removeEventListener('scrollend', onScrollSettled)
+      viewport.removeEventListener('scroll', onScroll)
+      viewport.removeEventListener('touchstart', onTouchStart)
+      viewport.removeEventListener('touchend', onTouchEnd)
+      viewport.removeEventListener('touchcancel', onTouchEnd)
       window.clearTimeout(switchTimer)
-      pointerStart = null
+      window.clearTimeout(scrollIdleTimer)
+      stopHolding()
+      if (frame) window.cancelAnimationFrame(frame)
+      if (lightFrame) window.cancelAnimationFrame(lightFrame)
       toyboxCarouselCleanup = null
     }
   }
@@ -404,6 +617,10 @@
 
   document.addEventListener('keydown', onToyboxGamepadBack)
 
+  function rackTrack(recentPosts) {
+    return recentPosts && recentPosts.querySelector ? recentPosts.querySelector('.toybox-card-track') : null
+  }
+
   function setupToyboxPageMotion(body, pagination, currentPage) {
     var incomingDirection = body.classList.contains('toybox-page-leaving') ? body.dataset.toyboxPageDirection || '' : ''
     var recentPosts = body.querySelector('#recent-posts')
@@ -412,16 +629,13 @@
       sessionStorage.removeItem(TOYBOX_PAGE_MOTION_KEY)
     } catch (error) {}
 
+    var arrivalTimer
     if (incomingDirection === 'next' || incomingDirection === 'previous') {
-      var reducedEntryMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
       body.dataset.toyboxPageDirection = incomingDirection
       body.classList.remove('toybox-page-leaving')
       body.classList.add('toybox-page-entering')
       if (recentPosts) recentPosts.setAttribute('aria-busy', 'false')
-      if (pagination) {
-        pagination.classList.add('is-toybox-arrived')
-        pagination.setAttribute('aria-busy', 'false')
-      }
+      if (pagination) pagination.setAttribute('aria-busy', 'false')
       // Reached only after AJAX replacement or a full-page fallback succeeds.
       document.dispatchEvent(new CustomEvent('toybox:page-arrived', {
         detail: {
@@ -430,11 +644,11 @@
           direction: incomingDirection
         }
       }))
-      window.setTimeout(function() {
+      // The arrival plays once; the classes go when it has finished, whatever skin or motion setting.
+      arrivalTimer = window.setTimeout(function() {
         body.classList.remove('toybox-page-entering')
-        if (pagination) pagination.classList.remove('is-toybox-arrived')
         delete body.dataset.toyboxPageDirection
-      }, reducedEntryMotion ? 0 : 560)
+      }, motionTime(rackTrack(recentPosts), 'animation'))
     }
 
     if (!pagination || pagination.dataset.toyboxMotionReady) return
@@ -458,16 +672,17 @@
       if (targetUrl.origin !== location.origin) return
       targetUrl.hash = ''
 
+      if (arrivalTimer) window.clearTimeout(arrivalTimer)
       var direction = targetPage < currentPage ? 'previous' : 'next'
-      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
       body.dataset.toyboxPageDirection = direction
       body.classList.remove('toybox-page-entering')
       body.classList.add('toybox-page-leaving')
-      trigger.classList.add('is-toybox-activating')
+      // The new page goes in as soon as the old rack has faded out, while it is still sliding, so no
+      // empty shelf shows between the two pages.
+      var leaveTime = motionTime(rackTrack(recentPosts), 'transition', 'opacity')
       var pageSelect = pagination.querySelector('#toybox-page-select')
       if (pageSelect) pageSelect.disabled = true
-      pagination.dataset.toyboxMotionDirection = direction
       pagination.setAttribute('aria-busy', 'true')
       if (recentPosts) recentPosts.setAttribute('aria-busy', 'true')
       try {
@@ -476,11 +691,11 @@
 
       var previousScrollTop = window.scrollY
       if (!window.fetch) {
-        window.setTimeout(function() { location.assign(targetUrl.href) }, reducedMotion ? 0 : 360)
+        window.setTimeout(function() { location.assign(targetUrl.href) }, leaveTime)
         return
       }
       var transitionDelay = new Promise(function(resolve) {
-        window.setTimeout(resolve, reducedMotion ? 0 : 360)
+        window.setTimeout(resolve, leaveTime)
       })
       var pageRequest = window.fetch(targetUrl.pathname + targetUrl.search, {
         credentials: 'same-origin',
@@ -502,6 +717,9 @@
         if (parsed.title) document.title = parsed.title
         window.scrollTo({ top: previousScrollTop, left: 0, behavior: 'auto' })
         enhancePixelUi()
+        // The fetched cards carry server-rendered dates; convert them as the first page's were.
+        var relativeDate = window.GLOBAL_CONFIG && window.GLOBAL_CONFIG.relativeDate
+        if (relativeDate && relativeDate.homepage && typeof btf !== 'undefined' && typeof btf.relativeDate === 'function') btf.relativeDate(importedPosts)
         if (window.lazyLoadInstance) window.lazyLoadInstance.update()
         var focusSelector = trigger.tagName === 'SELECT' ? '#toybox-page-select' : trigger.classList.contains('prev') ? '.toybox-page-step.prev' : '.toybox-page-step.next'
         var focusTarget = importedPosts.querySelector(focusSelector) || importedPosts.querySelector('#toybox-page-select')
@@ -933,6 +1151,85 @@
         // Screen readers hear the exact page as the current page and a section above it as the current item.
         a.setAttribute('aria-current', lp === here ? 'page' : 'true')
       }
+    })
+  }
+
+  // Cross-document view transitions (cartridge-tokens.css): leaving the home rack for a post, the opened
+  // cartridge's cover becomes the post's sleeve. With the theme's motion switch off, pages swap at once.
+  var namedCover = null
+  var lastLinkHref = ''
+
+  function nameCover(el, name) {
+    if (namedCover && namedCover !== el) namedCover.style.removeProperty('view-transition-name')
+    namedCover = el || null
+    if (namedCover) namedCover.style.setProperty('view-transition-name', name)
+  }
+
+  // One page, whatever the index.html / trailing slash spelling of its path. None for a #fragment, which opens
+  // the page scrolled away from its sleeve.
+  function pageKey(url) {
+    try {
+      var parsed = new URL(url, location.href)
+      return parsed.hash ? '' : parsed.origin + normPath(parsed.pathname) + parsed.search
+    } catch (error) {
+      return ''
+    }
+  }
+
+  // The image cover of the rack cartridge that links to url. Colour covers have no sleeve to turn into.
+  function coverFor(url) {
+    var target = url ? pageKey(url) : ''
+    if (!target) return null
+    var links = document.querySelectorAll('#recent-posts .toybox-card-track > .recent-post-item a.article-title')
+    for (var index = 0; index < links.length; index++) {
+      if (pageKey(links[index].href) === target) return links[index].closest('.recent-post-item').querySelector('.post_cover img.post-bg')
+    }
+    return null
+  }
+
+  function onPageSwap(event) {
+    nameCover(null)
+    var transition = event.viewTransition
+    if (!transition) return
+    if (readAnimationOff()) {
+      transition.skipTransition()
+      return
+    }
+    var body = document.body
+    if (body.classList.contains('toybox-post')) {
+      // Leaving a post: its sleeve (named in CSS) may be scrolled out of view, so it does not fly anywhere.
+      nameCover(document.querySelector('#post-info .pixel-article-sleeve-art'), 'none')
+      return
+    }
+    if (!body.classList.contains('toybox-home')) return
+    var activation = event.activation
+    var type = activation ? activation.navigationType : 'push'
+    // Only a new visit opens a post at its top. Back/forward and reloads restore wherever it was scrolled to,
+    // so the sleeve may be far off screen and the cover would fly away.
+    if (type !== 'push' && type !== 'replace') return
+    var destination = activation && activation.entry && activation.entry.url
+    if (destination && !pageKey(destination)) return
+    var cover = coverFor(destination)
+    // Without an activation (or after a redirect changed the address), the link this tab followed stands in.
+    if (!cover && type === 'push') cover = coverFor(lastLinkHref)
+    nameCover(cover, 'toybox-cover')
+  }
+
+  // Where a plain click is about to navigate, for pageswap events that report no destination or a redirected one.
+  function rememberLink(event) {
+    var link = event.target && event.target.closest && event.target.closest('a[href]')
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    if (!link.target || link.target === '_self') lastLinkHref = link.href
+  }
+
+  if ('onpageswap' in window) {
+    document.addEventListener('click', rememberLink)
+    window.addEventListener('pageswap', onPageSwap)
+    // A page restored from the back/forward cache drops the name and the click it left with.
+    window.addEventListener('pageshow', function(event) {
+      if (!event.persisted) return
+      nameCover(null)
+      lastLinkHref = ''
     })
   }
 

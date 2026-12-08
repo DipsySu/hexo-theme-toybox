@@ -2,8 +2,10 @@
 
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { CustomEvent, classList, evaluate, eventTarget, loadHexo, section, storage } = require('./helpers')
+const { CustomEvent, classList, evaluate, eventTarget, loadHexo, read, section, storage } = require('./helpers')
 const ANIM = 'source/js/pixel-anim-toggle.js'
+// setupToyboxPageMotion with the motion timing helpers it reads CSS durations through.
+const pageMotion = context => evaluate(section(ANIM, '  // Milliseconds until el', '  // Colour and gradient thumbnails') + section(ANIM, '  function rackTrack', '  function enhanceToyboxHome'), context, 'setupToyboxPageMotion')
 
 function guard(panels = []) {
   const ctx = { document: { querySelectorAll: () => panels }, getComputedStyle: panel => ({ visibility: panel.visibility || 'visible' }) }
@@ -50,12 +52,125 @@ test('successful pagination still settles and announces arrival when session sto
     document: { dispatchEvent: event => events.push(event) },
     CustomEvent
   }
-  evaluate(section(ANIM, '  function setupToyboxPageMotion', '  function enhanceToyboxHome'), context, 'setupToyboxPageMotion')(body, pagination, 2)
+  pageMotion(context)(body, pagination, 2)
   assert.equal(classes.contains('toybox-page-leaving'), false)
   assert.equal(attributes['aria-busy'], 'false')
   assert.equal(events[0].type, 'toybox:page-arrived')
   assert.equal(events[0].detail.current, 2)
   assert.equal(events[0].detail.total, 13)
+})
+
+// A home page mid-flip: `track` answers getComputedStyle with the given animation and transitions.
+function flipPage({ animation = '0.24s', transition = '0.16s, 0.24s', property = 'opacity, transform', leaving = false, fetch, homepage = true } = {}) {
+  const timers = []
+  const assigned = []
+  const dated = []
+  const track = {}
+  const classes = classList(leaving ? ['toybox-page-leaving'] : [])
+  const link = { href: 'https://example.test/page/3/', tagName: 'A', classList: classList(['toybox-page-step', 'next']), dataset: { toyboxPage: '3' }, listeners: {}, addEventListener (type, fn) { this.listeners[type] = fn } }
+  const imported = { querySelector: () => null }
+  const recentPosts = { isConnected: true, setAttribute () {}, querySelector: selector => selector === '.toybox-card-track' ? track : null, replaceWith (node) { this.replacedWith = node } }
+  const body = { dataset: leaving ? { toyboxPageDirection: 'previous' } : {}, classList: classes, querySelector: () => recentPosts }
+  const pagination = {
+    dataset: { totalPages: '3' },
+    classList: classList(),
+    attributes: {},
+    setAttribute (key, value) { this.attributes[key] = value },
+    querySelector: () => null,
+    querySelectorAll: selector => selector === 'a[data-toybox-page]' ? [link] : []
+  }
+  const window = {
+    fetch,
+    setTimeout: (fn, delay) => timers.push({ fn, delay }),
+    requestAnimationFrame () {},
+    scrollTo () {},
+    scrollY: 0,
+    getComputedStyle: el => el === track ? { animationDuration: animation, animationDelay: '0s', transitionProperty: property, transitionDuration: transition, transitionDelay: '0s' } : {},
+    clearTimeout: id => { timers[id - 1].cancelled = true },
+    GLOBAL_CONFIG: { relativeDate: { homepage } }
+  }
+  const context = {
+    TOYBOX_PAGE_MOTION_KEY: 'direction',
+    btf: { relativeDate: root => dated.push(root) },
+    toyboxHistoryBound: true,
+    toyboxCarouselCleanup: null,
+    sessionStorage: storage(),
+    location: { href: 'https://example.test/page/2/', origin: 'https://example.test', assign: url => assigned.push(url) },
+    history: { pushState () {} },
+    URL,
+    DOMParser: class { parseFromString () { return { title: 'Page 3', querySelector: () => ({}) } } },
+    enhancePixelUi () {},
+    window,
+    document: { dispatchEvent () {}, importNode: () => imported },
+    CustomEvent
+  }
+  pageMotion(context)(body, pagination, 2)
+  const click = () => link.listeners.click({ button: 0, preventDefault () {}, stopPropagation () {} })
+  return { timers, assigned, dated, classes, body, link, pagination, recentPosts, imported, click }
+}
+
+test('a page arrives from the side the last one left towards and settles when its animation ends', () => {
+  for (const [animation, delay] of [['0.24s', 240], ['400ms', 400], ['0s', 0]]) {
+    const page = flipPage({ animation, leaving: true })
+    assert.ok(page.classes.contains('toybox-page-entering'))
+    assert.equal(page.body.dataset.toyboxPageDirection, 'previous')
+    assert.deepEqual(page.timers.map(timer => timer.delay), [delay], animation)
+    page.timers[0].fn()
+    assert.equal(page.classes.contains('toybox-page-entering'), false)
+    assert.equal('toyboxPageDirection' in page.body.dataset, false)
+    assert.equal(page.pagination.classList.names.size, 0)
+  }
+  const css = read('source/css/home-toybox.css')
+  assert.match(css, /\.toybox-page-entering \.toybox-card-track \{ animation: rack-arrive-next var\(--motion-base\) var\(--ease-out\) both; \}/)
+  assert.match(css, /\[data-toybox-page-direction='previous'\] \.toybox-card-track \{ animation-name: rack-arrive-previous; \}/)
+  assert.match(css, /@keyframes rack-arrive-next \{ from \{ opacity: 0; transform: translateX\(16px\); \} \}/)
+  assert.match(css, /@keyframes rack-arrive-previous \{ from \{ opacity: 0; transform: translateX\(-16px\); \} \}/)
+})
+
+test('starting another flip cancels the previous rack arrival cleanup', () => {
+  const page = flipPage({ leaving: true })
+  page.click()
+  assert.ok(page.timers[0].cancelled)
+  assert.equal(page.body.dataset.toyboxPageDirection, 'next')
+})
+
+test('the next page loads as soon as the old rack has faded out, without waiting for its slide', () => {
+  const page = flipPage({ transition: '0.16s, 0.24s' })
+  page.click()
+  assert.ok(page.classes.contains('toybox-page-leaving'))
+  assert.equal(page.body.dataset.toyboxPageDirection, 'next')
+  assert.equal(page.pagination.attributes['aria-busy'], 'true')
+  assert.deepEqual(page.timers.map(timer => timer.delay), [160])
+  assert.equal('toyboxMotionDirection' in page.pagination.dataset, false)
+  assert.equal(page.link.classList.contains('is-toybox-activating'), false)
+  page.timers[0].fn()
+  assert.deepEqual(page.assigned, ['https://example.test/page/3/'])
+  // Whatever order a skin lists them in; `all` or a rack without its own fade waits for every transition.
+  for (const [property, transition, delay] of [
+    ['transform, opacity', '0.24s, 0.16s', 160],
+    ['opacity, transform', '320ms', 320],
+    ['transform, all', '0.16s, 0.24s', 240],
+    ['transform, box-shadow', '0.16s, 0.24s', 240],
+    ['opacity, transform', '0.01ms, 0.01ms', 0.01]
+  ]) {
+    const other = flipPage({ property, transition })
+    other.click()
+    assert.deepEqual(other.timers.map(timer => timer.delay), [delay], property + ' / ' + transition)
+  }
+  const css = read('source/css/home-toybox.css')
+  assert.match(css, /\.toybox-page-leaving \.toybox-card-track \{ opacity: 0; transform: translateX\(-16px\); transition: opacity var\(--motion-fast\) var\(--ease-in\), transform var\(--motion-base\) var\(--ease-in\);/)
+})
+
+test('AJAX pagination converts the new cards\' relative dates once they are in', async () => {
+  for (const homepage of [true, false]) {
+    const page = flipPage({ homepage, fetch: () => Promise.resolve({ ok: true, text: () => Promise.resolve('<main></main>') }) })
+    page.click()
+    page.timers[0].fn()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(page.recentPosts.replacedWith, page.imported)
+    assert.deepEqual(page.dated, homepage ? [page.imported] : [])
+    assert.deepEqual(page.assigned, [])
+  }
 })
 
 test('fallback artwork stays consistent across views and leaves explicit covers alone', () => {
@@ -242,6 +357,8 @@ function shortcuts({ referrer = '', historyLength = 2, classes = [], stored = {}
     gamepadKeysPreference: null,
     toyboxCarouselCleanup: null,
     setCartridgeCardMode: () => {},
+    // The carousel times its settle from the motion tokens; these tests only follow keys.
+    motionTime: () => 0,
     bindToyboxText: (el, key) => { if (el) el.key = key },
     getComputedStyle: () => ({ visibility: 'visible' }),
     window: {

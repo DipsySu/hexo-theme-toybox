@@ -96,7 +96,8 @@ toybox:
 `fa-history`、`fa-clock`、`fa-calendar-alt`、`fa-file-alt`、`fa-list-ul`、`fa-th`、
 `fa-eye`、`fa-cog`、`fa-bars` 等（完整列表见该文件）。其他类名会显示为空白占位。
 
-首页推荐在站点 `_config.yml` 中设置 `per_page: 5`。默认封面优先使用
+首页推荐在站点 `_config.yml` 中设置 `per_page: 5`；每页文章更多（或 `per_page: 0`）时，卡带保持
+最小宽度，货架和选择灯改为横向滚动。默认封面优先使用
 `cover.default_cover`，未设置时使用主题自带的 `toybox.home.fallback_covers`。
 后备图片按文章时间排序循环分配；新增文章可能改变分配（包括社交平台缓存的分享图）。
 需要永久固定图片的文章请在 front matter 中显式设置 `cover`。设置 `cover: false`

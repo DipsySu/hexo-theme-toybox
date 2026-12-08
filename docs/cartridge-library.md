@@ -7,7 +7,9 @@ Existing raster artwork is reused without altering the original assets.
 ## Page Hierarchy
 
 - Home: one chronological rack. Selection grows in place; slot indicator lights,
-  arrows, keyboard arrows, and touch select the cartridge. A opens the current article.
+  arrows and keyboard arrows select the cartridge, and scrolling the rack by hand
+  selects the one it comes to rest on. A opens the current article; where the browser
+  supports cross-document view transitions, the opened cover morphs into its sleeve.
 - Archives and taxonomy detail: two-column dated article list on desktop,
   single column on phones. Small sleeves reuse each article's cover.
 - Categories: colored top-edge items, counts, and flat nested category links.
@@ -41,7 +43,8 @@ Existing raster artwork is reused without altering the original assets.
 ## Tokens and Ownership
 
 `source/css/cartridge-tokens.css` owns neutral surfaces, text, borders, depths,
-and red/cyan/yellow/green accents for light and dark modes.
+and red/cyan/yellow/green accents for light and dark modes, plus the motion scale
+and the page-to-page view transition (off under reduced motion or the motion switch).
 `toybox-theme.css` owns shared chrome and secondary pages; `home-toybox.css`
 owns the rack; `toybox-settings.css` owns the preferences popover.
 
@@ -51,7 +54,9 @@ console counters. Text sizes are fixed at
 breakpoints, not scaled continuously with width.
 Controls use visible focus rings, fixed dimensions, and reduced-motion support.
 The main card track scrolls horizontally below 1180px; it does not compress
-five cartridges into illegible phone-width columns.
+five cartridges into illegible phone-width columns. Wider racks share their width
+down to 150px a cartridge (210px for the selection) and scroll past that, so longer
+pages stay legible too.
 
 ## Rendering Contract
 
