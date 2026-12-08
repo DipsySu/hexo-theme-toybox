@@ -16,11 +16,19 @@ function cartridge() {
       removeProperty: key => { log.push(['remove', key]); styles.delete(key) }
     },
     offsetParent: { getBoundingClientRect: () => ({ left: 20, top: 100 }) },
-    offsetLeft: 10, offsetTop: 30, offsetWidth: 200, offsetHeight: 400,
+    offsetLeft: 10, offsetTop: 30, offsetWidth: 200, offsetHeight: 400, clientLeft: 1, clientTop: 1,
+    controls: {}, querySelector: selector => card.controls[selector] || null,
     closest: () => card, contains: node => node === card || node === card.child
   }
   card.child = { closest: () => card }
   return card
+}
+
+// A control resting at x 53-207 and y 472-516 on screen: 14px into a sticker that sits 7px and 40px into the card,
+// each inside a 1px border, on a card whose footprint starts at 30, 130.
+function control(card, selector) {
+  const sticker = { offsetLeft: 7, offsetTop: 40, offsetParent: card, clientLeft: 1, clientTop: 1 }
+  card.controls[selector] = { offsetLeft: 14, offsetTop: 300, offsetWidth: 154, offsetHeight: 44, offsetParent: sticker }
 }
 
 function setup(options = {}) {
@@ -96,6 +104,25 @@ test('the active card keeps the pointer over its resting footprint while its til
   env.document.emit('pointermove', { target: track, clientX: 240, clientY: 521, pointerType: 'mouse' })
   assert.equal(card.classList.contains('is-tilting'), false)
   assert.match(read('source/css/cartridge-tilt.css'), /\.is-tilting \{[^}]*translateY\(-2px\);/)
+})
+
+test('a cartridge lies flat over its Ⓐ button or arrow, so their edges never slip out from under a click', () => {
+  for (const [mode, selector] of [['toybox-featured', '.toybox-open-button'], ['toybox-cartridge-card', '.toybox-card-arrow']]) {
+    const env = setup()
+    const card = cartridge()
+    card.classList.add(mode)
+    control(card, selector)
+    for (const [x, y, tiltX, tiltY] of [[60, 515, '0.00deg', '0.00deg'], [130, 464, '-1.17deg', '0.00deg'], [130, 440, '-3.85deg', '0.00deg'], [230, 130, '7.00deg', '9.00deg']]) {
+      env.move(card, x, y)
+      env.tick()
+      assert.equal(card.styles.get('--tilt-x'), tiltX, `${selector} at ${x}, ${y}`)
+      assert.equal(card.styles.get('--tilt-y'), tiltY, `${selector} at ${x}, ${y}`)
+    }
+  }
+  // Flat but still lifted 2px: the controls' hit area also covers the strip of their resting place the lift uncovers.
+  const css = read('source/css/cartridge-tilt.css')
+  assert.match(css, /\.is-tilting \.toybox-open-button \{ position: relative; \}/)
+  assert.match(css, /\.is-tilting \.toybox-open-button::after,\s*body\.toybox-home:not\(\.toybox-paper\) \.is-tilting \.toybox-card-arrow::after \{ content: ''; position: absolute; inset: -1px -1px -5px; \}/)
 })
 
 test('leaving the footprint or the window resets the tilt', () => {

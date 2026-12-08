@@ -15,6 +15,8 @@
   // A cartridge keeps its 3D layer this long after the pointer leaves: past its settle transition, and long
   // enough that sweeping back over it does not rebuild the layer.
   var RELEASE_DELAY = 600
+  // The tilt fades out over this distance from the Ⓐ button or arrow, and is gone over it.
+  var CONTROL_RAMP = 32
   var settling = []
   try { animationEnabled = window.localStorage.getItem('pixelAnim') !== 'off' } catch (error) {}
 
@@ -100,15 +102,40 @@
     return !!bounds && x >= bounds.left && x < bounds.left + bounds.width && y >= bounds.top && y < bounds.top + bounds.height
   }
 
+  // Where the card's visible Ⓐ button or arrow rests, in the card's own untransformed coordinates.
+  function controlBox(card) {
+    var el = card.querySelector(card.classList.contains('toybox-featured') ? '.toybox-open-button' : '.toybox-card-arrow')
+    if (!el || !el.offsetWidth) return null
+    var box = { left: 0, top: 0, width: el.offsetWidth, height: el.offsetHeight }
+    while (el && el !== card) {
+      box.left += el.offsetLeft
+      box.top += el.offsetTop
+      el = el.offsetParent
+      if (el) { box.left += el.clientLeft; box.top += el.clientTop }
+    }
+    return el === card ? box : null
+  }
+
+  // 1 away from the controls, falling to 0 over them. The hovered edge turns away from the pointer, and on a
+  // control that would slide its lower edge (up to 18px at the corners) out from under a click.
+  function tiltStrength(card, x, y) {
+    var box = controlBox(card)
+    if (!box) return 1
+    var dx = Math.max(box.left - x, 0, x - box.left - box.width)
+    var dy = Math.max(box.top - y, 0, y - box.top - box.height)
+    return Math.min(1, Math.sqrt(dx * dx + dy * dy) / CONTROL_RAMP)
+  }
+
   function render() {
     frame = 0
     if (!active || !active.isConnected || !allowed()) { reset(true); return }
     // Measured every frame, before the writes below: switching the selection resizes cartridges.
     bounds = measure(active) || bounds
+    var strength = tiltStrength(active, point.x - bounds.left, point.y - bounds.top)
     var x = Math.max(0, Math.min(1, (point.x - bounds.left) / bounds.width))
     var y = Math.max(0, Math.min(1, (point.y - bounds.top) / bounds.height))
-    active.style.setProperty('--tilt-x', ((0.5 - y) * 14).toFixed(2) + 'deg')
-    active.style.setProperty('--tilt-y', ((x - 0.5) * 18).toFixed(2) + 'deg')
+    active.style.setProperty('--tilt-x', ((0.5 - y) * 14 * strength).toFixed(2) + 'deg')
+    active.style.setProperty('--tilt-y', ((x - 0.5) * 18 * strength).toFixed(2) + 'deg')
     active.style.setProperty('--foil-x', (x * 100).toFixed(2) + '%')
     active.style.setProperty('--foil-y', (y * 100).toFixed(2) + '%')
   }

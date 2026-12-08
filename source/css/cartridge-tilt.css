@@ -24,6 +24,11 @@
     transition: transform var(--motion-slow) var(--ease-out), flex-basis var(--motion-slow) var(--ease-out), height var(--motion-slow) var(--ease-out);
   }
   body.toybox-home:not(.toybox-paper) .is-tilting .post_cover { transform: translateZ(12px); }
+  /* Over the Ⓐ button or arrow the cartridge lies flat (cartridge-tilt.js) but stays lifted 2px; their hit area
+     (over the 1px border too) reaches down over the strip of their resting place that the lift uncovers. */
+  body.toybox-home:not(.toybox-paper) .is-tilting .toybox-open-button { position: relative; }
+  body.toybox-home:not(.toybox-paper) .is-tilting .toybox-open-button::after,
+  body.toybox-home:not(.toybox-paper) .is-tilting .toybox-card-arrow::after { content: ''; position: absolute; inset: -1px -1px -5px; }
   body.toybox-home:not(.toybox-paper) .post_cover > a { position: relative; }
   /* Foil and glare are always in place but transparent, so even the first tilt fades them in. They fade only
      while the cartridge holds its 3D layer: a hard reset clears them with the card, before a page swap captures it. */
