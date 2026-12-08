@@ -86,11 +86,12 @@ function flipPage({ animation = '0.24s', transition = '0.16s, 0.24s', property =
     scrollTo () {},
     scrollY: 0,
     getComputedStyle: el => el === track ? { animationDuration: animation, animationDelay: '0s', transitionProperty: property, transitionDuration: transition, transitionDelay: '0s' } : {},
-    GLOBAL_CONFIG: { relativeDate: { homepage } },
-    btf: { relativeDate: root => dated.push(root) }
+    clearTimeout: id => { timers[id - 1].cancelled = true },
+    GLOBAL_CONFIG: { relativeDate: { homepage } }
   }
   const context = {
     TOYBOX_PAGE_MOTION_KEY: 'direction',
+    btf: { relativeDate: root => dated.push(root) },
     toyboxHistoryBound: true,
     toyboxCarouselCleanup: null,
     sessionStorage: storage(),
@@ -124,6 +125,13 @@ test('a page arrives from the side the last one left towards and settles when it
   assert.match(css, /\[data-toybox-page-direction='previous'\] \.toybox-card-track \{ animation-name: rack-arrive-previous; \}/)
   assert.match(css, /@keyframes rack-arrive-next \{ from \{ opacity: 0; transform: translateX\(16px\); \} \}/)
   assert.match(css, /@keyframes rack-arrive-previous \{ from \{ opacity: 0; transform: translateX\(-16px\); \} \}/)
+})
+
+test('starting another flip cancels the previous rack arrival cleanup', () => {
+  const page = flipPage({ leaving: true })
+  page.click()
+  assert.ok(page.timers[0].cancelled)
+  assert.equal(page.body.dataset.toyboxPageDirection, 'next')
 })
 
 test('the next page loads as soon as the old rack has faded out, without waiting for its slide', () => {

@@ -579,6 +579,7 @@
       sessionStorage.removeItem(TOYBOX_PAGE_MOTION_KEY)
     } catch (error) {}
 
+    var arrivalTimer
     if (incomingDirection === 'next' || incomingDirection === 'previous') {
       body.dataset.toyboxPageDirection = incomingDirection
       body.classList.remove('toybox-page-leaving')
@@ -594,7 +595,7 @@
         }
       }))
       // The arrival plays once; the classes go when it has finished, whatever skin or motion setting.
-      window.setTimeout(function() {
+      arrivalTimer = window.setTimeout(function() {
         body.classList.remove('toybox-page-entering')
         delete body.dataset.toyboxPageDirection
       }, motionTime(rackTrack(recentPosts), 'animation'))
@@ -621,6 +622,7 @@
       if (targetUrl.origin !== location.origin) return
       targetUrl.hash = ''
 
+      if (arrivalTimer) window.clearTimeout(arrivalTimer)
       var direction = targetPage < currentPage ? 'previous' : 'next'
 
       body.dataset.toyboxPageDirection = direction
@@ -667,7 +669,7 @@
         enhancePixelUi()
         // The fetched cards carry server-rendered dates; convert them as the first page's were.
         var relativeDate = window.GLOBAL_CONFIG && window.GLOBAL_CONFIG.relativeDate
-        if (relativeDate && relativeDate.homepage && window.btf && typeof window.btf.relativeDate === 'function') window.btf.relativeDate(importedPosts)
+        if (relativeDate && relativeDate.homepage && typeof btf !== 'undefined' && typeof btf.relativeDate === 'function') btf.relativeDate(importedPosts)
         if (window.lazyLoadInstance) window.lazyLoadInstance.update()
         var focusSelector = trigger.tagName === 'SELECT' ? '#toybox-page-select' : trigger.classList.contains('prev') ? '.toybox-page-step.prev' : '.toybox-page-step.next'
         var focusTarget = importedPosts.querySelector(focusSelector) || importedPosts.querySelector('#toybox-page-select')
@@ -1071,7 +1073,9 @@
     // Only a new visit opens a post at its top. Back/forward and reloads restore wherever it was scrolled to,
     // so the sleeve may be far off screen and the cover would fly away.
     if (type !== 'push' && type !== 'replace') return
-    var cover = activation && activation.entry ? coverFor(activation.entry.url) : null
+    var destination = activation && activation.entry && activation.entry.url
+    if (destination && !pageKey(destination)) return
+    var cover = coverFor(destination)
     // Without an activation (or after a redirect changed the address), the link this tab followed stands in.
     if (!cover && type === 'push') cover = coverFor(lastLinkHref)
     nameCover(cover, 'toybox-cover')

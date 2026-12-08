@@ -71,6 +71,10 @@ test('a cover never flies to a sleeve that may be off screen: history steps, rel
     assert.equal(transition.skipped, 0, `${type} ${destination}`)
     assert.deepEqual(home.names(), ['', ''], `${type} ${destination}`)
   }
+  // A prior click must not animate a redirected fragment.
+  home.click(home.links[0].child)
+  home.swap('/2024/01/02/first/#post-comment')
+  assert.deepEqual(home.names(), ['', ''])
   // Nor through the clicked link standing in for a missing destination.
   home.click(titleLink('/2024/02/03/second/#post-comment', home.covers[1]).child)
   home.swap(null)
