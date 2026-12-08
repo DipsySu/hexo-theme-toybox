@@ -11,7 +11,7 @@ const url = value => /^(?:#|\/\/|https?:)/.test(value) ? value : '/blog/' + valu
 const localGroups = [{ class_name: '', class_desc: '', link_list: [{ name: 'Local friend', link: 'https://local.test/', avatar: '/avatar.png', descr: 'Local description' }] }]
 const locals = page => ({
   page: { content: '<p>Page content</p>', ...page }, site: { data: { link: localGroups } },
-  theme: { error_img: { flink: '/fallback.png' } }, url_for: url, toybox_asset: url
+  theme: { error_img: { flink: '/fallback.png' } }, config: { root: '/blog/' }, url_for: url, toybox_asset: url
 })
 
 test('flink_url takes precedence over local links and loads its script below the site root', () => {
@@ -67,6 +67,36 @@ test('local friend lists escape their fields, drop unsafe links and keep the ord
   assert.ok(html.includes('src="https://cdn.friend.test/a.png"'), html)
   assert.equal((html.match(/class="flink-list-item"/g) || []).length, 3)
   assert.equal((html.match(/class="flink-list"/g) || []).length, 2)
+})
+
+function hexoUrlFor () {
+  for (const id of ['hexo/dist/plugins/helper/url_for', 'hexo/lib/plugins/helper/url_for']) {
+    try { return require(id) } catch (error) {}
+  }
+}
+
+const realUrlFor = hexoUrlFor()
+
+test('local friend site paths get the site root once, as remote lists do', () => {
+  const friends = [{ link_list: [
+    { name: 'Own page', link: '/about/', avatar: '/img/a.png' },
+    { name: 'Rooted', link: '/blog/rooted/', avatar: '/blog/img/b.png' },
+    { name: 'Relative avatar', link: 'https://friend.test/', avatar: 'img/c.png' }
+  ] }]
+  const urls = html => [...html.matchAll(/<a href="([^"]*)"[\s\S]*?<img class="no-lightbox" src="([^"]*)"/g)].map(match => [match[1], match[2]])
+  const expected = [['/blog/about/', '/blog/img/a.png'], ['/blog/rooted/', '/blog/img/b.png'], ['https://friend.test/', '/blog/img/c.png']]
+  const withUrlFor = (url_for, root) => render({ ...locals({}), site: { data: { link: friends } }, config: { root }, url_for })
+
+  assert.deepEqual(urls(withUrlFor(url, '/blog/')), expected)
+  if (realUrlFor) {
+    // Hexo's url_for itself would print /blog/blog/rooted/.
+    const config = { url: 'https://example.com/blog', root: '/blog/' }
+    assert.deepEqual(urls(withUrlFor(value => realUrlFor.call({ config }, value), '/blog/')), expected)
+    const top = { url: 'https://example.com', root: '/' }
+    assert.deepEqual(urls(withUrlFor(value => realUrlFor.call({ config: top }, value), '/')), [
+      ['/about/', '/img/a.png'], ['/blog/rooted/', '/blog/img/b.png'], ['https://friend.test/', '/img/c.png']
+    ])
+  }
 })
 
 test('local friends without an avatar show the fallback image', () => {
