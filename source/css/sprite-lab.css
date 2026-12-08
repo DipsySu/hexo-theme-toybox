@@ -73,13 +73,14 @@
   padding: 4px 14px 6px;
 }
 
-/* The pick always shows here at 2x, since the side rails may sit under this panel. */
+/* The pick always shows here at 2x, since the side rails may sit under this panel.
+   Only the grid gives way when the panel runs short. */
 .pixel-sprite-test-stage {
   display: flex;
-  min-height: 72px;
+  flex-shrink: 0;
   align-items: center;
   gap: 12px;
-  padding: 4px 14px 8px;
+  padding: 2px 14px 6px;
 }
 
 .pixel-sprite-test-stage .pixel-sprite-test-status {
@@ -182,4 +183,44 @@
   .pixel-sprite-test-grid {
     grid-template-columns: repeat(6, 1fr);
   }
+}
+
+/* Short viewports (landscape phones, zoomed windows): tighter rows, a 1x pick
+   and cells kept near their desktop size leave the grid about two rows. */
+@media (max-height: 520px) {
+  .pixel-sprite-test-filters {
+    padding-block: 6px 4px;
+  }
+
+  .pixel-sprite-test-stage {
+    padding-block: 2px 4px;
+  }
+
+  .pixel-sprite-test-preview {
+    width: 40px;
+    height: 40px;
+  }
+
+  .pixel-sprite-test-preview-sprite {
+    width: 32px;
+    height: 32px;
+    background-position: var(--sprite-x) var(--sprite-y);
+    background-size: 256px 512px;
+  }
+
+  .pixel-sprite-test-grid {
+    grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+    padding-bottom: 8px;
+  }
+}
+
+/* The same three-art-pixel hop at 1x. */
+@media (prefers-reduced-motion: no-preference) and (max-height: 520px) {
+  .pixel-sprite-test-preview.is-moving .pixel-sprite-test-preview-sprite {
+    animation-name: pixel-sprite-test-hop-1x;
+  }
+}
+
+@keyframes pixel-sprite-test-hop-1x {
+  50% { transform: translateY(-3px); }
 }
