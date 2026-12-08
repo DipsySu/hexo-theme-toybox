@@ -30,3 +30,5 @@ if hexo-config('local_search.enable')
 @import 'cartridge-tokens.css'
 @import 'toybox-theme.css'
 @import 'toybox-settings.css'
+// Last in this bundle; the home bundle and paper skin load later, so its rules also outrank theirs.
+@import 'toybox-forced-colors.css'

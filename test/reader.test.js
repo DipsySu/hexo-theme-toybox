@@ -118,7 +118,13 @@ test('highlight tools recognize the configured Highlight.js identifier and expos
 
 test('contents follow the visible heading and clear the active state at the top', () => {
   const active = new Set()
-  const links = ['first', 'second'].map(id => ({ getAttribute: () => '#' + id, classList: { add: () => active.add(id), remove: () => active.delete(id) } }))
+  const current = new Map()
+  const links = ['first', 'second'].map(id => ({
+    getAttribute: () => '#' + id,
+    setAttribute: (name, value) => current.set(id, `${name}=${value}`),
+    removeAttribute: name => name === 'aria-current' && current.delete(id),
+    classList: { add: () => active.add(id), remove: () => active.delete(id) }
+  }))
   const context = {
     list: [{ id: 'first', top: 500 }, { id: 'second', top: 1200 }], detectItem: '', isToc: true, isExpand: true, isAnchor: false,
     $tocLink: links, $cardToc: { querySelectorAll: () => links }, btf: { getEleTop: node => node.top },
@@ -127,8 +133,11 @@ test('contents follow the visible heading and clear the active state at the top'
   const find = evaluate(section('source/js/main.js', '    const findHeadPosition = function (top)', '    // main of scroll'), context, 'findHeadPosition')
   find(330)
   assert.deepEqual([...active], ['first'])
+  assert.deepEqual([...current], [['first', 'aria-current=location']])
   find(1030)
   assert.deepEqual([...active], ['second'])
+  assert.deepEqual([...current], [['second', 'aria-current=location']])
   find(0)
   assert.equal(active.size, 0)
+  assert.equal(current.size, 0)
 })

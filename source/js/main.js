@@ -321,7 +321,10 @@ document.addEventListener('DOMContentLoaded', function () {
       detectItem = currentIndex
 
       if (isToc) {
-        $cardToc.querySelectorAll('.active').forEach(i => { i.classList.remove('active') })
+        $cardToc.querySelectorAll('.active').forEach(i => {
+          i.classList.remove('active')
+          i.removeAttribute('aria-current')
+        })
 
         if (currentId === '') {
           return
@@ -330,6 +333,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const currentActive = Array.from($tocLink).find(link => link.getAttribute('href') === currentId)
         if (!currentActive) return
         currentActive.classList.add('active')
+        currentActive.setAttribute('aria-current', 'location')
 
         setTimeout(() => {
           autoScrollToc(currentActive)

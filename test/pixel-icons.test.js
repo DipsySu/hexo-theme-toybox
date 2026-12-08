@@ -62,3 +62,14 @@ test('replaces the Font Awesome box model without loading Font Awesome', () => {
   // The theme shortens every animation under reduced motion; a looping spinner would strobe.
   assert.match(css, /@media \(prefers-reduced-motion: reduce\) \{ \.fa-spin, \.fa-pulse \{ animation: none; \} \}/)
 })
+
+test('keeps every mask visible in forced colours with the system text colour of its place', () => {
+  const start = css.indexOf('@media (forced-colors: active)')
+  const forced = css.slice(start)
+  // Forced colours repaint the currentColor fill with Canvas, so the block has to come after the base rule.
+  assert.ok(start > css.indexOf('background-color: currentColor !important;'))
+  assert.match(forced, /\[class\*='fa-'\]::before \{ forced-color-adjust: none; background-color: CanvasText !important; \}/)
+  assert.match(forced, /a \[class\*='fa-'\]::before, a\[class\*='fa-'\]::before \{ background-color: LinkText !important; \}/)
+  assert.match(forced, /button \[class\*='fa-'\]::before, button\[class\*='fa-'\]::before \{ background-color: ButtonText !important; \}/)
+  assert.match(forced, /button:disabled \[class\*='fa-'\]::before, button\[class\*='fa-'\]:disabled::before \{ background-color: GrayText !important; \}/)
+})

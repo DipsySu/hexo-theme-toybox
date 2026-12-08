@@ -10,13 +10,19 @@
 
 // Pixel icon for a pseudo-element: currentColor seen through an SVG mask.
 // The box is 1em wide and one line tall, like the icon-font glyph it replaced.
-pixelIcon(icon)
+// Forced colours would paint the mask Canvas and hide it, so there the icon takes the system text colour
+// of where it sits (`forced`: LinkText inside links).
+pixelIcon(icon, forced = CanvasText)
   display: inline-block
   width: 1em
   background-color: currentColor
   content: '\00a0'
   -webkit-mask: icon center / 1em 1em no-repeat
   mask: icon center / 1em 1em no-repeat
+
+  @media (forced-colors: active)
+    forced-color-adjust: none
+    background-color: forced
 
 // card hover
 .cardHover
