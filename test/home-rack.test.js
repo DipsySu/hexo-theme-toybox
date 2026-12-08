@@ -400,7 +400,13 @@ test('titles never shrink: the cover gives way to a sticker sized to its text, s
   const base = titles.find(rule => rule.selector === 'body.toybox-home #recent-posts .article-title')
   assert.match(base.body, /flex: 0 0 auto;/)
   assert.doesNotMatch(base.body, /min-height/)
-  for (const rule of titles.filter(rule => rule !== base)) assert.doesNotMatch(rule.body, /flex|min-height/, rule.selector)
+  for (const rule of titles.filter(rule => rule !== base)) {
+    assert.doesNotMatch(rule.body, /flex/, rule.selector)
+    // Only a selected short-screen card reserves space for a second line.
+    if (!rule.media.length || !rule.selector.endsWith('.toybox-featured .article-title')) {
+      assert.doesNotMatch(rule.body, /min-height/, rule.selector)
+    }
+  }
 
   const unscoped = selector => home.find(rule => rule.selector === selector && !rule.media.length)
   assert.match(unscoped('body.toybox-home .recent-post-item .post_cover').body, /flex: 0 1000 52%;[\s\S]* min-height: 0;/)
