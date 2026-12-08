@@ -272,3 +272,10 @@ test('short screens get a slimmer header and a rack sized to fit below it, leavi
   assert.match(landscape, /\.toybox-featured \.content, [^{]*\.toybox-featured \.article-meta-wrap, [^{]*\.toybox-card-arrow \{ display: none; \}/)
   assert.match(css, /\.toybox-card-track \{ --rack-height: clamp\(480px, calc\(100svh - 400px\), 580px\);/)
 })
+
+test('enlarged system text squeezes the featured excerpt before the open button', () => {
+  const css = read('source/css/home-toybox.css')
+  assert.match(css, /#recent-posts \.toybox-featured \.content \{ display: -webkit-box; flex-shrink: 1; min-height: 0;/)
+  assert.match(css, /body\.toybox-home \.toybox-open-button \{ display: none; flex-shrink: 0; margin-top: auto; \}/)
+  assert.doesNotMatch(css, /text-size-adjust/)
+})

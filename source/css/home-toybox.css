@@ -68,8 +68,9 @@ body.toybox-home .article-meta-wrap .article-meta, body.toybox-home .article-met
 body.toybox-home .post-meta-date i { margin-right: 8px; }
 body.toybox-home #recent-posts .toybox-featured .article-meta-wrap { flex-shrink: 0; margin: 0 0 8px; font-size: 13px; }
 body.toybox-home #recent-posts .content { display: none; padding: 0; margin: 0; }
-body.toybox-home #recent-posts .toybox-featured .content { display: -webkit-box; flex-shrink: 0; margin-bottom: 10px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14px; color: var(--color-muted); line-height: 1.65; overflow: hidden; }
+body.toybox-home #recent-posts .toybox-featured .content { display: -webkit-box; flex-shrink: 1; min-height: 0; margin-bottom: 10px; -webkit-box-orient: vertical; -webkit-line-clamp: 2; font-size: 14px; color: var(--color-muted); line-height: 1.65; overflow: hidden; }
 body.toybox-home .toybox-open-button, body.toybox-home .toybox-card-arrow { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; border: 1px solid var(--cartridge-depth); border-radius: 4px; background: var(--cartridge-color); color: #153844; box-shadow: inset 0 1px 0 var(--cartridge-shine), 0 2px 0 var(--cartridge-depth); font-weight: 650; }
+/* Enlarged system text squeezes the excerpt first; the open button always keeps its size. */
 body.toybox-home .toybox-open-button { display: none; flex-shrink: 0; margin-top: auto; }
 body.toybox-home .toybox-featured .toybox-open-button { display: flex; margin-top: auto; background: #cc3b34; border-color: #a62c27; box-shadow: 0 2px 0 #a62c27, inset 0 1px 0 #ffaaa3; color: #fff; }
 body.toybox-home .toybox-open-key { display: grid; place-items: center; flex: 0 0 22px; width: 22px; height: 22px; border-radius: 3px; background: #fff; color: #b93130; box-shadow: inset 0 -2px 0 #0000001f; font: 12px/1 var(--font-pixel); }
