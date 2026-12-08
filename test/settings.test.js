@@ -203,6 +203,31 @@ test('follows preferences saved by another tab or before a back/forward cache re
   assert.equal(local.values.size, 0)
 })
 
+test('storage and a cached pageshow keep the reading position when the sidebar changes', () => {
+  const nodes = {}
+  const runtime = createRuntime({ manualFrames: true, nodes })
+  const scrolls = []
+  const hidden = () => runtime.root.classList.contains('hide-aside')
+  const anchor = { getBoundingClientRect: () => ({ top: hidden() ? 220 : 450, bottom: hidden() ? 280 : 510 }) }
+  nodes['#article-container'] = { querySelectorAll: () => [anchor] }
+  runtime.context.document.body.style = {}
+  runtime.context.innerHeight = 800
+  runtime.context.scrollBy = (x, y) => scrolls.push(y)
+  runtime.storage.setItem('toybox-aside', 'hide')
+  runtime.context.emit('pageshow', { persisted: false })
+  assert.equal(hidden(), false)
+  assert.deepEqual(scrolls, [])
+
+  runtime.context.emit('storage', { key: 'toybox-aside' })
+  runtime.context.emit('storage', { key: 'toybox-aside' })
+  assert.equal(hidden(), true)
+  assert.deepEqual(scrolls, [-230])
+  runtime.storage.setItem('toybox-aside', 'show')
+  runtime.context.emit('pageshow', { persisted: true })
+  assert.equal(hidden(), false)
+  assert.deepEqual(scrolls, [-230, 230])
+})
+
 test('applies the saved locale as soon as the script runs, then initializes at DOMContentLoaded', () => {
   const heading = boundElement({ toyboxI18n: 'nav.archives' }, null, '归档')
   const runtime = createRuntime({ readyState: 'loading', storage: { 'toybox-locale': 'zh_tw' }, bound: [heading] })

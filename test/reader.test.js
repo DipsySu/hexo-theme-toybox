@@ -88,7 +88,7 @@ test('reading progress is bounded, completes only at the end and skips unchanged
   assert.ok(saves.every(([path, , article]) => path === '/post/' && article))
 })
 
-// preservePosition plus the rightside actions, over a fake page whose anchor
+// The shared position correction plus the rightside actions, over a fake page whose anchor
 // paragraph moves with `layout()`.
 function rightsideActions(layout, extra = {}) {
   const scrolls = []
@@ -101,7 +101,7 @@ function rightsideActions(layout, extra = {}) {
     document: Object.assign({ body, getElementById: id => id === 'article-container' ? { querySelectorAll: () => [anchor] } : null }, extra.document),
     window: Object.assign({ innerHeight: 900, scrollBy: (_, offset) => scrolls.push(offset), requestAnimationFrame: fn => frames.push(fn) }, extra.window)
   }
-  const actions = evaluate(section('source/js/main.js', '  const preservePosition = change => {', '  const rightSideFn = {'), context, '({' + section('source/js/main.js', '    switchReadMode:', '    runMobileToc:') + '})')
+  const actions = evaluate(read('source/js/utils.js'), context, '({' + section('source/js/main.js', '    switchReadMode:', '    runMobileToc:') + '})')
   const flush = () => frames.splice(0).forEach(fn => fn())
   return { actions, anchoring, flush, scrolls }
 }

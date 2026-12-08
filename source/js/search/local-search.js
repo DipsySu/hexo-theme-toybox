@@ -198,7 +198,7 @@ class LocalSearch {
       })
       .then(res => {
         let entries
-        if (this.path.endsWith('json')) entries = JSON.parse(res)
+        if (new URL(this.path, location.origin).pathname.toLowerCase().endsWith('json')) entries = JSON.parse(res)
         else {
           const xml = new DOMParser().parseFromString(res, 'text/xml')
           if (xml.querySelector('parsererror')) throw new Error('Invalid search index')
@@ -291,9 +291,10 @@ class LocalSearch {
 
   const input = document.querySelector('#local-search-input input')
   const statsItem = document.getElementById('local-search-stats-wrap')
+  let composing = false
 
   const inputEventFunction = () => {
-    if (!localSearch.isfetched) return
+    if (composing || !localSearch.isfetched) return
     const searchText = LocalSearch.fold(input.value.trim())
     const keywords = searchText.split(/[-\s]+/)
     const container = document.getElementById('local-search-results')
@@ -474,10 +475,17 @@ class LocalSearch {
   // Android predictive keyboards compose Latin words the same way, so there results follow
   // each committed word (space, Enter, a suggestion) rather than each letter. That is the
   // trade-off: searching mid-composition after a pause would flash pinyin matches again.
+  input.addEventListener('compositionstart', () => {
+    composing = true
+    clearTimeout(inputTimer)
+  })
   input.addEventListener('input', event => {
     if (!event.isComposing) scheduleSearch()
   })
-  input.addEventListener('compositionend', scheduleSearch)
+  input.addEventListener('compositionend', () => {
+    composing = false
+    scheduleSearch()
+  })
   document.querySelector('#local-search .search-close-button').addEventListener('click', closeSearch)
   document.getElementById('search-retry').addEventListener('click', () => localSearch.fetchData())
   $searchMask.addEventListener('click', closeSearch)

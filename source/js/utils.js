@@ -80,6 +80,23 @@ const btf = {
     })
   },
 
+  // Keeps the paragraph being read in place across a layout switch. Browser scroll
+  // anchoring is paused meanwhile so the two corrections do not add up.
+  preserveReadingPosition: change => {
+    const article = document.getElementById('article-container')
+    if (!article) return change()
+    const blocks = Array.from(article.querySelectorAll('p, h1, h2, h3, h4, h5, h6, pre, img'))
+    const anchor = blocks.find(node => {
+      const rect = node.getBoundingClientRect()
+      return rect.top >= 180 && rect.top < window.innerHeight
+    }) || blocks.find(node => node.getBoundingClientRect().bottom > 180)
+    const top = anchor && anchor.getBoundingClientRect().top
+    document.body.style.overflowAnchor = 'none'
+    change()
+    if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - top)
+    window.requestAnimationFrame(() => { document.body.style.overflowAnchor = '' })
+  },
+
   // Scripted scrolling jumps instead of gliding when the reader asks for reduced motion.
   scrollBehavior: () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
 

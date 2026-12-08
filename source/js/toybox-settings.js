@@ -813,7 +813,7 @@
     if (stored.locale !== currentLocale) applyLocale(stored.locale, false)
     // Same rule as the pre-paint script: no saved layout keeps the current one.
     if (stored.aside && root.classList.contains('hide-aside') !== (stored.aside === 'hide')) {
-      root.classList.toggle('hide-aside', stored.aside === 'hide')
+      btf.preserveReadingPosition(function () { root.classList.toggle('hide-aside', stored.aside === 'hide') })
       syncAsideButton()
     }
   }

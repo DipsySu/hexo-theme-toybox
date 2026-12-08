@@ -69,6 +69,12 @@ test('search revalidates the unversioned index instead of trusting a cached copy
   assert.ok(calls[0].options.signal)
 })
 
+test('a versioned CDN index uses the format in its pathname', async () => {
+  const { search } = searchFixture(async () => ({ ok: true, text: async () => '[]' }))
+  search.path = 'https://cdn.example.test/index/search.JSON?v=3#cache'
+  assert.equal(await search.fetchData(), true)
+})
+
 test('search escapes index content and rejects script URLs', async () => {
   const { search } = searchFixture(async () => ({ ok: true, text: async () => JSON.stringify([
     { title: '<img src=x>', content: 'An &lt;img onerror&gt; probe', url: '/post/' },

@@ -204,6 +204,7 @@ function settingsRuntime (options = {}) {
   Object.assign(context, eventTarget())
   // `surface` maps data-theme to the --color-surface value the styles resolve.
   if (options.surface) context.getComputedStyle = () => ({ getPropertyValue: name => (name === '--color-surface' ? ' ' + (options.surface[attributes['data-theme']] || '') : '') })
+  vm.runInNewContext(read('source/js/utils.js'), context, { filename: 'utils.js' })
   vm.runInNewContext(read('source/js/toybox-settings.js'), context, { filename: 'toybox-settings.js' })
   return { attributes, context, contentLoaded, events, frames, lookups, media, observers, queries, root, storage: local, settings: context.ToyboxSettings }
 }

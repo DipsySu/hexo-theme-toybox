@@ -374,6 +374,37 @@ test('search downloads its index once the pointer, a finger or focus reaches the
   assert.equal(saver.requests.length, 1)
 })
 
+test('index arrival and a pending debounce both wait for committed IME text', async () => {
+  const { context, document, input, trigger, timers } = searchRuntime()
+  const stats = document.getElementById('local-search-stats-wrap')
+  context.GLOBAL_CONFIG.localSearch.languages.hits_empty = 'No hits: ${query}'
+  context.dispatchEvent = event => context.emit(event.type, event)
+  context.fetch = async () => ({ ok: true, text: async () => '[]' })
+  const loaded = new Promise(resolve => context.addEventListener('search:loaded', resolve))
+  trigger.emit('click')
+  input.emit('compositionstart')
+  input.value = 'piny'
+  input.emit('input', { isComposing: true })
+  await loaded
+  assert.equal(stats.textContent, '')
+
+  input.value = '拼'
+  input.emit('compositionend')
+  timers.advance(120)
+  assert.equal(stats.textContent, 'No hits: 拼')
+
+  input.emit('input', { isComposing: false })
+  input.emit('compositionstart')
+  input.value = '拼yin'
+  input.emit('input', { isComposing: true })
+  timers.advance(120)
+  assert.equal(stats.textContent, 'No hits: 拼')
+  input.value = '拼音'
+  input.emit('compositionend')
+  timers.advance(120)
+  assert.equal(stats.textContent, 'No hits: 拼音')
+})
+
 test('Esc in search closes only the search: page handlers see it handled', () => {
   const { document, dialog, trigger, key } = searchRuntime()
   // Like main.js, registered when the page loads, long before the dialog opens.
@@ -406,16 +437,29 @@ function contentsRuntime () {
   const context = Object.assign({
     GLOBAL_CONFIG: { isAnchor: false, percent: { toc: false } },
     GLOBAL_CONFIG_SITE: { isToc: true },
-    document: { body: { classList: { add () {}, remove () {} } }, getElementById: id => ({ 'article-container': article, 'card-toc': toc })[id] || null, querySelectorAll: () => [] },
-    btf: { throttle: fn => fn },
+    document: { body: { classList: classList() }, getElementById: id => ({ 'article-container': article, 'card-toc': toc })[id] || null, querySelectorAll: () => [] },
+    btf: { throttle: fn => fn, isHidden: () => false },
+    adjustMenu () {},
+    innerWidth: 390,
     scrollY: 0,
-    addEventListener () {},
     getComputedStyle: el => transitions[['is-closing', 'is-open'].find(name => el.classList.contains(name))] || { transitionDuration: '0s', transitionDelay: '0s' }
-  }, timers.globals)
+  }, timers.globals, eventTarget())
   context.window = context
   vm.runInNewContext(section('source/js/main.js', '  const scrollFnToDo = function () {', '  const rightSideFn = {') + '\nscrollFnToDo()', context)
-  return { toc, timers, contents: context.mobileToc }
+  vm.runInNewContext(section('source/js/main.js', "  window.addEventListener('resize', () => {", "  document.getElementById('menu-mask').addEventListener"), context)
+  return { toc, timers, contents: context.mobileToc, context }
 }
+
+test('widening the mobile contents overlay leaves the desktop rail open without modal state', () => {
+  const { toc, timers, contents, context } = contentsRuntime()
+  contents.open()
+  context.innerWidth = 901
+  context.emit('resize')
+  assert.equal(toc.classList.contains('is-open'), false)
+  assert.equal(toc.classList.contains('is-closing'), false)
+  assert.equal(context.document.body.classList.contains('toybox-toc-open'), false)
+  assert.equal(timers.timers.size, 0)
+})
 
 test('the contents overlay carries its fade-out class only while closing, so breakpoints never animate it', () => {
   const { toc, timers, contents } = contentsRuntime()

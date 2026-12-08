@@ -297,7 +297,7 @@ document.addEventListener('DOMContentLoaded', function () {
         close: (restoreFocus = false) => {
           const wasOpen = $cardTocLayout.classList.contains('is-open')
           $cardTocLayout.classList.remove('is-open')
-          if (wasOpen) {
+          if (wasOpen && window.innerWidth <= 900) {
             $cardTocLayout.classList.add('is-closing')
             clearTimeout(closingTimer)
             closingTimer = setTimeout(endClosing, transitionMs() + 50)
@@ -407,28 +407,12 @@ document.addEventListener('DOMContentLoaded', function () {
   /**
    * Rightside
    */
-  // Keeps the paragraph being read in place across a layout switch. Browser scroll
-  // anchoring is paused meanwhile so the two corrections do not add up.
-  const preservePosition = change => {
-    const article = document.getElementById('article-container')
-    const blocks = article ? Array.from(article.querySelectorAll('p, h1, h2, h3, h4, h5, h6, pre, img')) : []
-    const anchor = blocks.find(node => {
-      const rect = node.getBoundingClientRect()
-      return rect.top >= 180 && rect.top < window.innerHeight
-    }) || blocks.find(node => node.getBoundingClientRect().bottom > 180)
-    const top = anchor && anchor.getBoundingClientRect().top
-    document.body.style.overflowAnchor = 'none'
-    change()
-    if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - top)
-    window.requestAnimationFrame(() => { document.body.style.overflowAnchor = '' })
-  }
-
   const rightSideFn = {
     switchReadMode: (trigger) => { // read-mode
       const $body = document.body
       if ($body.classList.contains('read-mode')) return
       window.mobileToc && window.mobileToc.close()
-      preservePosition(() => $body.classList.add('read-mode'))
+      btf.preserveReadingPosition(() => $body.classList.add('read-mode'))
       const newEle = document.createElement('button')
       newEle.type = 'button'
       newEle.className = 'fas fa-times exit-readmode'
@@ -439,7 +423,7 @@ document.addEventListener('DOMContentLoaded', function () {
       $body.appendChild(newEle)
 
       const clickFn = () => {
-        preservePosition(() => $body.classList.remove('read-mode'))
+        btf.preserveReadingPosition(() => $body.classList.remove('read-mode'))
         newEle.remove()
         newEle.removeEventListener('click', clickFn)
         if (trigger && trigger.getClientRects().length) trigger.focus({ preventScroll: true })
@@ -462,7 +446,7 @@ document.addEventListener('DOMContentLoaded', function () {
     hideAsideBtn: button => { // Hide aside
       const $htmlDom = document.documentElement.classList
       const saveStatus = $htmlDom.contains('hide-aside') ? 'show' : 'hide'
-      preservePosition(() => $htmlDom.toggle('hide-aside'))
+      btf.preserveReadingPosition(() => $htmlDom.toggle('hide-aside'))
       try { window.localStorage.setItem('toybox-aside', saveStatus) } catch (error) {}
       button && button.setAttribute('aria-pressed', String(saveStatus === 'hide'))
     },
@@ -572,6 +556,7 @@ document.addEventListener('DOMContentLoaded', function () {
   window.addEventListener('resize', () => {
     adjustMenu(false)
     btf.isHidden(document.getElementById('toggle-menu')) && mobileSidebarOpen && sidebarFn.close()
+    if (window.innerWidth > 900 && window.mobileToc && document.body.classList.contains('toybox-toc-open')) window.mobileToc.close()
   })
   document.getElementById('menu-mask').addEventListener('click', () => { sidebarFn.close() })
   // Sidebar sub-menu groups expand and collapse.
