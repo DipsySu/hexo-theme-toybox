@@ -948,6 +948,78 @@
     })
   }
 
+  // Cross-document view transitions (cartridge-tokens.css): leaving the home rack for a post, the opened
+  // cartridge's cover becomes the post's sleeve. With the theme's motion switch off, pages swap at once.
+  var namedCover = null
+  var lastLinkHref = ''
+
+  function nameCover(el, name) {
+    if (namedCover && namedCover !== el) namedCover.style.removeProperty('view-transition-name')
+    namedCover = el || null
+    if (namedCover) namedCover.style.setProperty('view-transition-name', name)
+  }
+
+  // One page, whatever its hash or the index.html / trailing slash spelling of its path.
+  function pageKey(url) {
+    try {
+      var parsed = new URL(url, location.href)
+      return parsed.origin + normPath(parsed.pathname) + parsed.search
+    } catch (error) {
+      return ''
+    }
+  }
+
+  // The image cover of the rack cartridge that links to url. Colour covers have no sleeve to turn into.
+  function coverFor(url) {
+    var target = url ? pageKey(url) : ''
+    if (!target) return null
+    var links = document.querySelectorAll('#recent-posts .toybox-card-track > .recent-post-item a.article-title')
+    for (var index = 0; index < links.length; index++) {
+      if (pageKey(links[index].href) === target) return links[index].closest('.recent-post-item').querySelector('.post_cover img.post-bg')
+    }
+    return null
+  }
+
+  function onPageSwap(event) {
+    nameCover(null)
+    var transition = event.viewTransition
+    if (!transition) return
+    if (readAnimationOff()) {
+      transition.skipTransition()
+      return
+    }
+    var body = document.body
+    if (body.classList.contains('toybox-post')) {
+      // Leaving a post: its sleeve (named in CSS) may be scrolled out of view, so it does not fly anywhere.
+      nameCover(document.querySelector('#post-info .pixel-article-sleeve-art'), 'none')
+      return
+    }
+    if (!body.classList.contains('toybox-home')) return
+    var activation = event.activation
+    var cover = activation && activation.entry ? coverFor(activation.entry.url) : null
+    // Without an activation (or after a redirect changed the address), the link this tab followed stands in.
+    if (!cover && (!activation || activation.navigationType === 'push')) cover = coverFor(lastLinkHref)
+    nameCover(cover, 'toybox-cover')
+  }
+
+  // Where a plain click is about to navigate, for pageswap events that report no destination or a redirected one.
+  function rememberLink(event) {
+    var link = event.target && event.target.closest && event.target.closest('a[href]')
+    if (!link || event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+    if (!link.target || link.target === '_self') lastLinkHref = link.href
+  }
+
+  if ('onpageswap' in window) {
+    document.addEventListener('click', rememberLink)
+    window.addEventListener('pageswap', onPageSwap)
+    // A page restored from the back/forward cache drops the name and the click it left with.
+    window.addEventListener('pageshow', function(event) {
+      if (!event.persisted) return
+      nameCover(null)
+      lastLinkHref = ''
+    })
+  }
+
   function enhancePixelUi() {
     enhanceToyboxHome()
     markCoverFallbacks()

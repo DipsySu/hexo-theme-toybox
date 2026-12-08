@@ -79,3 +79,14 @@ body.toybox-theme {
 @media (prefers-reduced-motion: reduce) {
   :root { --motion-press: .01ms; --motion-fast: .01ms; --motion-base: .01ms; --motion-slow: .01ms; }
 }
+/* Same-origin page loads cross-fade, and a cartridge opened from the home rack carries its cover into the post's
+   sleeve (pixel-anim-toggle.js names the cover as the page leaves; the theme's motion switch skips it all).
+   Browsers without cross-document view transitions simply navigate. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  body.toybox-post #post-info .pixel-article-sleeve-art { view-transition-name: toybox-cover; }
+  ::view-transition-group(root) { animation-duration: var(--motion-fast); }
+  ::view-transition-group(toybox-cover) { animation-duration: var(--motion-slow); animation-timing-function: var(--ease-out); }
+  ::view-transition-old(toybox-cover), ::view-transition-new(toybox-cover) { height: 100%; overflow: clip; object-fit: cover; }
+  ::view-transition-old(toybox-cover):only-child, ::view-transition-new(toybox-cover):only-child { animation-duration: var(--motion-fast); }
+}
