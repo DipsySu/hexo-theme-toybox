@@ -17,6 +17,8 @@ meta(name='format-detection' content='telephone=no')
 -
   var toyboxColorSettings = ((theme.toybox || {}).settings || {}).color_mode || {}
   var toyboxColorDefault = ['light', 'dark', 'auto'].indexOf(toyboxColorSettings.default) !== -1 ? toyboxColorSettings.default : 'auto'
+  // The UI language GLOBAL_CONFIG hands the runtime: always en, zh-CN or zh-TW.
+  var toyboxLocaleDefault = toybox_locale()
   // Browser UI colour per resolved theme: the skin's --color-surface (cartridge-tokens.css,
   // paper-stage.css), which toybox-settings.js re-reads from the live styles after load.
   var toyboxSurface = toyboxPaper ? { light: '#fffefa', dark: '#2d3835' } : { light: '#ffffff', dark: '#242a31' }
@@ -40,7 +42,7 @@ script.
       var locale = read('toybox-locale')
       if (locale) {
         locale = locale === 'zh_cn' || locale === 'zh-cn' ? 'zh-CN' : locale === 'zh_tw' || locale === 'zh-tw' ? 'zh-TW' : locale
-        if (locale !== 'en' && locale !== 'zh-CN' && locale !== 'zh-TW') locale = 'zh-CN'
+        if (locale !== 'en' && locale !== 'zh-CN' && locale !== 'zh-TW') locale = '!{toyboxLocaleDefault}'
         root.lang = locale
         root.setAttribute('data-toybox-locale', locale)
       }

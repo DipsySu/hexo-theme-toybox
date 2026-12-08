@@ -539,10 +539,15 @@
     return supportedModes.indexOf(mode) !== -1 ? mode : 'auto'
   }
 
-  function normalizeLocale (locale) {
+  function knownLocale (locale) {
     if (locale === 'zh_cn' || locale === 'zh-cn') return 'zh-CN'
     if (locale === 'zh_tw' || locale === 'zh-tw') return 'zh-TW'
-    return supportedLocales.indexOf(locale) !== -1 ? locale : 'zh-CN'
+    return supportedLocales.indexOf(locale) !== -1 ? locale : ''
+  }
+
+  // An unknown saved value falls back to the site default, as the pre-paint script in head.pug does.
+  function normalizeLocale (locale) {
+    return knownLocale(locale) || knownLocale(defaultLocale) || 'zh-CN'
   }
 
   function interpolate (text, params) {

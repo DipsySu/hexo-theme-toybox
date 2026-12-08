@@ -11,8 +11,8 @@ const bootstrapSource = head.match(/^script\.\n((?: {2}.*\n)+)/m)[1].replace(/^ 
 const THEME_COLOR = 'meta[name="theme-color"]'
 
 // The head's Pug variables as rendered for a configured default and skin.
-function rendered (configured, paper = false) {
-  const context = { theme: { toybox: { settings: { color_mode: { default: configured } } } }, toyboxPaper: paper }
+function rendered (configured, paper = false, locale = 'zh-CN') {
+  const context = { theme: { toybox: { settings: { color_mode: { default: configured } } } }, toyboxPaper: paper, toybox_locale: () => locale }
   vm.runInNewContext(defaultBlock, context)
   return context
 }
@@ -32,10 +32,10 @@ function themeColorMeta (content) {
 }
 
 // Runs the pre-paint script against a fake <html> whose server-rendered lang is en-GB.
-function bootstrap ({ storage: seed = {}, prefersDark = false, configured = 'auto', paper = false, hideAside = false, throws = false, matchMedia = true }) {
+function bootstrap ({ storage: seed = {}, prefersDark = false, configured = 'auto', paper = false, hideAside = false, throws = false, matchMedia = true, locale }) {
   const attributes = {}
   const classes = classList(hideAside ? ['hide-aside'] : [])
-  const pug = rendered(configured, paper)
+  const pug = rendered(configured, paper, locale)
   const meta = themeColorMeta(pug.toyboxSurface.light)
   const root = { lang: 'en-GB', classList: classes, setAttribute (key, value) { attributes[key] = String(value) } }
   const context = { document: { documentElement: root, querySelector: selector => (selector === THEME_COLOR ? meta : null) } }
@@ -86,12 +86,16 @@ test('pre-paint bootstrap restores the saved reading layout like main.js and nev
 })
 
 test('pre-paint bootstrap sets lang from a saved locale exactly as toybox-settings.js normalizes it', () => {
-  for (const locale of ['en', 'zh-CN', 'zh-TW', 'zh_cn', 'zh-cn', 'zh_tw', 'zh-tw', 'ZH-TW', 'fr', 'zh-Hant']) {
-    const { attributes, root } = bootstrap({ storage: { 'toybox-locale': locale } })
-    const runtime = settingsRuntime({ storage: { 'toybox-locale': locale } })
-    assert.equal(root.lang, runtime.root.lang, locale)
-    assert.equal(attributes['data-toybox-locale'], runtime.root.dataset.toyboxLocale, locale)
+  // An unknown saved value falls back to the site default (toybox_locale), the same on both sides.
+  for (const site of ['zh-CN', 'en', 'zh-TW']) {
+    for (const locale of ['en', 'zh-CN', 'zh-TW', 'zh_cn', 'zh-cn', 'zh_tw', 'zh-tw', 'ZH-TW', 'fr', 'zh-Hant']) {
+      const { attributes, root } = bootstrap({ storage: { 'toybox-locale': locale }, locale: site })
+      const runtime = settingsRuntime({ storage: { 'toybox-locale': locale }, defaultLocale: site })
+      assert.equal(root.lang, runtime.root.lang, site + ' ' + locale)
+      assert.equal(attributes['data-toybox-locale'], runtime.root.dataset.toyboxLocale, site + ' ' + locale)
+    }
   }
+  assert.equal(bootstrap({ storage: { 'toybox-locale': 'fr' }, locale: 'en' }).root.lang, 'en')
   // Nothing saved, or storage blocked: the server-rendered lang stands until the runtime applies the site default.
   for (const options of [{}, { storage: { 'toybox-locale': '' } }, { throws: true, storage: { 'toybox-locale': 'en' } }]) {
     const { attributes, root } = bootstrap(options)
