@@ -21,7 +21,12 @@ test.after(() => roots.forEach(root => fs.rmSync(root, { recursive: true, force:
 function site() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'toybox-asset-'))
   roots.push(root)
-  const dirs = { source_dir: path.join(root, 'site/source') + path.sep, theme_dir: path.join(root, 'theme') + path.sep }
+  const dirs = {
+    base_dir: root,
+    public_dir: path.join(root, 'site/public'),
+    source_dir: path.join(root, 'site/source') + path.sep,
+    theme_dir: path.join(root, 'theme') + path.sep
+  }
   write(path.join(dirs.theme_dir, 'source/css/index.styl'), '@import "_global"')
   write(path.join(dirs.theme_dir, 'source/css/_global/index.styl'), 'body\n  color: red')
   write(path.join(dirs.theme_dir, 'source/css/toybox-theme.css'), 'body{}')
@@ -35,7 +40,17 @@ function site() {
 // One "process": every fixture() call loads the helper fresh, like a new
 // `hexo generate` run on the same files.
 function fixture(dirs, { root = '/', theme = { lazyload: { enable: true } } } = {}) {
-  const { hexo, helpers: { toybox_asset: helper }, filters: { before_generate: regenerate } } = loadHexo('scripts/helpers/asset-url.js', {
+  const asset = { modified: false, async save () {} }
+  const cache = { hash: '', async save () {} }
+  const models = {
+    Asset: new Map([['theme/source/css/index.styl', asset]]),
+    Cache: new Map([['public/css/index.css', cache]]),
+    Page: new Map()
+  }
+  const { hexo, helpers: { toybox_asset: helper }, filters: { before_generate: regenerate, 'after_render:css': afterCSS } } = loadHexo('scripts/helpers/asset-url.js', {
+    base_dir: dirs.base_dir,
+    public_dir: dirs.public_dir,
+    model: name => ({ findById: id => models[name].get(id), findOne: query => models[name].get(query.path) }),
     source_dir: dirs.source_dir,
     theme_dir: dirs.theme_dir,
     theme: { config: theme },
@@ -44,7 +59,7 @@ function fixture(dirs, { root = '/', theme = { lazyload: { enable: true } } } = 
     render: { render: async ({ path: file }) => fs.readFileSync(file, 'utf8') }
   })
   const context = { url_for: value => /^(?:[a-z][a-z\d+.-]*:|\/\/)/i.test(value) ? value : root + value.replace(/^\//, '') }
-  return { hexo, url: value => helper.call(context, value), regenerate: () => regenerate() }
+  return { hexo, asset, cache, models, afterCSS, url: value => helper.call(context, value), regenerate: () => regenerate() }
 }
 
 const version = url => new URL(url, 'https://example.com').searchParams.get('v')
@@ -116,31 +131,61 @@ test('external CDN and data URLs are not rewritten', () => {
   }
 })
 
-test('rendered Stylus entries are versioned by their output and stale copies are dropped', async () => {
+test('partial edits invalidate the Stylus asset without touching the published stylesheet', async () => {
   const dirs = site()
   const assets = fixture(dirs)
   let output = 'body{color:red}'
   assets.hexo.render = { render: async () => output }
-  assets.hexo.public_dir = path.join(dirs.source_dir, '../public')
   const published = path.join(assets.hexo.public_dir, 'css/index.css')
-  write(published, 'body{color:blue}')
-  await assets.regenerate()
-  assert.equal(version(assets.url('/css/index.css')), md5(output))
-  assert.equal(fs.existsSync(published), false, 'a stale render is removed so Hexo rewrites it')
+  const original = 'body{color:blue}'
+  write(published, original)
 
-  output = 'body{color:green}'
+  const { asset, cache } = assets
+  let saved = 0
+  asset.save = async () => { saved++ }
+  for (const cmd of ['list', 'server', 'generate']) {
+    assets.hexo.env = { cmd }
+    asset.modified = false // Hexo skipped the unchanged .styl entry.
+    cache.hash = 'previous-published-content'
+    output += '.card{color:green}'
+    await assets.regenerate()
+    assert.equal(version(assets.url('/css/index.css')), md5(output))
+    assert.equal(asset.modified, true)
+    assert.equal(cache.hash, '')
+    assert.equal(fs.readFileSync(published, 'utf8'), original)
+  }
   write(published, output)
+  asset.modified = false
+  cache.hash = 'known-good-content'
   await assets.regenerate()
-  assert.equal(version(assets.url('/css/index.css')), md5(output))
-  assert.equal(fs.readFileSync(published, 'utf8'), output, 'an up-to-date render is left alone')
+  assert.equal(asset.modified, false)
+  assert.equal(cache.hash, 'known-good-content')
+  assert.equal(saved, 3)
+})
 
-  // `hexo server` (alias s) renders from memory and never rewrites public/, so the stale copy stays for generate.
-  assets.hexo.env = { cmd: 's' }
-  assets.hexo.extend.console = { alias: { s: 'server', server: 'server' } }
-  output = 'body{color:teal}'
-  await assets.regenerate()
-  assert.equal(version(assets.url('/css/index.css')), md5(output))
-  assert.equal(fs.readFileSync(published, 'utf8'), 'body{color:green}', 'serving leaves public/ alone')
+test('a site stylesheet wins the theme route and its version, including skip_render', async () => {
+  const dirs = site()
+  const { models, afterCSS, regenerate, url } = fixture(dirs)
+  const route = 'css/index.css'
+  const entry = { path: dirs.file('css/index.styl') }
+  const raw = 'body{color:blue}'
+  const processed = 'body{color:green}'
+  write(dirs.siteFile(route), raw)
+  models.Page.set(route, { content: processed })
+  await regenerate()
+  assert.equal(version(url('/' + route)), md5(processed))
+  assert.equal(afterCSS('theme content', entry), processed)
+
+  models.Page.delete(route)
+  models.Asset.set('site/source/css/index.css', { renderable: false })
+  await regenerate()
+  assert.equal(version(url('/' + route)), md5(raw))
+  assert.equal(afterCSS('theme content', entry).toString(), raw)
+
+  fs.unlinkSync(dirs.siteFile(route))
+  await regenerate()
+  assert.equal(version(url('/' + route)), md5(fs.readFileSync(entry.path)))
+  assert.equal(afterCSS('theme content', entry), 'theme content')
 })
 
 test('symlinked theme source files are versioned by their target and dangling links do not crash', { skip: process.platform === 'win32' }, () => {
