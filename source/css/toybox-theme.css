@@ -310,6 +310,12 @@ body.toybox-theme #rightside > div > button { display: grid; place-items: center
 /* The mask stays rendered and fades with opacity; at rest visibility keeps it unpainted, so its blur costs nothing, and clicks pass through while it fades out. */
 body.toybox-theme #search-mask { display: block; visibility: hidden; opacity: 0; pointer-events: none; background: #15253666; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); transition: opacity var(--motion-fast) var(--ease-in), visibility 0s linear var(--motion-fast); }
 html.toybox-search-open body.toybox-theme #search-mask { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity var(--motion-fast) var(--ease-out); }
+/* A classic scrollbar's gutter, kept while search locks scrolling, lies outside every fixed box, the mask included; only the canvas paints there.
+   So lockScroll paints the canvas in the page's own colour, which dims in step with the mask (#15253666 is #152536 at 40%);
+   the colour stays opaque at every step, so the browser's blank canvas never shows through it mid-fade. */
+@property --toybox-gutter-dim { syntax: '<percentage>'; inherits: false; initial-value: 0%; }
+html.toybox-gutter-paint { background-color: color-mix(in srgb, #152536 var(--toybox-gutter-dim), var(--toybox-page-paint)); transition: --toybox-gutter-dim var(--motion-fast) var(--ease-in); }
+html.toybox-gutter-paint.toybox-search-open { --toybox-gutter-dim: 40%; transition-timing-function: var(--ease-out); }
 /* Once the mask is opaque, animated canvases under it stop forcing the blur to be recomputed every frame. */
 html.toybox-search-open #pixel-particles-canvas, html.toybox-search-open #pacman-canvas { visibility: hidden; transition: visibility 0s linear var(--motion-fast); }
 /* A column held 32px off the bottom whatever its top; the results take the height left under the search box

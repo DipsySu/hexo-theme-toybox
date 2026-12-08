@@ -42,7 +42,7 @@ function fakeDocument () {
       parent: null,
       children: [],
       dataset: {},
-      style: { setProperty (name, value) { this[name] = value } },
+      style: { setProperty (name, value) { this[name] = value }, removeProperty (name) { delete this[name] } },
       textContent: '',
       classList: classList(),
       attributes,
@@ -218,7 +218,7 @@ function searchRuntime ({ closePanel, gutter = true, saveData = false } = {}) {
     navigator: saveData ? { connection: { saveData: true } } : {},
     dispatchEvent () {},
     innerWidth: 1040,
-    getComputedStyle: el => ({ animationDuration: el.classList.contains('is-closing') ? '0.16s' : '0s' }),
+    getComputedStyle: el => ({ animationDuration: el.classList.contains('is-closing') ? '0.16s' : '0s', backgroundColor: el === body ? 'rgb(255, 255, 255)' : 'rgba(0, 0, 0, 0)' }),
     fetch: (url, options) => { requests.push({ url, options }); return new Promise(() => {}) },
     GLOBAL_CONFIG: { localSearch: { path: '/search.json', top_n_per_article: 1, preload: false, languages: { hits_empty: '', hits_stats: '' } } },
     ToyboxSettings: { closePanel: closePanel || (() => {}) }
@@ -284,18 +284,22 @@ test('search fades out before hiding and locks scrolling without moving the page
   const exitTimers = () => [...timers.timers.values()].filter(timer => timer.delay !== 12000)
   trigger.emit('click')
   assert.equal(root.classList.contains('toybox-search-open'), true)
-  // A 16px classic scrollbar: its gutter is kept so nothing shifts sideways.
+  // A 16px classic scrollbar: its gutter is kept so nothing shifts sideways, and the canvas,
+  // the only thing that paints there, gets the page's colour to dim with the mask.
   assert.equal(root.style.overflow, 'hidden')
   assert.equal(root.style.scrollbarGutter, 'stable')
   assert.equal(document.body.style.paddingRight, undefined)
+  assert.equal(root.classList.contains('toybox-gutter-paint'), true)
+  assert.equal(root.style['--toybox-page-paint'], 'rgb(255, 255, 255)')
 
   key('Escape')
   assert.equal(root.classList.contains('toybox-search-open'), false)
-  assert.equal(root.style.overflow, undefined)
-  assert.equal(root.style.scrollbarGutter, undefined)
   assert.equal(dialog.classList.contains('is-closing'), true)
   assert.equal(dialog.classList.contains('is-open'), true)
   assert.equal(dialog.hasAttribute('inert'), true)
+  // Scrolling stays locked, gutter shade included, until the exit is over.
+  assert.equal(root.style.overflow, 'hidden')
+  assert.equal(root.classList.contains('toybox-gutter-paint'), true)
   dialog.emit('animationend', { target: {} })
   assert.equal(dialog.classList.contains('is-open'), true, 'a descendant animation does not end the exit')
   dialog.emit('animationend', { target: dialog })
@@ -303,6 +307,10 @@ test('search fades out before hiding and locks scrolling without moving the page
   assert.equal(dialog.classList.contains('is-closing'), false)
   assert.equal(dialog.hasAttribute('inert'), false)
   assert.equal(exitTimers().length, 0)
+  assert.equal(root.style.overflow, undefined)
+  assert.equal(root.style.scrollbarGutter, undefined)
+  assert.equal(root.classList.contains('toybox-gutter-paint'), false)
+  assert.equal('--toybox-page-paint' in root.style, false)
 
   // Without animationend the timer, sized from the computed animation duration, hides it.
   trigger.emit('click')
@@ -322,13 +330,16 @@ test('search fades out before hiding and locks scrolling without moving the page
 })
 
 test('search pads the body by the scrollbar width where the gutter is not kept', () => {
-  const { document, trigger, closeButton } = searchRuntime({ gutter: false })
+  const { document, dialog, trigger, closeButton } = searchRuntime({ gutter: false })
   document.body.style.paddingRight = '4px'
   trigger.emit('click')
   assert.equal(document.documentElement.style.overflow, 'hidden')
   assert.equal(document.body.style.paddingRight, '16px')
   assert.equal(document.documentElement.style.scrollbarGutter, undefined)
+  // The mask covers the whole width here: no gutter to paint.
+  assert.equal(document.documentElement.classList.contains('toybox-gutter-paint'), false)
   closeButton.emit('click')
+  dialog.emit('animationend', { target: dialog })
   assert.equal(document.body.style.paddingRight, '4px')
 })
 
@@ -339,6 +350,7 @@ test('search adds no gutter when the page has no classic scrollbar', () => {
   assert.equal(document.documentElement.style.overflow, 'hidden')
   assert.equal(document.documentElement.style.scrollbarGutter, undefined)
   assert.equal(document.body.style.paddingRight, undefined)
+  assert.equal(document.documentElement.classList.contains('toybox-gutter-paint'), false)
 })
 
 test('search downloads its index once the pointer, a finger or focus reaches the button', () => {

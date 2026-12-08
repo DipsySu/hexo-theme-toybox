@@ -343,6 +343,8 @@ class LocalSearch {
   // away: keep its gutter, or, where the gutter goes too (no scrollbar-gutter support,
   // ::-webkit-scrollbar styled scrollbars), pad the body by the width it gave back.
   // The root's box is measured because Chromium only updates its clientWidth next frame.
+  // No fixed box reaches into a kept gutter, the mask included; only the canvas paints
+  // there, so the canvas gets the page's colour to dim with the mask (toybox-theme.css).
   const lockScroll = () => {
     const { body } = document
     const saved = [root.style.overflow, root.style.scrollbarGutter, body.style.paddingRight]
@@ -354,11 +356,16 @@ class LocalSearch {
     if (gap > 0.5) {
       root.style.scrollbarGutter = saved[1]
       body.style.paddingRight = gap + 'px'
+    } else if (root.style.scrollbarGutter === 'stable') {
+      root.style.setProperty('--toybox-page-paint', getComputedStyle(body).backgroundColor)
+      root.classList.add('toybox-gutter-paint')
     }
     return () => {
       root.style.overflow = saved[0]
       root.style.scrollbarGutter = saved[1]
       body.style.paddingRight = saved[2]
+      root.classList.remove('toybox-gutter-paint')
+      root.style.removeProperty('--toybox-page-paint')
     }
   }
 
@@ -409,11 +416,14 @@ class LocalSearch {
     }
   }
 
+  // Scrolling comes back with the dialog gone, once the gutter's shade has faded out too.
   const hideDialog = () => {
     clearTimeout(hideTimer)
     $searchDialog.removeEventListener('animationend', onExitEnd)
     $searchDialog.classList.remove('is-open', 'is-closing')
     $searchDialog.removeAttribute('inert')
+    if (unlockScroll) unlockScroll()
+    unlockScroll = null
   }
   const onExitEnd = event => {
     if (event.target === $searchDialog) hideDialog()
@@ -442,7 +452,6 @@ class LocalSearch {
     document.removeEventListener('keydown', onDialogKeydown, true)
     $searchDialog.setAttribute('aria-hidden', 'true')
     root.classList.remove('toybox-search-open')
-    unlockScroll()
     // The page must be interactive again before focus can return to it.
     setPageInert(false)
     restoreFocus()
