@@ -153,6 +153,8 @@
   document.addEventListener('scroll', settle, { passive: true, capture: true })
   document.addEventListener('visibilitychange', stop)
   document.addEventListener('toybox:page-arrived', stop)
+  // Flat before a view transition captures the page.
+  window.addEventListener('pageswap', stop)
   window.addEventListener('blur', settle)
   window.addEventListener('resize', settle)
   window.addEventListener('pixel-animation-toggle', function(event) {

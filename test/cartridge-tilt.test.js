@@ -165,8 +165,8 @@ test('delegation supports AJAX card replacement without duplicating listeners', 
   assert.equal(env.document.events.get('pointermove').length, 1)
 })
 
-test('scroll, resize, blur and keys let the tilt settle; hiding the tab flattens it at once', () => {
-  for (const [scope, event, hard] of [['document', 'scroll'], ['window', 'resize'], ['window', 'blur'], ['document', 'keydown'], ['document', 'visibilitychange', true], ['document', 'toybox:page-arrived', true], ['document', 'pointercancel', true]]) {
+test('scroll, resize, blur and keys let the tilt settle; hiding the tab or leaving the page flattens it at once', () => {
+  for (const [scope, event, hard] of [['document', 'scroll'], ['window', 'resize'], ['window', 'blur'], ['document', 'keydown'], ['document', 'visibilitychange', true], ['document', 'toybox:page-arrived', true], ['document', 'pointercancel', true], ['window', 'pageswap', true]]) {
     const env = setup()
     const card = cartridge()
     env.move(card)
@@ -233,9 +233,12 @@ test('resting cartridges carry no transform, and foil and glare fade in from tra
   const css = read('source/css/cartridge-tilt.css')
   const media = css.slice(css.indexOf('@media'))
   assert.match(media, /#recent-posts \.recent-post-item \{\s*transition: transform var\(--motion-slow\) var\(--ease-out\), flex-grow/)
-  assert.match(media, /\.toybox-card-foil \{\s*display: block;[^}]*opacity: 0;\s*transition: opacity var\(--motion-slow\) var\(--ease-out\);/)
-  assert.match(media, /\.toybox-card-glare \{\s*display: block;[^}]*opacity: 0;\s*transition: opacity var\(--motion-slow\) var\(--ease-out\);/)
-  assert.doesNotMatch(media, /\.toybox-tilt-ready \.toybox-card-(foil|glare)/)
+  // Always displayed, so the first tilt fades them in rather than popping them on.
+  assert.match(media, /\.toybox-card-foil \{\s*display: block;[^}]*opacity: 0;\s*\}/)
+  assert.match(media, /\.toybox-card-glare \{\s*display: block;[^}]*opacity: 0;\s*\}/)
+  // They fade while the card keeps its 3D layer (tilting or settling); a hard reset drops that and clears them at once.
+  assert.match(media, /\.toybox-tilt-ready \.toybox-card-foil,\s*body\.toybox-home:not\(\.toybox-paper\) \.toybox-tilt-ready \.toybox-card-glare \{ transition: opacity var\(--motion-slow\) var\(--ease-out\); \}/)
+  assert.doesNotMatch(media, /\.toybox-tilt-ready[^{]*\{[^}]*display/)
   assert.doesNotMatch(css, /\d+ms/)
 })
 
