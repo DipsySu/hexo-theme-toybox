@@ -10,9 +10,15 @@ test('focus rings stay inside clipping boxes and reach 3:1 on light surfaces', (
   // whose links fill them edge to edge (the brand, category boxes, media frames, the post pager).
   const inner = theme.split('\n').find(line => line.endsWith(':focus-visible { outline-offset: -3px; }'))
   assert.ok(inner)
-  for (const box of ['.toybox-collection-nav', '.toybox-collection-rail', '#card-toc .toc-content', '#local-search .search-result-list', '.highlight-tools', '#blog-info', '.toybox-category-box', '.pixel-media-frame', '#pagination.pagination-post']) {
+  for (const box of ['.toybox-collection-nav', '.toybox-collection-rail', '#card-toc .toc-content', '#local-search .search-result-list', '.highlight-tools', '#blog-info', '.toybox-category-box', '.pixel-media-frame', '#pagination.pagination-post', '#article-container figure.highlight']) {
     assert.ok(inner.includes(`body.toybox-theme ${box} :focus-visible`), box)
   }
+  // The code block's figure scrolls (overflow: auto) and clips its toolbar, its expand button and the code table,
+  // which is a keyboard stop of its own when its lines overflow. A descendant selector covers all of them, and the
+  // ID keeps it above the plain ring whatever the order.
+  assert.match(read('source/css/_highlight/highlight.styl'), /\$code-block\n\s+overflow: auto\n/)
+  assert.ok(inner.includes('body.toybox-theme #article-container figure.highlight :focus-visible'))
+  assert.doesNotMatch(inner, /figure\.highlight >/, 'the expand button and the toolbar sit in the figure too')
   // An image link is an inline box around a block image, so the image carries the ring.
   assert.match(theme, /^body\.toybox-theme \.pixel-media-frame a:has\(> img\):focus-visible \{ outline: none; \}$/m)
   assert.match(theme, /^body\.toybox-theme \.pixel-media-frame a:focus-visible > img \{ outline: 3px solid var\(--accent-secondary-ink\); outline-offset: -3px; \}$/m)
