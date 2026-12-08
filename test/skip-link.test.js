@@ -160,3 +160,45 @@ test('the skip link stays off screen until focused and is never printed', () => 
   assert.match(rule('#content-inner:focus,\n#article-container:focus,\n#error-wrap:focus'), /outline: none;/)
   assert.match(rule('body.toybox-post #article-container'), /scroll-margin-top: var\(--reader-top\);/)
 })
+
+// The rules of a flat stylesheet, each with the @media query around it ('' at the top level).
+function mediaRules (css) {
+  const rules = []
+  let media = ''
+  for (const match of css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@media ([^{]+)\{|([^{}]+)\{([^{}]*)\}|\}/g)) {
+    if (match[1]) media = match[1].trim()
+    else if (match[2]) rules.push({ media, selectors: match[2].trim().split(/\s*,\s*/), body: match[3] })
+    else media = ''
+  }
+  return rules
+}
+
+test('non-article skip targets land one bar plus 16px down, whatever the engine and the screen height', () => {
+  const rules = mediaRules(read('source/css/toybox-theme.css'))
+  // The last value a selector gets from the rules that apply under these queries.
+  const value = (queries, selector, property) => rules.filter(rule => queries.includes(rule.media) && rule.selectors.includes(selector))
+    .map(rule => (rule.body.match(new RegExp(`(?:^|;)\\s*${property}: ([^;]+)`)) || [])[1]).filter(Boolean).pop()
+  const desktop = ['']
+  const phone = ['', '(max-width: 1180px)', '(max-width: 900px)', '(max-width: 680px)']
+  const landscape = ['', '(max-width: 1180px)', '(max-width: 900px)', '(max-height: 500px)', '(max-width: 900px) and (max-height: 600px)', '(max-width: 900px) and (max-height: 500px)']
+  const pinned = 'html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed)'
+  // common.styl's offset, the only one for engines without :has(): the 128px bar is the tallest the theme pins.
+  const common = read('source/css/_page/common.styl')
+  assert.match(stylus.render(common.slice(common.indexOf('// Skip link'))), /\n#content-inner,\n#error-wrap {\s*scroll-margin-top: 128px;/)
+  const bundle = read('source/css/index.styl')
+  assert.ok(bundle.indexOf("@import '_page/common'") < bundle.indexOf("@import 'toybox-theme.css'"), 'equal selectors: the later file wins')
+
+  for (const target of ['#content-inner', '#error-wrap']) {
+    // scrollIntoView adds the root padding to the target's margin. The padding clears the bar (128px, or 88px up to
+    // 900px wide), so the margin is zero, apart from short screens, where the bar scrolls away with the page.
+    const padding = queries => parseFloat(value(queries, pinned, 'scroll-padding-top'))
+    const margin = queries => parseFloat(value(queries, `${pinned} ${target}`, 'scroll-margin-top'))
+    assert.equal(padding(desktop) + margin(desktop), 128 + 16, target)
+    assert.equal(padding(phone) + margin(phone), 88 + 16, target)
+    assert.equal(value(landscape, pinned, 'scroll-padding-top'), 'auto')
+    assert.equal(margin(landscape), 16, target)
+    // Without :has() neither the padding nor the zero applies: common.styl's 128px stands, and 16px on short screens.
+    assert.equal(value(desktop, target, 'scroll-margin-top'), undefined, target)
+    assert.equal(value(landscape, target, 'scroll-margin-top'), '16px', target)
+  }
+})

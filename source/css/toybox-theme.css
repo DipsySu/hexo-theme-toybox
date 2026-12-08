@@ -31,6 +31,9 @@ body.toybox-theme #page-header.fixed { padding-top: 128px; }
 body.toybox-theme #page-header[tabindex='-1']:focus { outline: none; }
 /* Fragment jumps and focus scrolling stop below the pinned bar (article headings carry their own scroll-margin-top). */
 html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) { scroll-padding-top: 144px; }
+/* The skip targets' own 128px (common.styl) is for engines without :has(): here it would add to the padding. */
+html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) #content-inner { scroll-margin-top: 0; }
+html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) #error-wrap { scroll-margin-top: 0; }
 body.toybox-theme #page-header #blog-info { flex: 1 1 auto; min-width: 0; overflow: hidden; }
 body.toybox-theme .site-brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
 body.toybox-theme #nav #blog-info .site-icon { flex: 0 0 62px; width: 62px; height: 68px; object-fit: contain; image-rendering: pixelated; }
@@ -494,6 +497,11 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
 @media (max-height: 500px) {
   body.toybox-theme #page-header.fixed #nav, body.toybox-post #page-header #nav { position: absolute; }
   html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) { scroll-padding-top: auto; }
+  /* The skip targets stop 16px down, as articles do: the first rule serves engines without :has(), the others
+     replace the zero above. */
+  #content-inner, #error-wrap { scroll-margin-top: 16px; }
+  html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) #content-inner { scroll-margin-top: 16px; }
+  html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) #error-wrap { scroll-margin-top: 16px; }
   body.toybox-post { --reader-top: 16px; }
   .toybox-reader-toolbar { position: static; }
   body.toybox-post #article-container h1, body.toybox-post #article-container h2, body.toybox-post #article-container h3, body.toybox-post #article-container h4, body.toybox-post #article-container h5, body.toybox-post #article-container h6 { scroll-margin-top: 24px; }
