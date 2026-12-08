@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const vm = require('node:vm')
-const { compile, loadHexo, read } = require('./helpers')
+const { compile, loadHexo, read, settingsRuntime } = require('./helpers')
 
 const { helpers } = loadHexo('scripts/helpers/collections.js')
 const excerptHelpers = loadHexo('scripts/helpers/excerpt.js').helpers
@@ -253,6 +253,18 @@ test('server collection strings come from the runtime dictionaries for the page 
   assert.equal(textFor({}, {}, 'copy.success'), 'yml:copy.success', 'keys the dictionaries lack still go through _p')
 })
 
+test('server strings use the dictionary the runtime defaults to for regional and script codes', () => {
+  const { defaultLocale } = require('../lib/locale')
+  const { dictionaries } = settingsRuntime().settings
+  const textFor = (page, config) => helpers.toybox_text.call({ page, config, _p: name => 'yml:' + name }, 'nav.home')
+  for (const [lang, locale] of [['zh-HK', 'zh-TW'], ['zh-MO', 'zh-TW'], ['zh-Hant-TW', 'zh-TW'], ['zh-Hans', 'zh-CN'], ['zh', 'zh-CN'], ['zh-SG', 'zh-CN'], ['zh_cn', 'zh-CN'], ['en-GB', 'en'], ['ja', 'en']]) {
+    assert.equal(defaultLocale({}, { lang }, { language: lang }), locale, lang)
+    assert.equal(textFor({ lang }, { language: lang }), dictionaries[locale]['nav.home'], lang)
+  }
+  assert.equal(textFor({ lang: 'ja' }, { language: ['ja', 'zh-HK'] }), dictionaries['zh-TW']['nav.home'], 'the first language with a dictionary wins, as in the runtime')
+  assert.equal(textFor({ lang: 'zh-HK' }, { language: ['zh-HK', 'zh-CN'] }), dictionaries['zh-TW']['nav.home'], 'a mapped page language beats a later exact one')
+})
+
 test('a site locale file translates server strings for languages the dictionaries lack', () => {
   const ja = { 'collection.tags': 'タグ' }
   const i18n = { list: () => ['default', 'en', 'zh-CN', 'zh-TW', 'ja'], get: ([lang]) => lang === 'ja' ? ja : {} }
@@ -274,6 +286,7 @@ test('a settings file that fails to run is reported once and pages still render'
   }
   copy('scripts/helpers/collections.js')
   copy('lib/covers.js')
+  copy('lib/locale.js')
   copy('source/js/toybox-settings.js', 'document.documentElement.lang\n')
   try {
     const errors = []

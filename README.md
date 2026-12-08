@@ -80,7 +80,10 @@ toybox:
 访客自行切换之前，界面语言使用 `toybox.settings.locale.default`；不设置时跟随页面
 语言，也就是站点 `_config.yml` 的 `language`（是列表时按顺序取第一个能匹配的）：
 `en*` 显示英文，`zh-TW`、`zh-HK`、`zh-MO` 与 `zh-Hant*` 显示繁体，其他 `zh*` 显示
-简体，都不匹配时显示英文。
+简体，都不匹配时显示英文。服务端输出的界面文字按同样的规则选词典。另有部分文字
+（如版权说明、复制提示、日期后缀）来自 Hexo 的语言文件，Hexo 只认与语言代码同名的
+`languages/<代码>.yml`，没有时用 `languages/default.yml`（英文）；站点语言是 `zh-HK`
+这类代码时，把最接近的文件复制一份并改成该名字（如 `zh-TW.yml` → `zh-HK.yml`）。
 
 头像、站点图标和菜单可以通过 `avatar`、`favicon`、`nav` 与 `menu` 配置覆盖。
 
