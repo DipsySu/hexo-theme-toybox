@@ -43,8 +43,9 @@ function createMount() {
   return { mount, parts }
 }
 
+// `local` shares one localStorage between runtimes (tabs, history entries).
 function createRuntime(options = {}) {
-  const local = storage(options.storage, options.failing)
+  const local = options.local || storage(options.storage, options.failing)
   const session = options.session || storage({}, options.failing)
   const time = clock()
   const events = []
@@ -59,14 +60,25 @@ function createRuntime(options = {}) {
   const posts = { querySelector: selector => (selector === '.toybox-resume' ? view.home.mount : null) }
   const title = { textContent: '  <b>Hello</b>\n World ' }
   const cover = createElement()
-  for (const [name, value] of Object.entries(options.coverAttributes || { src: '/blog/img/cover.webp' })) cover.setAttribute(name, value)
+  // Current pages ship the real src (native lazy loading); `cover` or `coverAttributes` can recreate old markup.
+  for (const [name, value] of Object.entries(options.coverAttributes || options.cover || { src: '/blog/img/cover.webp' })) cover.setAttribute(name, value)
+  // `blocks` lists the article's top-level children as [offset, height, width = 600]; tests may move them.
   const article = {
     isConnected: true,
     scrollHeight: 3000,
+    children: (options.blocks || []).map(block => ({ getBoundingClientRect: () => ({ top: view.top + block[0], height: block[1], width: block.length > 2 ? block[2] : 600 }) })),
     getBoundingClientRect: () => ({ top: view.top, bottom: view.top + 3000 }),
     querySelectorAll: () => (options.headings || []).map(([id, offset]) => ({ id, getBoundingClientRect: () => ({ top: view.top + offset }) }))
   }
+  const resizeObservers = []
+  class ResizeObserver {
+    constructor(callback) { this.callback = callback; this.targets = []; resizeObservers.push(this) }
+    observe(target) { this.targets.push(target) }
+    disconnect() { this.targets = [] }
+  }
   const document = {
+    baseURI: location.origin + location.pathname,
+    body: {},
     fonts: { ready: Promise.resolve() },
     hidden: false,
     addEventListener() {},
@@ -99,6 +111,7 @@ function createRuntime(options = {}) {
     pageYOffset: 0,
     sessionStorage: session,
     scrollTo(options) { scrolls.push(options.top) },
+    ...(options.resizeObserver ? { ResizeObserver } : {}),
     ...time.globals
   })
   context.window = context
@@ -119,6 +132,9 @@ function createRuntime(options = {}) {
     get parts() { return view.home.parts },
     advance: time.advance,
     fire: (type, event = { type }) => context.emit(type, event),
+    // Every connected ResizeObserver reports a change.
+    resize() { resizeObservers.filter(observer => observer.targets.length).forEach(observer => observer.callback([])) },
+    resizeObservers,
     replaceMount() { view.home = createMount() },
     save() {
       const raw = local.values.get(SAVE_KEY)
@@ -168,7 +184,15 @@ test('rejects unsafe or corrupt saves and renders the title as plain text', () =
     record({ cover: 'data:image/png;base64,AAAA' }),
     record({ cover: 'https://cdn.evil.test/a.png' }),
     record({ cover: '/private/a.png' }),
-    record({ anchorId: 'part', anchorRatio: 2 })
+    record({ anchorId: 'part', anchorRatio: 2 }),
+    record({ blockIndex: 1, blockRatio: 0.5 }),
+    record({ blockIndex: 4, blockRatio: 0.5, blockCount: 4 }),
+    record({ blockIndex: 1.5, blockRatio: 0.5, blockCount: 4 }),
+    record({ blockIndex: 1, blockRatio: -0.1, blockCount: 4 }),
+    record({ previous: 'x' }),
+    record({ previous: JSON.parse(record({ path: 'javascript:alert(1)' })) }),
+    record({ previous: JSON.parse(record({ path: '/blog/posts/a' })) }),
+    record({ previous: JSON.parse(record({ path: '/blog/posts/b/', previous: JSON.parse(record({ path: '/blog/posts/c/' })) })) })
   ]
   for (const raw of unsafe) {
     const runtime = createRuntime({ storage: { [SAVE_KEY]: raw } })
@@ -176,8 +200,10 @@ test('rejects unsafe or corrupt saves and renders the title as plain text', () =
     assert.equal(runtime.mount.hidden, true, raw)
   }
 
+  // The save it replaced (one level) rides along; the card shows this one.
   const title = '<img src=x onerror=alert(1)>'
-  const runtime = createRuntime({ storage: { [SAVE_KEY]: record({ title, cover: '/blog/img/a.webp' }) } })
+  const previous = JSON.parse(record({ path: '/blog/posts/b/', title: 'Older quest', progress: 60 }))
+  const runtime = createRuntime({ storage: { [SAVE_KEY]: record({ title, cover: '/blog/img/a.webp', previous }) } })
   runtime.api.refresh()
   assert.equal(runtime.mount.hidden, false)
   assert.equal(runtime.parts.title.textContent, title)
@@ -266,6 +292,112 @@ test('completing the saved article clears it once and greets one homepage return
   assert.equal(home.events[0].detail.path, '/blog/posts/a/')
 })
 
+test('saves relative cover sources (relative_link) as paths inside the site', () => {
+  const cases = [
+    [{ src: '../../img/cover.webp' }, '/blog/img/cover.webp'],
+    [{ src: 'data:image/gif;base64,placeholder', 'data-lazy-src': '../../img/lazy.png?v=2' }, '/blog/img/lazy.png?v=2'],
+    [{ src: 'https://example.test/blog/img/absolute.jpg' }, '/blog/img/absolute.jpg'],
+    [{ src: '../../../outside.webp' }, undefined],
+    [{ src: 'https://cdn.example.test/blog/img/cover.webp' }, undefined],
+    [{ src: 'data:image/png;base64,AAAA' }, undefined]
+  ]
+  for (const [cover, expected] of cases) {
+    const runtime = createRuntime({ pathname: '/blog/posts/b/', cover })
+    runtime.update(30)
+    runtime.advance(1000)
+    assert.equal(runtime.save().cover, expected, JSON.stringify(cover))
+  }
+})
+
+test('a glance at another article keeps the save; finishing its replacement hands it back', () => {
+  const earlier = record({ progress: 60, cover: '/blog/img/a.webp' })
+  const glance = createRuntime({ pathname: '/blog/posts/b/', storage: { [SAVE_KEY]: earlier } })
+  glance.update(4)
+  glance.advance(1000)
+  glance.fire('pagehide')
+  assert.deepEqual(glance.save(), JSON.parse(earlier))
+
+  const reader = createRuntime({ pathname: '/blog/posts/b/', storage: { [SAVE_KEY]: earlier } })
+  reader.update(5)
+  reader.advance(1000)
+  assert.equal(reader.save().path, '/blog/posts/b/')
+  assert.deepEqual(reader.save().previous, JSON.parse(earlier))
+  // Once the slot is this article's, it follows the reader back up.
+  reader.update(2)
+  reader.advance(1000)
+  assert.equal(reader.save().progress, 2)
+  reader.update(99)
+  assert.deepEqual(reader.save(), JSON.parse(earlier))
+  assert.deepEqual(reader.events.map(event => event.type), ['toybox:reading-complete'])
+
+  // An empty slot takes any progress.
+  const fresh = createRuntime({ pathname: '/blog/posts/b/' })
+  fresh.update(1)
+  fresh.advance(1000)
+  assert.equal(fresh.save().progress, 1)
+})
+
+test('the replaced save lives in the slot, so other tabs and later visits agree on it', () => {
+  const slot = local => {
+    const raw = local.values.get(SAVE_KEY)
+    const saved = raw && JSON.parse(raw)
+    return saved ? [saved.path, saved.progress, saved.previous ? saved.previous.path : null] : null
+  }
+
+  // Two tabs opened from the homepage, read in turns to the end.
+  const tabs = storage()
+  const tabA = createRuntime({ pathname: '/blog/posts/a/', local: tabs })
+  const tabB = createRuntime({ pathname: '/blog/posts/b/', local: tabs })
+  tabA.update(60)
+  tabA.advance(1000)
+  tabB.update(10)
+  tabB.advance(1000)
+  assert.deepEqual(slot(tabs), ['/blog/posts/b/', 10, '/blog/posts/a/'])
+  tabA.update(80)
+  tabA.advance(1000)
+  assert.deepEqual(slot(tabs), ['/blog/posts/a/', 80, '/blog/posts/b/'])
+  tabA.update(99)
+  assert.deepEqual(slot(tabs), ['/blog/posts/b/', 10, null])
+  // A is finished, so finishing B does not bring it back.
+  tabB.update(50)
+  tabB.advance(1000)
+  tabB.update(99)
+  assert.equal(slot(tabs), null)
+
+  // Finishing the replaced article in its own tab (or cached page) drops it.
+  const cached = storage({ [SAVE_KEY]: record({ progress: 60 }) })
+  const pageA = createRuntime({ pathname: '/blog/posts/a/', local: cached })
+  const pageB = createRuntime({ pathname: '/blog/posts/b/', local: cached })
+  pageB.update(10)
+  pageB.advance(1000)
+  pageA.update(99)
+  assert.deepEqual(slot(cached), ['/blog/posts/b/', 10, null])
+  pageB.update(99)
+  assert.equal(slot(cached), null)
+
+  // The hand-back outlives the visit that replaced the save.
+  const visits = storage({ [SAVE_KEY]: record({ progress: 60 }) })
+  const first = createRuntime({ pathname: '/blog/posts/b/', local: visits })
+  first.update(20)
+  first.fire('pagehide')
+  const second = createRuntime({ pathname: '/blog/posts/b/', local: visits })
+  second.update(99)
+  assert.deepEqual(slot(visits), ['/blog/posts/a/', 60, null])
+
+  // Clearing the homepage card forgets the replaced save as well.
+  const cleared = storage({ [SAVE_KEY]: record({ progress: 60 }) })
+  const reader = createRuntime({ pathname: '/blog/posts/b/', local: cleared })
+  reader.update(10)
+  reader.advance(1000)
+  const home = createRuntime({ local: cleared })
+  home.api.refresh()
+  home.parts.clear.listeners.get('click')({ preventDefault() {} })
+  reader.update(30)
+  reader.advance(1000)
+  reader.update(99)
+  assert.equal(slot(cleared), null)
+})
+
 test('restores only explicit resume links on the matching article', async () => {
   const storage = { [SAVE_KEY]: record({ anchorId: 'part-2', anchorRatio: 0.5 }) }
   const headings = [['part-1', 400], ['part-2', 1000]]
@@ -310,6 +442,150 @@ test('restores only explicit resume links on the matching article', async () => 
   await anchored.settle()
   assert.deepEqual(anchored.scrolls, [])
   assert.deepEqual(anchored.replaced, [])
+})
+
+// Top-level blocks [offset, height, width] with the headings among them, as
+// Markdown renders them: index 1 is hidden, index 3 a figure, index 4 a paragraph.
+const ARTICLE = () => ({
+  blocks: [[0, 300], [300, 0, 0], [320, 40], [380, 200], [600, 500], [1120, 40], [1180, 400]],
+  headings: [['part-1', 320], ['part-2', 1120]]
+})
+
+// The block at `index` grows by `delta` (a late image) and pushes the rest down.
+function grow(layout, index, delta) {
+  const bottom = layout.blocks[index][0] + layout.blocks[index][1]
+  layout.blocks[index][1] += delta
+  for (const block of layout.blocks.slice(index + 1)) block[0] += delta
+  for (const heading of layout.headings) if (heading[1] >= bottom) heading[1] += delta
+}
+
+test('saves the reading line as a block and the fraction above it, next to the heading anchor', () => {
+  const layout = ARTICLE()
+  const runtime = createRuntime({ pathname: '/blog/posts/b/', headings: layout.headings, blocks: layout.blocks })
+  runtime.setTop(-400)
+  runtime.update(30)
+  runtime.advance(1000)
+  const saved = runtime.save()
+  assert.deepEqual([saved.blockIndex, saved.blockRatio, saved.blockCount], [4, 0.16, 7])
+  assert.deepEqual([saved.anchorId, saved.anchorRatio], ['part-1', 0.45])
+})
+
+test('resume follows the saved block while late images resize the article, then lets go', async () => {
+  const saved = { anchorId: 'part-1', anchorRatio: 0.45, blockIndex: 4, blockRatio: 0.16, blockCount: 7 }
+  const layout = ARTICLE()
+  const resumed = createRuntime({ pathname: '/blog/posts/a/', hash: '#toybox-resume', storage: { [SAVE_KEY]: record(saved) }, headings: layout.headings, blocks: layout.blocks, resizeObserver: true })
+  resumed.update(0)
+  await resumed.settle()
+  // Article top 500 + block 600 + 16% of 500 - reading line 280.
+  assert.deepEqual(resumed.scrolls, [900])
+  // The marker leaves the address bar with the jump; a script rewriting the
+  // hash afterwards (anchor.auto_update) does not end the restore.
+  assert.deepEqual(resumed.replaced, ['/blog/posts/a/'])
+  resumed.context.location.hash = '#part-2'
+
+  // The figure above the saved paragraph, in the same section, loads 300px
+  // taller: the jump follows the paragraph (the section alone gives 1035).
+  grow(layout, 3, 300)
+  resumed.resize()
+  await resumed.settle()
+  assert.deepEqual(resumed.scrolls, [900, 1200])
+  // Progress reported meanwhile comes from the restore's own scrolling.
+  resumed.update(12)
+  resumed.advance(999)
+  assert.equal(resumed.save().progress, 42)
+
+  // One quiet second ends the restore; later layout changes belong to the reader.
+  resumed.advance(1)
+  resumed.resize()
+  await resumed.settle()
+  assert.deepEqual(resumed.scrolls, [900, 1200])
+  resumed.update(50)
+  resumed.advance(1000)
+  assert.equal(resumed.save().progress, 50)
+
+  // Another block count means the article changed: the heading anchor takes over.
+  const edited = createRuntime({ pathname: '/blog/posts/a/', hash: '#toybox-resume', storage: { [SAVE_KEY]: record({ ...saved, blockCount: 8 }) }, headings: layout.headings, blocks: layout.blocks })
+  edited.update(0)
+  await edited.settle()
+  assert.deepEqual(edited.scrolls, [1035])
+})
+
+test('a block that wraps headings yields to the finer heading anchor', async () => {
+  // The whole body is one wrapper (raw HTML, a tag plugin container).
+  const layout = { blocks: [[0, 3000]], headings: [['part-1', 400], ['part-2', 1000], ['part-3', 2900]] }
+  const reader = createRuntime({ pathname: '/blog/posts/a/', headings: layout.headings, blocks: layout.blocks })
+  // The reading line 100px into part-2.
+  reader.setTop(-820)
+  reader.update(30)
+  reader.advance(1000)
+  const saved = reader.save()
+  assert.deepEqual([saved.blockIndex, saved.blockCount, saved.anchorId], [0, 1, 'part-2'])
+
+  // An image in part-1 is 600px taller at the resume than at the save.
+  layout.blocks[0][1] += 600
+  for (const heading of layout.headings.slice(1)) heading[1] += 600
+  const resumed = createRuntime({ pathname: '/blog/posts/a/', hash: '#toybox-resume', storage: { [SAVE_KEY]: JSON.stringify(saved) }, headings: layout.headings, blocks: layout.blocks })
+  resumed.update(0)
+  await resumed.settle()
+  // Article top 500 + part-2 at 1600 + the same 100px - reading line 280; the
+  // wrapper's fraction would land at 1540, in part-1.
+  assert.deepEqual(resumed.scrolls, [1920])
+
+  // Without a heading anchor (read before the first heading) the block is used.
+  const intro = createRuntime({ pathname: '/blog/posts/a/', hash: '#toybox-resume', storage: { [SAVE_KEY]: record({ blockIndex: 0, blockRatio: 0.1, blockCount: 1 }) }, headings: layout.headings, blocks: layout.blocks })
+  intro.update(0)
+  await intro.settle()
+  assert.deepEqual(intro.scrolls, [580])
+})
+
+test('resume stops following at the time limit or when the reader presses, taps or tabs', async () => {
+  const storage = { [SAVE_KEY]: record({ progress: 50 }) }
+  const busy = createRuntime({ pathname: '/blog/posts/a/', hash: '#toybox-resume', storage, resizeObserver: true })
+  busy.update(0)
+  await busy.settle()
+  assert.equal(busy.resizeObservers[0].targets.length, 2)
+  // A layout that never stays quiet for a second is followed for three seconds.
+  for (let elapsed = 900; elapsed <= 3600; elapsed += 900) {
+    busy.advance(900)
+    busy.resize()
+    await busy.settle()
+  }
+  assert.deepEqual(busy.scrolls, [1445, 1445, 1445, 1445])
+  assert.deepEqual(busy.replaced, ['/blog/posts/a/'])
+  assert.equal(busy.resizeObservers[0].targets.length, 0)
+
+  for (const [type, key] of [['pointerdown'], ['touchstart'], ['keydown', 'Tab']]) {
+    const reader = createRuntime({ pathname: '/blog/posts/a/', hash: '#toybox-resume', storage, resizeObserver: true })
+    reader.update(0)
+    await reader.settle()
+    // Shortcut keys leave the restore running.
+    reader.fire('keydown', { type: 'keydown', key: 'b' })
+    reader.resize()
+    await reader.settle()
+    assert.deepEqual(reader.scrolls, [1445, 1445], type)
+    reader.fire(type, { type, key })
+    reader.resize()
+    await reader.settle()
+    assert.deepEqual(reader.scrolls, [1445, 1445], type)
+    assert.equal(reader.timers.size, 0, type)
+  }
+})
+
+test('a resume page hidden before its jump still jumps once it is shown again', async () => {
+  const runtime = createRuntime({ pathname: '/blog/posts/a/', hash: '#toybox-resume', storage: { [SAVE_KEY]: record({ progress: 50 }) }, resizeObserver: true })
+  runtime.update(0)
+  // Fonts are ready; a hidden page keeps running timers but no frames.
+  await new Promise(resolve => setImmediate(resolve))
+  runtime.advance(5000)
+  assert.deepEqual(runtime.scrolls, [])
+  assert.deepEqual(runtime.replaced, [])
+
+  await runtime.settle()
+  assert.deepEqual(runtime.scrolls, [1445])
+  assert.deepEqual(runtime.replaced, ['/blog/posts/a/'])
+  // From the jump on, the restore ends as usual: here after a quiet second.
+  runtime.advance(1000)
+  assert.equal(runtime.timers.size, 0)
 })
 
 test('fresh homepage mounts pick up the save, clear only it and follow other tabs', () => {

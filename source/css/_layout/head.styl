@@ -44,8 +44,6 @@
           display: none
 
     a
-      transition: all .3s ease-out
-
       &:hover
         text-decoration: underline
 
@@ -152,7 +150,7 @@
         height: 3px
         background-color: lighten($theme-color, 30%)
         content: ''
-        transition: all .3s ease-in-out
+        transition: width var(--motion-fast) var(--ease-out)
 
       &:hover
         &:after

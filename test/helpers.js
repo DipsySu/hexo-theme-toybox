@@ -151,8 +151,11 @@ function settingsRuntime (options = {}) {
   const lookups = []
   const queries = []
   const observers = []
+  const contentLoaded = []
   const bound = options.bound || []
   const elements = options.elements || []
+  // getElementById(id) answers nodes['#' + id], querySelector(selector) answers nodes[selector].
+  const nodes = options.nodes || {}
   const media = eventTarget({ matches: Boolean(options.prefersDark) })
   const root = {
     nodeType: 1,
@@ -167,16 +170,16 @@ function settingsRuntime (options = {}) {
   }
   const document = {
     nodeType: 9,
-    readyState: 'complete',
+    readyState: options.readyState || 'complete',
     body: {},
     documentElement: root,
-    getElementById: id => { lookups.push(id); return null },
-    querySelector: selector => { lookups.push(selector); return null },
+    getElementById: id => { lookups.push(id); return nodes['#' + id] || null },
+    querySelector: selector => { lookups.push(selector); return nodes[selector] || null },
     querySelectorAll: selector => {
       queries.push(selector)
       return selector === BOUND_SELECTOR ? bound : [root].concat(elements).filter(el => matchesSimple(el, selector))
     },
-    addEventListener () {},
+    addEventListener: (type, fn) => { if (type === 'DOMContentLoaded') contentLoaded.push(fn) },
     dispatchEvent: event => events.push(event)
   }
   class MutationObserver {
@@ -197,8 +200,12 @@ function settingsRuntime (options = {}) {
     requestAnimationFrame: options.manualFrames ? callback => frames.push(callback) : callback => callback()
   }
   context.window = context
+  // window events (storage, pageshow): emit them with context.emit(type, event).
+  Object.assign(context, eventTarget())
+  // `surface` maps data-theme to the --color-surface value the styles resolve.
+  if (options.surface) context.getComputedStyle = () => ({ getPropertyValue: name => (name === '--color-surface' ? ' ' + (options.surface[attributes['data-theme']] || '') : '') })
   vm.runInNewContext(read('source/js/toybox-settings.js'), context, { filename: 'toybox-settings.js' })
-  return { attributes, context, events, frames, lookups, media, observers, queries, root, storage: local, settings: context.ToyboxSettings }
+  return { attributes, context, contentLoaded, events, frames, lookups, media, observers, queries, root, storage: local, settings: context.ToyboxSettings }
 }
 
 module.exports = { BOUND_SELECTOR, settingsRuntime, root, file, read, compile, walk, section, evaluate, loadHexo, storage, CustomEvent, classList, eventTarget, clock }

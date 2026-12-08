@@ -64,6 +64,9 @@ body.toybox-theme {
   --shadow-card: 0 3px 0 #101419, 0 10px 24px #0003;
   --shadow-panel: 0 16px 48px #0007;
 }
+/* Native controls, scrollbars and the canvas follow the resolved theme. */
+html[data-theme='light'] { color-scheme: light; }
+html[data-theme='dark'] { color-scheme: dark; }
 /* Motion: one duration scale and one set of curves for every transition and keyframe in the theme.
    Animate transform, opacity and colour; size changes are tweened with transforms (FLIP), not layout. */
 :root {
@@ -76,6 +79,9 @@ body.toybox-theme {
   --ease-in-out: cubic-bezier(.45, 0, .25, 1); /* moving between two resting states */
   --ease-pixel: steps(2, end);                 /* pixel marks: selection frame, cursor */
 }
+/* A light/dark switch repaints every colour in one frame: toybox-settings.js sets this class for two
+   frames so controls with their own colour fades cannot lag behind the page. */
+html.toybox-mode-switching *, html.toybox-mode-switching *::before, html.toybox-mode-switching *::after { transition: none !important; }
 @media (prefers-reduced-motion: reduce) {
   :root { --motion-press: .01ms; --motion-fast: .01ms; --motion-base: .01ms; --motion-slow: .01ms; }
 }

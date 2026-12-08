@@ -3,35 +3,62 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const vm = require('node:vm')
-const { classList, compile, loadHexo, read, settingsRuntime, storage } = require('./helpers')
+const { classList, compile, loadHexo, read, section, settingsRuntime, storage } = require('./helpers')
 
 const head = read('layout/includes/head.pug')
 const defaultBlock = head.match(/^-\n((?: {2}.+\n)+)/m)[1]
 const bootstrapSource = head.match(/^script\.\n((?: {2}.*\n)+)/m)[1].replace(/^ {2}/gm, '')
+const THEME_COLOR = 'meta[name="theme-color"]'
 
-function renderedDefault (configured) {
-  const context = { theme: { toybox: { settings: { color_mode: { default: configured } } } } }
-  vm.runInNewContext(defaultBlock + '\nresult = toyboxColorDefault', context)
-  return context.result
+// The head's Pug variables as rendered for a configured default and skin.
+function rendered (configured, paper = false) {
+  const context = { theme: { toybox: { settings: { color_mode: { default: configured } } } }, toyboxPaper: paper }
+  vm.runInNewContext(defaultBlock, context)
+  return context
 }
 
-function runBootstrap ({ storage: seed = {}, prefersDark = false, configured = 'auto', hideAside = false, throws = false, matchMedia = true }) {
+// Each skin's --color-surface per resolved theme, read from its stylesheet.
+function surfaces (file, selector) {
+  const value = block => section(file, block + ' {', '}').match(/--color-surface:\s*([^;]+);/)[1].trim()
+  return { light: value(selector), dark: value(`[data-theme='dark'] ${selector}`) }
+}
+const SURFACES = {
+  cartridge: surfaces('source/css/cartridge-tokens.css', 'body.toybox-theme'),
+  paper: surfaces('source/css/paper-stage.css', 'body.toybox-paper')
+}
+
+function themeColorMeta (content) {
+  return { content, getAttribute () { return this.content }, setAttribute (key, value) { if (key === 'content') this.content = String(value) } }
+}
+
+// Runs the pre-paint script against a fake <html> whose server-rendered lang is en-GB.
+function bootstrap ({ storage: seed = {}, prefersDark = false, configured = 'auto', paper = false, hideAside = false, throws = false, matchMedia = true }) {
   const attributes = {}
   const classes = classList(hideAside ? ['hide-aside'] : [])
-  const context = { document: { documentElement: { classList: classes, setAttribute (key, value) { attributes[key] = String(value) } } } }
+  const pug = rendered(configured, paper)
+  const meta = themeColorMeta(pug.toyboxSurface.light)
+  const root = { lang: 'en-GB', classList: classes, setAttribute (key, value) { attributes[key] = String(value) } }
+  const context = { document: { documentElement: root, querySelector: selector => (selector === THEME_COLOR ? meta : null) } }
   context.window = context
   const local = storage(seed)
   Object.defineProperty(context, 'localStorage', { get () { if (throws) throw new Error('SecurityError'); return local } })
   if (matchMedia) context.matchMedia = () => ({ matches: prefersDark })
-  const source = bootstrapSource.replace("'!{toyboxColorDefault}'", JSON.stringify(renderedDefault(configured)))
+  // Inline each '!{expression}' the way Pug renders it.
+  const source = bootstrapSource.replace(/'!\{([^}]+)\}'/g, (_, expression) => JSON.stringify(vm.runInContext(expression, pug)))
   vm.runInNewContext(source, context)
-  return { theme: attributes['data-theme'], mode: attributes['data-toybox-color-mode'], hideAside: classes.contains('hide-aside') }
+  return { attributes, classes, meta, root }
+}
+
+function runBootstrap (options) {
+  const { attributes, classes, meta } = bootstrap(options)
+  return { theme: attributes['data-theme'], mode: attributes['data-toybox-color-mode'], themeColor: meta.content, hideAside: classes.contains('hide-aside') }
 }
 
 // head/config.pug passes the configured default through unnormalized.
-function runSettings ({ storage, prefersDark = false, configured = 'auto' }) {
-  const runtime = settingsRuntime({ storage, prefersDark, defaultMode: configured })
-  return { theme: runtime.attributes['data-theme'], mode: runtime.root.dataset.toyboxColorMode }
+function runSettings ({ storage, prefersDark = false, configured = 'auto', paper = false }) {
+  const meta = themeColorMeta(rendered(configured, paper).toyboxSurface.light)
+  const runtime = settingsRuntime({ storage, prefersDark, defaultMode: configured, nodes: { [THEME_COLOR]: meta }, surface: SURFACES[paper ? 'paper' : 'cartridge'] })
+  return { theme: runtime.attributes['data-theme'], mode: runtime.root.dataset.toyboxColorMode, themeColor: meta.content }
 }
 
 test('pre-paint color bootstrap resolves exactly what toybox-settings.js applies after load', () => {
@@ -40,12 +67,12 @@ test('pre-paint color bootstrap resolves exactly what toybox-settings.js applies
   const defaults = ['auto', 'dark', 'bogus', undefined]
   let cases = 0
 
-  stored.forEach(mode => legacy.forEach(theme => defaults.forEach(configured => [false, true].forEach(prefersDark => {
-    const options = { storage: { 'toybox-color-mode': mode, theme }, configured, prefersDark }
+  stored.forEach(mode => legacy.forEach(theme => defaults.forEach(configured => [false, true].forEach(prefersDark => [false, true].forEach(paper => {
+    const options = { storage: { 'toybox-color-mode': mode, theme }, configured, prefersDark, paper }
     assert.deepEqual(runBootstrap(options), Object.assign(runSettings(options), { hideAside: false }), JSON.stringify(options))
     cases++
-  }))))
-  assert.equal(cases, 144)
+  })))))
+  assert.equal(cases, 288)
 })
 
 test('pre-paint bootstrap restores the saved reading layout like main.js and never throws', () => {
@@ -54,8 +81,78 @@ test('pre-paint bootstrap restores the saved reading layout like main.js and nev
   assert.equal(runBootstrap({ hideAside: true }).hideAside, true)
   assert.equal(runBootstrap({}).hideAside, false)
 
-  assert.deepEqual(runBootstrap({ throws: true, configured: 'dark' }), { theme: 'dark', mode: 'dark', hideAside: false })
-  assert.deepEqual(runBootstrap({ matchMedia: false }), { theme: 'light', mode: 'auto', hideAside: false })
+  assert.deepEqual(runBootstrap({ throws: true, configured: 'dark' }), { theme: 'dark', mode: 'dark', themeColor: SURFACES.cartridge.dark, hideAside: false })
+  assert.deepEqual(runBootstrap({ matchMedia: false }), { theme: 'light', mode: 'auto', themeColor: SURFACES.cartridge.light, hideAside: false })
+})
+
+test('pre-paint bootstrap sets lang from a saved locale exactly as toybox-settings.js normalizes it', () => {
+  for (const locale of ['en', 'zh-CN', 'zh-TW', 'zh_cn', 'zh-cn', 'zh_tw', 'zh-tw', 'ZH-TW', 'fr', 'zh-Hant']) {
+    const { attributes, root } = bootstrap({ storage: { 'toybox-locale': locale } })
+    const runtime = settingsRuntime({ storage: { 'toybox-locale': locale } })
+    assert.equal(root.lang, runtime.root.lang, locale)
+    assert.equal(attributes['data-toybox-locale'], runtime.root.dataset.toyboxLocale, locale)
+  }
+  // Nothing saved, or storage blocked: the server-rendered lang stands until the runtime applies the site default.
+  for (const options of [{}, { storage: { 'toybox-locale': '' } }, { throws: true, storage: { 'toybox-locale': 'en' } }]) {
+    const { attributes, root } = bootstrap(options)
+    assert.equal(root.lang, 'en-GB', JSON.stringify(options))
+    assert.equal(attributes['data-toybox-locale'], undefined)
+  }
+})
+
+test('one theme-color meta follows the resolved theme and the live skin surface', () => {
+  assert.equal((head.match(/meta\(name='theme-color'/g) || []).length, 1)
+  assert.ok(head.indexOf("meta(name='theme-color'") < head.indexOf('script.'), 'the pre-paint script must find the meta')
+
+  const meta = themeColorMeta(SURFACES.cartridge.light)
+  const surface = Object.assign({}, SURFACES.cartridge)
+  const runtime = settingsRuntime({ nodes: { [THEME_COLOR]: meta }, surface })
+  runtime.settings.applyColorMode('dark', false)
+  assert.equal(meta.content, SURFACES.cartridge.dark)
+  // A palette override in custom CSS is what the browser UI picks up.
+  surface.light = '#fafafa'
+  runtime.settings.applyColorMode('light', false)
+  assert.equal(meta.content, '#fafafa')
+
+  const tokens = read('source/css/cartridge-tokens.css')
+  assert.match(tokens, /html\[data-theme='light'\] \{ color-scheme: light; \}/)
+  assert.match(tokens, /html\[data-theme='dark'\] \{ color-scheme: dark; \}/)
+})
+
+// The one-line rules of a stylesheet (media-wrapped ones too) as selector lists and declaration maps.
+function cssRules (css) {
+  return [...css.matchAll(/([^{};\n]+?)\s*\{([^{}]*)\}/g)].map(([, selectors, body]) => ({
+    selectors: selectors.trim().split(/\s*,\s*/),
+    declarations: Object.fromEntries(body.split(';').map(part => part.trim()).filter(Boolean).map(part => [part.slice(0, part.indexOf(':')).trim(), part.slice(part.indexOf(':') + 1).trim()]))
+  }))
+}
+
+test('viewport-fit=cover comes with safe-area insets that are zero on screens without them', () => {
+  assert.match(head, /meta\(name='viewport' content='[^']*viewport-fit=cover/)
+  const rules = cssRules(read('source/css/toybox-theme.css'))
+  const insets = rules.filter(rule => Object.values(rule.declarations).some(value => value.includes('safe-area-inset')))
+  // Bare env() values only, each on its own side: nothing moves where every inset is 0.
+  for (const rule of insets) {
+    for (const [property, value] of Object.entries(rule.declarations)) {
+      const side = (value.match(/^env\(safe-area-inset-(top|right|bottom|left)\)$/) || [])[1]
+      assert.equal(side, property.split('-')[1], `${rule.selectors.join(', ')} { ${property}: ${value} }`)
+    }
+  }
+  const inset = (selector, ...properties) => properties.every(property => insets.some(rule => rule.selectors.includes(selector) && property in rule.declarations))
+
+  // The in-flow page keeps out of the notches and the home indicator.
+  assert.ok(inset('body.toybox-theme #body-wrap', 'padding-left', 'padding-right', 'padding-bottom'))
+  // Every fixed state of the nav, and only those, moves its contents in (the in-flow nav already sits in #body-wrap).
+  const fixedNav = new Set(rules.filter(rule => rule.declarations.position === 'fixed').flatMap(rule => rule.selectors).filter(selector => / #nav$/.test(selector)))
+  assert.ok(fixedNav.size >= 2)
+  const navInsets = (child, property) => new Set(insets.filter(rule => property in rule.declarations).flatMap(rule => rule.selectors).filter(selector => selector.endsWith(' ' + child)).map(selector => selector.slice(0, -child.length - 1)))
+  assert.deepEqual(navInsets('#blog-info', 'margin-left'), fixedNav)
+  assert.deepEqual(navInsets('#menus', 'margin-right'), fixedNav)
+  // Controls pinned to an edge.
+  assert.ok(inset('body.toybox-theme #rightside', 'margin-right', 'margin-bottom'))
+  assert.ok(inset('body.toybox-post .exit-readmode', 'margin-top', 'margin-right'))
+  assert.ok(inset('body.toybox-theme #sidebar-menus', 'padding-right', 'padding-bottom'))
+  assert.ok(inset('body.toybox-post #card-toc.pixel-manual-index', 'margin-right'))
 })
 
 test('head renders the bootstrap before one bundled stylesheet and gates home-only assets', () => {

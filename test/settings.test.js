@@ -116,6 +116,109 @@ test('still honors the legacy theme preference key', () => {
   assert.equal(runtime.attributes['data-theme'], 'dark')
 })
 
+test('suspends transitions for two frames only when the visible theme changes', () => {
+  const runtime = createRuntime({ manualFrames: true, attributes: { 'data-theme': 'light' } })
+  const settings = runtime.context.ToyboxSettings
+  const switching = () => runtime.root.classList.contains('toybox-mode-switching')
+  // Initialisation re-applies the pre-painted theme and suspends nothing.
+  assert.equal(switching(), false)
+  runtime.frames.length = 0
+
+  settings.applyColorMode('light', true)
+  assert.equal(switching(), false)
+  assert.equal(runtime.frames.length, 0)
+
+  settings.applyColorMode('dark', true)
+  assert.equal(switching(), true)
+  runtime.frames.shift()()
+  assert.equal(switching(), true)
+  runtime.frames.shift()()
+  assert.equal(switching(), false)
+
+  // A switch inside another switch's window keeps the class for its own two frames.
+  settings.applyColorMode('light', true)
+  settings.applyColorMode('dark', true)
+  runtime.frames.shift()()
+  runtime.frames.shift()()
+  runtime.frames.shift()()
+  assert.equal(switching(), true)
+  runtime.frames.shift()()
+  assert.equal(switching(), false)
+
+  // Auto mode follows a system scheme change through the same path.
+  settings.applyColorMode('auto', true)
+  while (runtime.frames.length) runtime.frames.shift()()
+  runtime.media.matches = true
+  runtime.media.emit('change')
+  assert.equal(runtime.attributes['data-theme'], 'dark')
+  assert.equal(switching(), true)
+})
+
+test('follows preferences saved by another tab or before a back/forward cache restore', () => {
+  const aside = boundElement({})
+  const runtime = createRuntime({ manualFrames: true, attributes: { 'data-theme': 'light' }, nodes: { '#hide-aside-btn': aside } })
+  const settings = runtime.settings
+  const local = runtime.storage
+  const switching = () => runtime.root.classList.contains('toybox-mode-switching')
+  runtime.events.length = 0
+
+  // Unrelated keys and unchanged values change nothing.
+  local.setItem('pixelAnim', 'off')
+  runtime.context.emit('storage', { key: 'pixelAnim' })
+  runtime.context.emit('storage', { key: 'toybox-locale' })
+  assert.equal(runtime.events.length, 0)
+
+  local.setItem('toybox-color-mode', 'dark')
+  local.setItem('theme', 'dark')
+  local.setItem('toybox-locale', 'en')
+  local.setItem('toybox-aside', 'hide')
+  runtime.context.emit('storage', { key: 'toybox-color-mode' })
+  assert.equal(settings.getColorMode(), 'dark')
+  assert.equal(runtime.attributes['data-theme'], 'dark')
+  assert.equal(switching(), true)
+  assert.equal(settings.getLocale(), 'en')
+  assert.equal(runtime.root.lang, 'en')
+  assert.equal(runtime.root.classList.contains('hide-aside'), true)
+  assert.equal(aside.attributes['aria-pressed'], 'true')
+  assert.deepEqual(runtime.events.map(event => event.type), ['toybox:color-mode-change', 'toybox:locale-change'])
+
+  // A page restored from the back/forward cache re-reads storage; a fresh pageshow does not.
+  local.setItem('toybox-color-mode', 'light')
+  local.setItem('toybox-aside', 'show')
+  runtime.context.emit('pageshow', { persisted: false })
+  assert.equal(runtime.attributes['data-theme'], 'dark')
+  runtime.context.emit('pageshow', { persisted: true })
+  assert.equal(runtime.attributes['data-theme'], 'light')
+  assert.equal(runtime.root.classList.contains('hide-aside'), false)
+  assert.equal(aside.attributes['aria-pressed'], 'false')
+
+  // localStorage.clear() elsewhere (key null) falls back to the defaults and keeps the layout.
+  local.values.clear()
+  runtime.root.classList.add('hide-aside')
+  runtime.context.emit('storage', { key: null })
+  assert.equal(settings.getColorMode(), 'auto')
+  assert.equal(settings.getLocale(), 'zh-CN')
+  assert.equal(runtime.root.classList.contains('hide-aside'), true)
+  // Syncing never writes back, so tabs cannot ping-pong storage events.
+  assert.equal(local.values.size, 0)
+})
+
+test('applies the saved locale as soon as the script runs, then initializes at DOMContentLoaded', () => {
+  const heading = boundElement({ toyboxI18n: 'nav.archives' }, null, '归档')
+  const runtime = createRuntime({ readyState: 'loading', storage: { 'toybox-locale': 'zh_tw' }, bound: [heading] })
+  assert.equal(runtime.root.lang, 'zh-TW')
+  assert.equal(heading.textContent, '歸檔')
+  // initialize() waits for the rest of the document.
+  assert.equal(runtime.observers.length, 0)
+  assert.equal(runtime.contentLoaded.length, 1)
+
+  runtime.contentLoaded[0]()
+  assert.equal(runtime.observers.length, 1)
+  assert.equal(runtime.settings.getLocale(), 'zh-TW')
+  assert.equal(heading.textContent, '歸檔')
+  assert.equal(runtime.storage.getItem('toybox-locale'), 'zh_tw')
+})
+
 test('dynamic UI translation only visits newly added elements', () => {
   const runtime = createRuntime({ manualFrames: true, defaultLocale: 'en' })
   const observer = runtime.observers[0]

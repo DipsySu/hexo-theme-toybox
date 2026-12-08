@@ -22,7 +22,7 @@ pixelIcon(icon)
 .cardHover
   border-radius: 8px
   box-shadow: var(--card-box-shadow)
-  transition: all .3s
+  transition: box-shadow var(--motion-fast) var(--ease-out)
 
   &:hover
     box-shadow: var(--card-hover-box-shadow)
@@ -34,7 +34,7 @@ pixelIcon(icon)
       transform: scale(1.1)
 
   .cover
-    transition: all .6s, filter 375ms ease-in .2s
+    transition: opacity var(--motion-slow) var(--ease-out), transform var(--motion-slow) var(--ease-out), filter 375ms ease-in .2s
 
 maxWidth600()
   @media screen and (max-width: 600px)
