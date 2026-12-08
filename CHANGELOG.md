@@ -10,6 +10,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 ### Added
 
 - A skip link to the main content.
+- Opening a cartridge carries its cover into the article sleeve on browsers
+  with cross-document View Transitions. The system and theme motion settings
+  control this effect.
 - A switch for the A/B keys in the quick controls. B no longer jumps to the
   site root without a same-origin referrer, and the keys pause while the
   mobile contents are open.
@@ -59,6 +62,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- The cartridge rack follows quick key presses and touch scrolling. Resizing
+  keeps the selected cartridge visible. Both home appearances keep the open
+  button within reach on short screens and with enlarged text.
+- The current rack stays visible while pagination loads. Forward and backward
+  flips preserve direction, focus and the relative dates of newly loaded cards.
+- Listing routes or previewing the site preserves the published stylesheets.
+  Incremental generation refreshes imported CSS and respects site overrides.
 - Search: hits stay aligned when lower-casing changes length, input waits for
   committed IME text, results are escaped and titles shown as written, the
   dialog stays on screen with one scrolling area, focus returns to the opener

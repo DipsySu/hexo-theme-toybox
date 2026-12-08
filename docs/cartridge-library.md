@@ -7,9 +7,10 @@ Existing raster artwork is reused without altering the original assets.
 ## Page Hierarchy
 
 - Home: one chronological rack. Selection grows in place; slot indicator lights,
-  arrows and keyboard arrows select the cartridge, and scrolling the rack by hand
-  selects the one it comes to rest on. A opens the current article; where the browser
-  supports cross-document view transitions, the opened cover morphs into its sleeve.
+  arrows and keyboard arrows select the cartridge. When a visitor scrolls most of the
+  selection out of view, the cartridge nearest the middle becomes current and
+  stays where the visitor left it as it grows. A opens the current article.
+  Browsers with cross-document view transitions can carry the cover into its sleeve.
 - Archives and taxonomy detail: two-column dated article list on desktop,
   single column on phones. Small sleeves reuse each article's cover.
 - Categories: colored top-edge items, counts, and flat nested category links.
