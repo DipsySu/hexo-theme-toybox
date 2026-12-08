@@ -104,11 +104,18 @@ toybox:
 
 主题 CSS/JS 链接中的 `?v=` 由文件内容生成：文件不变，链接就不变，未修改主题的
 部署不会让访客重新下载这些资源；由 Stylus 生成的 `index.css` 随主题样式源文件和
-主题配置变化。可以为带 `?v=` 的请求设置长期缓存，例如 Nginx：
+主题配置变化。带 `?v=` 的请求可以长期缓存；主题字体的文件名本身就是内容哈希，
+同样可以长期缓存。图片（包括封面）和 `search.json` 不带版本号，图片适合缓存几天，
+HTML 与 `search.json` 应每次重新验证。例如 Nginx：
 
 ```nginx
+map $uri $toybox_file_cache {
+  ~*\.(?:woff2?|ttf|otf)$                   "public, max-age=31536000, immutable";
+  ~*\.(?:avif|webp|png|jpe?g|gif|svg|ico)$  "public, max-age=604800";
+  default                                   "no-cache";
+}
 map $arg_v $toybox_cache_control {
-  ""      "no-cache";
+  ""      $toybox_file_cache;
   default "public, max-age=31536000, immutable";
 }
 # server { ... add_header Cache-Control $toybox_cache_control; }
