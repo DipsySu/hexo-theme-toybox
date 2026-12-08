@@ -44,7 +44,7 @@ function page(options = {}) {
     window,
     motion,
     names: () => covers.map(cover => cover.style.values.get('view-transition-name') || ''),
-    swap(destination, viewTransition = { skipped: 0, skipTransition() { this.skipped++ } }, navigationType = 'push') {
+    swap(destination, viewTransition = { skipped: 0, ready: Promise.resolve(), skipTransition() { this.skipped++ } }, navigationType = 'push') {
       window.emit('pageswap', { viewTransition, activation: destination ? { navigationType, entry: { url: ORIGIN + destination } } : null })
       return viewTransition
     },
@@ -105,6 +105,27 @@ test('the theme motion switch skips the transition, and swaps without one are le
   home.motion.off = false
   home.swap('/2024/02/03/second/', null)
   assert.deepEqual(home.names(), ['', ''])
+})
+
+test('skipping the transition for the motion switch leaves no uncaught AbortError behind', async () => {
+  const unhandled = []
+  const record = reason => unhandled.push(reason)
+  process.on('unhandledRejection', record)
+  try {
+    for (const view of ['toybox-home', 'toybox-post', 'toybox-collection']) {
+      const current = page({ view })
+      current.motion.off = true
+      // As in the browser, skipTransition() rejects the transition's ready promise with an AbortError.
+      let reject
+      const ready = new Promise((resolve, fail) => { reject = fail })
+      const transition = current.swap('/2024/02/03/second/', { skipped: 0, ready, skipTransition() { this.skipped++; reject(new DOMException('Transition was skipped', 'AbortError')) } })
+      assert.equal(transition.skipped, 1)
+    }
+    await new Promise(resolve => setImmediate(resolve))
+    assert.deepEqual(unhandled, [])
+  } finally {
+    process.off('unhandledRejection', record)
+  }
 })
 
 test('a post leaves without flying its sleeve, and other views name nothing', () => {

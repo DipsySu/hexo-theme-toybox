@@ -1257,6 +1257,9 @@
     var transition = event.viewTransition
     if (!transition) return
     if (readAnimationOff()) {
+      // Skipping rejects the transition's ready promise, which nothing else waits on: handle it here so
+      // every navigation does not log an uncaught AbortError.
+      transition.ready.catch(function() {})
       transition.skipTransition()
       return
     }
