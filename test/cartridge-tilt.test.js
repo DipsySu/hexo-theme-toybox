@@ -239,6 +239,12 @@ test('resting cartridges carry no transform, and foil and glare fade in from tra
   assert.doesNotMatch(css, /\d+ms/)
 })
 
+test('the foil highlight paints without an extra blend layer', () => {
+  const css = read('source/css/cartridge-tilt.css')
+  assert.doesNotMatch(css, /mix-blend-mode/)
+  assert.match(css, /\.toybox-card-foil::after \{[^}]*opacity: \.45;/)
+})
+
 test('storage failures are harmless and paper/other views do not enable the effect', () => {
   const env = setup({ storageBlocked: true })
   const card = cartridge()

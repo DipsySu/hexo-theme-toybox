@@ -49,8 +49,7 @@
   }
   .toybox-card-foil::after {
     background-image: radial-gradient(ellipse at var(--foil-x, 50%) var(--foil-y, 50%), #ffffffb3 0%, #ffffff26 16%, #ffffff00 52%), repeating-linear-gradient(0deg, #ffffff00 0 3px, #ffffff12 3px 4px), repeating-linear-gradient(90deg, #ffffff00 0 3px, #ffffff12 3px 4px);
-    mix-blend-mode: screen;
-    opacity: .4;
+    opacity: .45;
   }
   body.toybox-home:not(.toybox-paper) .toybox-card-glare {
     display: block;
@@ -64,6 +63,6 @@
     opacity: 0;
     transition: opacity var(--motion-slow) var(--ease-out);
   }
-  body.toybox-home:not(.toybox-paper) .is-tilting .toybox-card-glare { opacity: .18; }
+  body.toybox-home:not(.toybox-paper) .is-tilting .toybox-card-glare { opacity: .18; will-change: opacity; }
   [data-theme='dark'] body.toybox-home:not(.toybox-paper) .is-tilting .toybox-card-foil { opacity: .48; }
 }
