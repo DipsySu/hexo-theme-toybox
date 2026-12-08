@@ -126,7 +126,7 @@ body.toybox-paper.toybox-home .recent-post-item .recent-post-info {
   background: transparent; box-shadow: none;
 }
 body.toybox-paper.toybox-home #recent-posts .article-title { font-size: 17px; line-height: 1.4; margin-bottom: 10px; transition: color var(--motion-fast); }
-body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-title { font-size: 17px; line-height: 1.4; margin-bottom: 6px; }
+body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-title { margin-bottom: 6px; }
 body.toybox-paper.toybox-home #recent-posts .article-meta-wrap { font-size: 11px; margin-right: 42px; }
 body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-meta-wrap { font-size: 12px; margin-right: 0; margin-bottom: 6px; }
 body.toybox-paper.toybox-home #recent-posts .toybox-featured .content { font-size: 13px; line-height: 1.6; margin-bottom: 8px; }
@@ -208,7 +208,6 @@ body.toybox-paper #local-search .search-dialog,
   .toybox-paper .toybox-deck-header { margin-bottom: 10px; }
   .toybox-paper .toybox-card-track { --rack-height: 350px; padding-top: 32px; padding-bottom: 36px; min-height: calc(var(--rack-height) + 68px); }
   body.toybox-paper.toybox-home .recent-post-item.toybox-featured .post_cover { flex-basis: 42%; height: 42%; }
-  body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-title { font-size: 21px; }
   body.toybox-paper.toybox-home #recent-posts .toybox-featured .content { -webkit-line-clamp: 1; }
   .toybox-paper .toybox-bottom-console { gap: 8px 24px; }
 }
@@ -220,7 +219,6 @@ body.toybox-paper #local-search .search-dialog,
   .toybox-paper .toybox-card-row { background-image: image-set(url('../img/paper-stage/meadow-960.webp') type('image/webp') 1x, url('../img/paper-stage/meadow.webp') type('image/webp') 2x, url('../img/paper-stage/meadow.jpg') type('image/jpeg')); }
   body.toybox-paper.toybox-home #recent-posts .recent-post-item { flex-basis: 196px; }
   body.toybox-paper.toybox-home #recent-posts .recent-post-item.toybox-featured { flex-basis: min(280px, calc(100vw - 76px)); }
-  body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-title { font-size: 17px; }
   body.toybox-paper #nav-utilities { gap: 12px; padding-left: 0; }
   body.toybox-paper #nav-utilities .site-page { width: 44px; height: 44px; }
   .toybox-paper .toybox-collection-dock { justify-content: center; gap: 8px; }

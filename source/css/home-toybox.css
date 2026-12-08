@@ -28,7 +28,9 @@ body.toybox-home .toybox-deck-controls [data-toybox-direction]:active:not(:disab
 .toybox-deck-counter { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .toybox-card-row { overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scrollbar-width: thin; scrollbar-color: var(--color-border) transparent; }
 /* Track padding keeps the selection cursor and corner marks inside the scroller. */
-.toybox-card-track { --rack-height: clamp(480px, calc(100svh - 400px), 580px); position: relative; display: flex; align-items: center; gap: 24px; min-width: 100%; min-height: calc(var(--rack-height) + 66px); padding: 34px 12px 32px; counter-reset: toybox-slot; }
+.toybox-card-track { --rack-height: clamp(480px, calc(100vh - 400px), 580px); position: relative; display: flex; align-items: center; gap: 24px; min-width: 100%; min-height: calc(var(--rack-height) + 66px); padding: 34px 12px 32px; counter-reset: toybox-slot; }
+/* A custom property accepts any value, so an svh height would reach engines that cannot use it and collapse the rack. */
+@supports (height: 1svh) { .toybox-card-track { --rack-height: clamp(480px, calc(100svh - 400px), 580px); } }
 /* One plastic shell: embossed slot number, label window, and an inset paper sticker. */
 body.toybox-home #recent-posts .recent-post-item {
   --cartridge-color: #ef5b54; --cartridge-depth: #ba3633; --cartridge-shine: #ffffff6b; --cartridge-edge: transparent; --cartridge-base: 4px; --cartridge-cast: #1d2c3c1f;
@@ -91,11 +93,11 @@ body.toybox-home .toybox-open-button:active, body.toybox-home .toybox-card-arrow
 body.toybox-home .toybox-featured .toybox-open-button:active { box-shadow: inset 0 1px 0 #ffaaa3; }
 .toybox-cleared-badge { position: absolute; top: 3px; right: 8px; z-index: 2; padding: 0 6px; border: 1px solid var(--cartridge-sticker-line, var(--color-border)); border-radius: 3px; background: var(--cartridge-sticker, var(--color-surface)); color: var(--accent-success-depth); font-size: 11px; line-height: 16px; }
 /* Selection marks are decoration only: a stepped cursor plus four corner marks. */
-body.toybox-home .toybox-selection-frame { position: absolute; inset: -9px; z-index: 1; display: none; pointer-events: none; }
+body.toybox-home .toybox-selection-frame { position: absolute; top: -9px; right: -9px; bottom: -9px; left: -9px; z-index: 1; display: none; pointer-events: none; }
 body.toybox-home .toybox-featured .toybox-selection-frame { display: block; }
-body.toybox-home .toybox-selection-frame::before { content: ''; position: absolute; inset: 0; border: 3px solid var(--color-ink); clip-path: polygon(0 0, 14px 0, 14px 14px, 0 14px, 0 calc(100% - 14px), 14px calc(100% - 14px), 14px 100%, 0 100%, calc(100% - 14px) 100%, calc(100% - 14px) calc(100% - 14px), 100% calc(100% - 14px), 100% 100%, 0 100%, 0 0, calc(100% - 14px) 0, calc(100% - 14px) 14px, 100% 14px, 100% 0); animation: toybox-mark-settle var(--motion-fast) var(--ease-pixel) both; }
+body.toybox-home .toybox-selection-frame::before { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; border: 3px solid var(--color-ink); clip-path: polygon(0 0, 14px 0, 14px 14px, 0 14px, 0 calc(100% - 14px), 14px calc(100% - 14px), 14px 100%, 0 100%, calc(100% - 14px) 100%, calc(100% - 14px) calc(100% - 14px), 100% calc(100% - 14px), 100% 100%, 0 100%, 0 0, calc(100% - 14px) 0, calc(100% - 14px) 14px, 100% 14px, 100% 0); animation: toybox-mark-settle var(--motion-fast) var(--ease-pixel) both; }
 body.toybox-home .toybox-selection-frame::after { content: ''; position: absolute; top: -16px; left: calc(50% - 9px); width: 18px; height: 10px; background: var(--color-ink); clip-path: polygon(0 0, 18px 0, 18px 2px, 16px 2px, 16px 4px, 14px 4px, 14px 6px, 12px 6px, 12px 8px, 10px 8px, 10px 10px, 8px 10px, 8px 8px, 6px 8px, 6px 6px, 4px 6px, 4px 4px, 2px 4px, 2px 2px, 0 2px); animation: toybox-cursor-settle var(--motion-fast) var(--ease-pixel) both; }
-@keyframes toybox-mark-settle { from { inset: -4px; } to { inset: 0; } }
+@keyframes toybox-mark-settle { from { top: -4px; right: -4px; bottom: -4px; left: -4px; } to { top: 0; right: 0; bottom: 0; left: 0; } }
 @keyframes toybox-cursor-settle { from { transform: translateY(-4px); } to { transform: none; } }
 .toybox-bottom-console { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 14px 28px; padding: 20px 0 8px; border-top: 1px solid var(--color-border); }
 .toybox-bottom-console:has(.toybox-resume:not([hidden])) { grid-template-columns: auto minmax(160px, 1fr) auto; }
@@ -121,14 +123,14 @@ body.toybox-home .toybox-page-step:active:not(:disabled) { transform: translateY
 .toybox-page-current { color: var(--accent-secondary-depth); }
 .toybox-page-divider, .toybox-page-total { color: var(--color-muted); }
 /* The transparent native select keeps keyboard and mobile picker behavior; at 16px iOS does not zoom in when it takes focus. */
-.toybox-library-pagination .toybox-page-picker select { position: absolute; inset: 0; display: block; width: 100%; height: 100%; padding: 0; opacity: 0; font-size: 16px; cursor: pointer; }
+.toybox-library-pagination .toybox-page-picker select { position: absolute; top: 0; right: 0; bottom: 0; left: 0; display: block; width: 100%; height: 100%; padding: 0; opacity: 0; font-size: 16px; cursor: pointer; }
 .toybox-library-pagination[aria-busy='true'] .toybox-page-controls { opacity: .55; pointer-events: none; }
 .toybox-resume { display: flex; align-items: center; min-width: 0; max-width: 390px; width: 100%; justify-self: center; }
 .toybox-resume[hidden] { display: none; }
 .toybox-resume-link { position: relative; display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; min-height: 56px; padding: 4px 0 10px; color: var(--color-ink); }
 @media (hover: hover) { .toybox-resume-link:hover .toybox-resume-title { color: var(--accent-secondary-depth); } }
 .toybox-resume-art { position: relative; display: grid; place-items: center; flex: 0 0 36px; width: 36px; height: 36px; color: var(--accent-success-depth); background: var(--color-surface-soft); border: 1px solid var(--color-border); border-radius: 3px; overflow: hidden; }
-.toybox-resume-cover { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
+.toybox-resume-cover { position: absolute; top: 0; right: 0; bottom: 0; left: 0; width: 100%; height: 100%; object-fit: cover; image-rendering: pixelated; }
 .toybox-resume-cover[hidden] { display: none; }
 .toybox-resume-copy { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
 .toybox-resume-copy small { color: var(--color-muted); font-size: 11px; line-height: 1.3; }
@@ -164,7 +166,8 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
   .toybox-card-track { --rack-height: 550px; gap: 18px; justify-content: safe center; }
   body.toybox-home #recent-posts .recent-post-item { flex: 0 0 200px; }
   body.toybox-home #recent-posts .recent-post-item.toybox-featured { flex-basis: 290px; flex-grow: 0; }
-  .toybox-bottom-console, .toybox-bottom-console:has(.toybox-resume:not([hidden])) { grid-template-columns: 1fr auto; gap: 20px 24px; }
+  .toybox-bottom-console { grid-template-columns: 1fr auto; gap: 20px 24px; }
+  .toybox-bottom-console:has(.toybox-resume:not([hidden])) { grid-template-columns: 1fr auto; gap: 20px 24px; }
   .toybox-resume { grid-column: 1 / -1; grid-row: 2; max-width: 460px; }
 }
 @media (max-width: 680px) {
@@ -178,7 +181,8 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
   .toybox-card-track { --rack-height: 520px; gap: 16px; }
   body.toybox-home #recent-posts .recent-post-item { flex-basis: 210px; }
   body.toybox-home #recent-posts .recent-post-item.toybox-featured { flex-basis: min(290px, calc(100vw - 66px)); }
-  .toybox-bottom-console, .toybox-bottom-console:has(.toybox-resume:not([hidden])) { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 22px 0; }
+  .toybox-bottom-console { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 22px 0; }
+  .toybox-bottom-console:has(.toybox-resume:not([hidden])) { grid-template-columns: minmax(0, 1fr); gap: 22px; padding: 22px 0; }
   body.toybox-home .toybox-bottom-console #pagination { justify-self: center; }
   .toybox-resume { grid-row: auto; }
   body.toybox-home .toybox-library-pagination { flex-direction: column; gap: 12px; }
@@ -221,9 +225,6 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
   @supports (height: 1svh) {
     body.toybox-home:not(.toybox-paper) .toybox-card-track { --rack-height: clamp(190px, calc(100svh - 140px), 390px); }
   }
-  body.toybox-home:not(.toybox-paper) .recent-post-item .post_cover { flex-basis: 40%; height: 40%; }
-  body.toybox-home:not(.toybox-paper) .recent-post-item.toybox-featured .post_cover { flex-basis: 30%; height: 30%; }
-  body.toybox-home:not(.toybox-paper) #recent-posts .toybox-featured .content, body.toybox-home:not(.toybox-paper) #recent-posts .toybox-featured .article-meta-wrap, body.toybox-home:not(.toybox-paper) .toybox-card-arrow { display: none; }
   body.toybox-home:not(.toybox-paper) .recent-post-item .post_cover { display: none; }
   body.toybox-home:not(.toybox-paper) .recent-post-item .recent-post-info { margin-top: 0; }
 }

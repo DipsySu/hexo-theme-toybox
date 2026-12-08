@@ -34,6 +34,13 @@ function control(card, selector) {
 function setup(options = {}) {
   const pointer = eventTarget({ matches: options.fine !== false })
   const motion = eventTarget({ matches: !!options.reduced })
+  if (options.legacyMedia) {
+    for (const media of [pointer, motion]) {
+      const listen = media.addEventListener.bind(media)
+      media.addListener = fn => listen('change', fn)
+      delete media.addEventListener
+    }
+  }
   const document = eventTarget({ hidden: false, body: { classList: classList(['toybox-home']) } })
   const time = clock()
   const window = eventTarget({
@@ -65,6 +72,17 @@ test('tilt is bounded and uses stable layout coordinates', () => {
   env.tick()
   assert.equal(card.styles.get('--tilt-x'), '0.00deg')
   assert.equal(card.styles.get('--tilt-y'), '0.00deg')
+})
+
+test('legacy media query listeners flatten a cartridge when motion changes', () => {
+  const env = setup({ legacyMedia: true })
+  const card = cartridge()
+  env.move(card)
+  env.tick()
+  assert.ok(card.classList.contains('is-tilting'))
+  env.motion.matches = true
+  env.motion.emit('change')
+  assert.equal(card.classList.contains('is-tilting'), false)
 })
 
 test('pointer movement is batched once per frame and does not run an idle loop', () => {
@@ -122,7 +140,7 @@ test('a cartridge lies flat over its Ⓐ button or arrow, so their edges never s
   // Flat but still lifted 2px: the controls' hit area also covers the strip of their resting place the lift uncovers.
   const css = read('source/css/cartridge-tilt.css')
   assert.match(css, /\.is-tilting \.toybox-open-button \{ position: relative; \}/)
-  assert.match(css, /\.is-tilting \.toybox-open-button::after,\s*body\.toybox-home:not\(\.toybox-paper\) \.is-tilting \.toybox-card-arrow::after \{ content: ''; position: absolute; inset: -1px -1px -5px; \}/)
+  assert.match(css, /\.is-tilting \.toybox-open-button::after,\s*body\.toybox-home:not\(\.toybox-paper\) \.is-tilting \.toybox-card-arrow::after \{ content: ''; position: absolute; top: -1px; right: -1px; bottom: -5px; left: -1px; \}/)
 })
 
 test('leaving the footprint or the window resets the tilt', () => {

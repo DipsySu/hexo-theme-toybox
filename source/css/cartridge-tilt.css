@@ -28,14 +28,14 @@
      (over the 1px border too) reaches down over the strip of their resting place that the lift uncovers. */
   body.toybox-home:not(.toybox-paper) .is-tilting .toybox-open-button { position: relative; }
   body.toybox-home:not(.toybox-paper) .is-tilting .toybox-open-button::after,
-  body.toybox-home:not(.toybox-paper) .is-tilting .toybox-card-arrow::after { content: ''; position: absolute; inset: -1px -1px -5px; }
+  body.toybox-home:not(.toybox-paper) .is-tilting .toybox-card-arrow::after { content: ''; position: absolute; top: -1px; right: -1px; bottom: -5px; left: -1px; }
   body.toybox-home:not(.toybox-paper) .post_cover > a { position: relative; }
   /* Foil and glare are always in place but transparent, so even the first tilt fades them in. They fade only
      while the cartridge holds its 3D layer: a hard reset clears them with the card, before a page swap captures it. */
   body.toybox-home:not(.toybox-paper) .toybox-card-foil {
     display: block;
     position: absolute;
-    inset: 0;
+    top: 0; right: 0; bottom: 0; left: 0;
     overflow: hidden;
     opacity: 0;
   }
@@ -43,7 +43,7 @@
   .toybox-card-foil::before, .toybox-card-foil::after {
     content: '';
     position: absolute;
-    inset: 0;
+    top: 0; right: 0; bottom: 0; left: 0;
     pointer-events: none;
   }
   .toybox-card-foil::before {
@@ -59,7 +59,7 @@
   body.toybox-home:not(.toybox-paper) .toybox-card-glare {
     display: block;
     position: absolute;
-    inset: 0;
+    top: 0; right: 0; bottom: 0; left: 0;
     z-index: 2;
     border-radius: inherit;
     background: linear-gradient(125deg, #ffffff00 20%, #ffffff90 45%, #ffffff00 70%);

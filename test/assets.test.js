@@ -75,7 +75,9 @@ test('home reading save starts hidden', () => {
 
 test('keeps the homepage cartridge rack proportionate across desktop and mobile', () => {
   const css = read('source/css/home-toybox.css')
-  assert.match(css, /--rack-height: clamp\(480px, calc\(100svh - 400px\), 580px\)/)
+  // vh for every engine, svh only where it parses: an unusable svh height would collapse the rack.
+  assert.match(css, /^\.toybox-card-track \{ --rack-height: clamp\(480px, calc\(100vh - 400px\), 580px\);/m)
+  assert.match(css, /^@supports \(height: 1svh\) \{ \.toybox-card-track \{ --rack-height: clamp\(480px, calc\(100svh - 400px\), 580px\); \} \}$/m)
   assert.match(css, /flex-grow: 1\.45/)
   assert.match(css, /flex-basis: min\(290px, calc\(100vw - 66px\)\)/)
   assert.match(css, /@media \(min-width: 1600px\)/)

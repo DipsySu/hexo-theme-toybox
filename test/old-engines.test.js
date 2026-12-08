@@ -10,7 +10,9 @@ const { read } = require('./helpers')
 const FILES = [
   'source/css/toybox-theme.css',
   'source/css/toybox-settings.css',
-  'source/css/paper-stage.css'
+  'source/css/paper-stage.css',
+  'source/css/home-toybox.css',
+  'source/css/cartridge-tilt.css'
 ]
 
 // Flatten a stylesheet into rules: { selector, body, ancestors } where ancestors lists the enclosing at-rule preludes.

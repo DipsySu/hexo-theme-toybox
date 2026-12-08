@@ -194,6 +194,10 @@
       stop()
     }
   })
-  pointer.addEventListener('change', stop)
-  motion.addEventListener('change', stop)
+  function watchMedia(query) {
+    if (query.addEventListener) query.addEventListener('change', stop)
+    else if (query.addListener) query.addListener(stop)
+  }
+  watchMedia(pointer)
+  watchMedia(motion)
 })()
