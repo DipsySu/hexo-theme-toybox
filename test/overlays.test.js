@@ -50,11 +50,18 @@ function fakeDocument () {
       getAttribute (key) { return key in attributes ? attributes[key] : null },
       hasAttribute (key) { return key in attributes },
       removeAttribute (key) { delete attributes[key] },
+      // visible: false is display: none (no boxes); focusable: false keeps the boxes, as
+      // visibility: hidden does. Neither takes focus.
+      focusable: true,
       getClientRects () { return this.visible ? [{}] : [] },
       getBoundingClientRect () { return { top: 0, right: 0, bottom: 0, left: 0 } },
       querySelector () { return null },
       querySelectorAll () { return [] },
-      focus (options) { document.activeElement = this; this.focusOptions = options },
+      focus (options) {
+        if (!this.visible || !this.focusable) return
+        document.activeElement = this
+        this.focusOptions = options
+      },
       contains (other) { for (let node = other; node; node = node.parent) if (node === this) return true; return false },
       append (...nodes) { nodes.forEach(node => { node.parent = this; this.children.push(node) }) }
     }, props))
@@ -247,7 +254,7 @@ test('search records its opener before the settings panel moves focus, and retur
   assert.equal(opener.focusOptions.preventScroll, true)
 })
 
-test('search falls back to its trigger when the opener was the page or has gone away', () => {
+test('search falls back to its trigger when the opener was the page or can no longer take focus', () => {
   const { document, opener, trigger, closeButton, key } = searchRuntime()
   trigger.emit('click')
   key('Escape')
@@ -258,6 +265,16 @@ test('search falls back to its trigger when the opener was the page or has gone 
   opener.visible = false
   closeButton.emit('click')
   assert.equal(document.activeElement, trigger)
+
+  // A link in the contents overlay, which closed on the way (visibility: hidden keeps its boxes).
+  opener.visible = true
+  opener.focus()
+  trigger.emit('click')
+  opener.focusable = false
+  assert.equal(opener.getClientRects().length, 1)
+  closeButton.emit('click')
+  assert.equal(document.activeElement, trigger)
+  assert.equal(trigger.focusOptions.preventScroll, true)
 })
 
 test('search fades out before hiding and locks scrolling without moving the page', () => {

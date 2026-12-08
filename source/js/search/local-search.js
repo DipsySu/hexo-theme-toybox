@@ -375,13 +375,18 @@ class LocalSearch {
     inertElements.forEach(el => el.setAttribute('inert', ''))
   }
 
-  // Back to the element that opened the dialog, or to the search button when that
-  // element is gone or hidden (Safari does not focus links on click).
+  // Back to the element that opened the dialog, or to the search button when that was the
+  // page itself (Safari does not focus links on click) or it no longer takes focus: gone or
+  // hidden. Hidden includes visibility: hidden (the closed contents overlay), which keeps its
+  // boxes, so the attempt is checked instead of guessed from layout.
   const restoreFocus = () => {
-    const usable = el => el && el !== document.body && el.isConnected && el.getClientRects().length > 0
-    const target = usable(previousFocus) ? previousFocus : usable(trigger) ? trigger : null
+    const target = previousFocus
     previousFocus = null
-    if (target) target.focus({ preventScroll: true })
+    if (target && target !== document.body && target.isConnected) {
+      target.focus({ preventScroll: true })
+      if (document.activeElement === target) return
+    }
+    if (trigger) trigger.focus({ preventScroll: true })
   }
 
   const onDialogKeydown = event => {
