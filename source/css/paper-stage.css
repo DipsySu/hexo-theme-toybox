@@ -54,7 +54,7 @@ body.toybox-paper #nav .menus_item > .site-page.pixel-active {
   color: #fffefa; background: #d94239; border-color: #a92d2a;
   box-shadow: 2px 3px 0 #bbd0c4; transform: rotate(-3deg);
 }
-body.toybox-paper #nav .menus_item > .site-page:hover { transform: translateY(-3px) rotate(-3deg); }
+@media (hover: hover) { body.toybox-paper #nav .menus_item > .site-page:hover { transform: translateY(-3px) rotate(-3deg); } }
 body.toybox-paper #nav-utilities { border: 0; padding-left: 12px; gap: 18px; }
 body.toybox-paper #nav-utilities .site-page {
   width: 48px; height: 48px; border: 1px solid var(--paper-outline); border-radius: 4px;
@@ -178,7 +178,7 @@ body.toybox-paper.toybox-post #article-container .note { box-shadow: 3px 3px 0 v
   content: ''; position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px;
   background: var(--paper-stack); clip-path: polygon(100% 0, 100% 100%, 0 100%);
 }
-.toybox-paper .toybox-tag-label:hover { transform: translateY(-2px); box-shadow: 3px 4px 0 var(--paper-stack); }
+@media (hover: hover) { .toybox-paper .toybox-tag-label:hover { transform: translateY(-2px); box-shadow: 3px 4px 0 var(--paper-stack); } }
 .toybox-paper .toybox-category-box { border-radius: 3px; box-shadow: 3px 3px 0 var(--paper-stack); }
 .toybox-paper .toybox-category-cover, .toybox-paper .toybox-ledger-thumb { border-radius: 2px; border: 4px solid var(--paper-edge); outline: 1px solid var(--color-border); box-shadow: 2px 2px 0 var(--paper-stack); }
 .toybox-paper .toybox-ledger-year { color: var(--accent-primary); }

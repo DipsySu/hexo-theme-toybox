@@ -319,6 +319,9 @@ body.toybox-post .relatedPosts-list .cover { flex: 0 0 60px; width: 60px; height
 body.toybox-post .relatedPosts-list .content { min-width: 0; text-align: left; }
 body.toybox-post #post .relatedPosts-list .date { color: var(--color-muted); font-size: 11px; }
 body.toybox-post #post .relatedPosts-list .title { color: var(--color-ink); font-size: 14px; line-height: 1.6; }
+/* Pager and related covers stay still, so the title colour is the pointer cue and, on touch, the press look. */
+@media (hover: hover) { body.toybox-post #pagination.pagination-post a:hover .prev_info, body.toybox-post #pagination.pagination-post a:hover .next_info, body.toybox-post #post .relatedPosts-list a:hover .title { color: var(--accent-primary-ink); } }
+body.toybox-post #pagination.pagination-post a:active .prev_info, body.toybox-post #pagination.pagination-post a:active .next_info, body.toybox-post #post .relatedPosts-list a:active .title { color: var(--accent-primary-ink); }
 [data-theme='dark'] body.toybox-post #article-container a, [data-theme='dark'] body.toybox-post #body-wrap #post-info #post-meta a { color: var(--accent-secondary); }
 body.toybox-post.read-mode #page-header { display: none !important; }
 body.toybox-post.read-mode #content-inner { max-width: var(--reading-max); }
