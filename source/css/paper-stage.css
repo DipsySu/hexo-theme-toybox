@@ -30,6 +30,7 @@ body.toybox-paper {
   --color-border: #52675c;
   --color-border-strong: #8b9f91;
   --accent-primary: #ff8b7c;
+  --accent-primary-ink: #ff9d90; /* 4.6:1 on the yellow fill of current items, where the accent is 4.1:1 */
   --accent-secondary: #77d2df;
   --accent-success: #a9d786;
   --paper-edge: #526359;
@@ -49,8 +50,9 @@ body.toybox-paper #nav .menus_item > .site-page {
   height: 60px; width: 64px; border: 1px solid transparent; border-radius: 3px;
   transform-origin: bottom center; transition: transform 180ms, background 180ms;
 }
+/* The cartridge open button's red: the label keeps 4.9:1 on it in both modes. */
 body.toybox-paper #nav .menus_item > .site-page.pixel-active {
-  color: #fffefa; background: #d94239; border-color: #a92d2a;
+  color: #fffefa; background: #cc3b34; border-color: #a92d2a;
   box-shadow: 2px 3px 0 #bbd0c4; transform: rotate(-3deg);
 }
 @media (hover: hover) { body.toybox-paper #nav .menus_item > .site-page:hover { transform: translateY(-3px) rotate(-3deg); } }
@@ -188,7 +190,7 @@ body.toybox-paper.toybox-post #article-container .note { box-shadow: 3px 3px 0 v
 @media (hover: hover) { .toybox-paper .toybox-tag-label:hover { transform: translateY(-2px); box-shadow: 3px 4px 0 var(--paper-stack); } }
 .toybox-paper .toybox-category-box { border-radius: 3px; box-shadow: 3px 3px 0 var(--paper-stack); }
 .toybox-paper .toybox-category-cover, .toybox-paper .toybox-ledger-thumb { border-radius: 2px; border: 4px solid var(--paper-edge); outline: 1px solid var(--color-border); box-shadow: 2px 2px 0 var(--paper-stack); }
-.toybox-paper .toybox-ledger-year { color: var(--accent-primary); }
+.toybox-paper .toybox-ledger-year { color: var(--accent-primary-ink); }
 body.toybox-paper #local-search .search-dialog,
 .toybox-paper #toybox-preferences-panel { border: 1px solid var(--paper-outline); border-radius: 6px; box-shadow: 4px 4px 0 var(--paper-stack), 5px 5px 0 var(--paper-outline), 0 16px 40px var(--paper-shadow); }
 
@@ -279,11 +281,12 @@ body.toybox-paper #local-search .search-dialog,
   .toybox-paper .toybox-card-row { background-image: none; }
   body.toybox-paper #body-wrap #post-info .pixel-article-sleeve-art { transform: none; box-shadow: none; }
   /* Dark mode prints in the light paper palette. This file loads after index.css, so the dark block above beats the
-     cartridge print reset there: the values mirror body.toybox-paper (the two soft tones, cartridge-tokens.css). */
+     cartridge print reset there: the values mirror body.toybox-paper (the ink and the two soft tones,
+     cartridge-tokens.css). */
   [data-theme='dark'] body.toybox-paper {
     --color-desk: #eef3f0; --color-surface: #fffefa; --color-surface-soft: #f1f4ee; --color-surface-muted: #e5ebe4;
     --color-ink: #263b3c; --color-muted: #5a6d6c; --color-border: #c6d2cb; --color-border-strong: #7a9290;
-    --accent-primary: #e84e45; --accent-secondary: #1497b4; --accent-success: #63ac54;
+    --accent-primary: #e84e45; --accent-primary-ink: var(--accent-primary-depth); --accent-secondary: #1497b4; --accent-success: #63ac54;
     --paper-edge: #fffefa; --paper-outline: #3a5555; --paper-stack: #becdc5; --paper-shadow: #244b4230; --paper-sky: #c9ecf7;
     --toy-aqua-soft: #e5f5f9; --toy-yellow-soft: #fff3d4;
     --shadow-control: 0 2px 0 var(--paper-stack), 0 3px 0 var(--paper-outline);

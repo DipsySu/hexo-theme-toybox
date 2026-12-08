@@ -395,9 +395,10 @@ body.toybox-theme #local-search #local-search-results { flex: 1 1 auto; min-heig
 body.toybox-theme #local-search .local-search-hit-item { padding: 16px 0; border-bottom: 1px solid var(--color-border); }
 body.toybox-theme #local-search .search-result-title { font-size: 17px; color: var(--color-ink); }
 body.toybox-theme #local-search .search-result { margin: 8px 0 0; font-size: 14px; color: var(--color-muted); }
-body.toybox-theme #local-search .search-keyword { color: var(--accent-primary); background: transparent; }
+/* Matched words and the error are text in the accent: its ink keeps 4.5:1 on the dialog, the bright accent does not. */
+body.toybox-theme #local-search .search-keyword { color: var(--accent-primary-ink); background: transparent; }
 body.toybox-theme #local-search .search-result-stats, body.toybox-theme #loading-database { margin-top: 16px; color: var(--color-muted); font-size: 13px; }
-#search-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 0; color: var(--accent-primary); font-size: 14px; }
+#search-error { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 16px 0 0; color: var(--accent-primary-ink); font-size: 14px; }
 #search-error[hidden], #loading-database[hidden] { display: none; }
 #local-search .search-dialog.is-open { display: flex; animation: search-appear var(--motion-fast) var(--ease-out); }
 #local-search .search-dialog.is-closing { pointer-events: none; animation: search-leave var(--motion-fast) var(--ease-in) forwards; }

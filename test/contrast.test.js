@@ -40,3 +40,85 @@ test('muted ink reaches 4.5:1 on every surface of both skins in both colour mode
     }
   }
 })
+
+const THEME = 'source/css/toybox-theme.css'
+const PAPER = 'source/css/paper-stage.css'
+const TOKENS = 'source/css/cartridge-tokens.css'
+
+// The custom properties of the first `selector { ... }` block of a stylesheet (after `within`, an at-rule), unresolved.
+function declared (file, selector, within = '') {
+  const css = read(file).replace(/\/\*[\s\S]*?\*\//g, '')
+  const from = within ? css.indexOf(within) : 0
+  assert.ok(from >= 0, `${file} has no ${within}`)
+  const start = css.indexOf(selector + ' {', from)
+  assert.ok(start >= 0, `${file} has no ${selector} block`)
+  const block = css.slice(start, css.indexOf('}', start))
+  return Object.fromEntries([...block.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(match => [match[1], match[2].trim()]))
+}
+
+// A colour as the body computes it in a skin and colour mode. The paper skin's body carries both classes: its
+// light block beats the cartridge one (paper-stage.css loads later), the cartridge dark block beats both by
+// specificity, and the paper dark block beats that. Print adds each file's own dark reset after its dark block.
+function resolver (skin, mode, media = 'screen') {
+  const layers = [declared(TOKENS, 'body.toybox-theme')]
+  if (skin === 'paper') layers.push(declared(PAPER, 'body.toybox-paper'))
+  if (mode === 'dark') {
+    layers.push(declared(TOKENS, "[data-theme='dark'] body.toybox-theme"))
+    if (media === 'print') layers.push(declared(THEME, "[data-theme='dark'] body.toybox-theme", '@media print'))
+    if (skin === 'paper') layers.push(declared(PAPER, "[data-theme='dark'] body.toybox-paper"))
+    if (skin === 'paper' && media === 'print') layers.push(declared(PAPER, "[data-theme='dark'] body.toybox-paper", '@media print'))
+  }
+  const tokens = Object.assign({}, ...layers)
+  // Every token is declared on body, so a var() in one resolves against the same palette.
+  const resolve = value => {
+    const reference = /^var\((--[\w-]+)\)$/.exec(value)
+    if (!reference) return value
+    assert.ok(tokens[reference[1]], `${skin} ${mode} ${media}: ${reference[1]} is not declared`)
+    return resolve(tokens[reference[1]])
+  }
+  return resolve
+}
+
+// The declarations of the rule that starts a line with `selector {`.
+function rule (file, selector) {
+  const css = read(file)
+  const start = css.search(new RegExp('(?:^|\\n)' + selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{'))
+  assert.ok(start >= 0, `${file} has no ${selector} rule`)
+  const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start))
+  return Object.fromEntries(body.split(';').map(part => part.trim()).filter(Boolean).map(part => [part.slice(0, part.indexOf(':')).trim(), part.slice(part.indexOf(':') + 1).trim()]))
+}
+
+// Text drawn in an accent, or on an accent fill: the rule that sets its colour and the rule that paints the surface
+// under it, with the paper skin's own rules where it has them.
+const ACCENT_TEXT = [
+  { what: 'search keyword', text: [THEME, 'body.toybox-theme #local-search .search-keyword'], fill: [THEME, 'body.toybox-theme #local-search .search-dialog'] },
+  { what: 'search error', text: [THEME, '#search-error'], fill: [THEME, 'body.toybox-theme #local-search .search-dialog'] },
+  { what: 'current nav item', text: [THEME, 'body.toybox-theme #nav .menus_item > .site-page.pixel-active'], fill: [THEME, 'body.toybox-theme #page-header #nav'], paper: { text: [PAPER, 'body.toybox-paper #nav .menus_item > .site-page.pixel-active'], fill: [PAPER, 'body.toybox-paper #nav .menus_item > .site-page.pixel-active'] } },
+  { what: 'current collection tab', text: [THEME, '.toybox-collection-view .toybox-collection-nav-link.is-active'], fill: [THEME, 'body.toybox-theme #page-header'], paper: { fill: [PAPER, '.toybox-paper .toybox-collection-nav-link.is-active'] } },
+  { what: 'current rail entry', text: [THEME, '.toybox-collection-view .toybox-rail-link.is-current'], fill: [THEME, '.toybox-collection-view .toybox-rail-link.is-current'] },
+  { what: 'current contents entry', text: [THEME, 'body.toybox-post #card-toc .toc-link.active'], fill: [THEME, 'body.toybox-post #card-toc .toc-link.active'], paper: { fill: [PAPER, 'body.toybox-paper.toybox-post #card-toc .toc-link.active'] } },
+  { what: 'ledger year', text: [THEME, '.toybox-collection-view .toybox-ledger-year'], fill: [THEME, 'body.toybox-theme'], paper: { text: [PAPER, '.toybox-paper .toybox-ledger-year'], fill: [PAPER, 'body.toybox-paper'] } }
+]
+
+test('accent text and current items reach 4.5:1 in both skins and colour modes, and in print', () => {
+  for (const skin of ['cartridge', 'paper']) {
+    for (const mode of ['light', 'dark']) {
+      const resolve = resolver(skin, mode)
+      for (const item of ACCENT_TEXT) {
+        const own = skin === 'paper' && item.paper ? item.paper : {}
+        const text = rule(...(own.text || item.text)).color
+        const fill = rule(...(own.fill || item.fill)).background
+        assert.ok(text && fill, `${skin} ${item.what}`)
+        const ratio = contrast(resolve(text), resolve(fill))
+        assert.ok(ratio >= 4.5, `${skin} ${mode} ${item.what}: ${text} on ${fill} is ${ratio.toFixed(2)}:1`)
+      }
+    }
+    // Dark mode prints in the light palette, the ink included: the dark ink is for dark surfaces only.
+    const print = resolver(skin, 'dark', 'print')
+    assert.equal(print('var(--accent-primary-ink)'), resolver(skin, 'light')('var(--accent-primary-ink)'), `${skin}: dark mode prints the light ink`)
+    for (const surface of ['--color-desk', '--color-surface', '--color-surface-soft']) {
+      const ratio = contrast(print('var(--accent-primary-ink)'), print(`var(${surface})`))
+      assert.ok(ratio >= 4.5, `${skin} dark print ${surface}: ${ratio.toFixed(2)}:1`)
+    }
+  }
+})
