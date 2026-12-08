@@ -280,7 +280,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!heading) return
         e.preventDefault()
         const offset = parseFloat(window.getComputedStyle(heading).scrollMarginTop) || 80
-        window.scrollTo({ top: Math.max(0, btf.getEleTop(heading) - offset), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+        window.scrollTo({ top: Math.max(0, btf.getEleTop(heading) - offset), behavior: btf.scrollBehavior() })
         if (window.innerWidth <= 900) {
           window.mobileToc.close()
           heading.setAttribute('tabindex', '-1')

@@ -520,6 +520,32 @@ test('code copy reports success only when the copy worked, in the picked languag
   assert.match(read('source/js/main.js'), /highlightCopyFn\(this, e\.target\)/)
 })
 
+test('back-to-top and contents jumps skip the glide under reduced motion; infinite animations come to rest', () => {
+  const run = reduce => {
+    const scrolls = []
+    const { btf, context } = createUtils({
+      matchMedia: query => ({ matches: reduce && query === '(prefers-reduced-motion: reduce)' }),
+      pageYOffset: 900,
+      scrollTo: (...args) => scrolls.push(args.length === 1 ? { ...args[0] } : args),
+      requestAnimationFrame: () => assert.fail('no frame-by-frame scrolling')
+    })
+    context.document.getElementById = () => ({ classList: classList(['fixed']) })
+    context.document.documentElement = { style: { scrollBehavior: '' } }
+    btf.scrollToDest(0, 500)
+    return { behavior: btf.scrollBehavior(), scrolls }
+  }
+  assert.deepEqual(run(true), { behavior: 'auto', scrolls: [[0, 0]] }, 'a jump, clamped to the top of the page')
+  assert.deepEqual(run(false), { behavior: 'smooth', scrolls: [{ top: 0, behavior: 'smooth' }] })
+
+  const contents = section('source/js/main.js', '      // toc元素點擊', '      // Centre the active entry')
+  assert.match(contents, /behavior: btf\.scrollBehavior\(\)/)
+  assert.doesNotMatch(contents, /matchMedia/)
+  const reduced = read('source/css/toybox-theme.css').match(/@media \(prefers-reduced-motion: reduce\) \{[^\n]*/)[0]
+  for (const declaration of ['animation-iteration-count: 1 !important', 'animation-delay: 0s !important', 'transition-delay: 0s !important']) {
+    assert.ok(reduced.includes(declaration), declaration)
+  }
+})
+
 test('printing loads every lazy image first and restores lazy loading afterwards', () => {
   const listeners = {}
   const image = (name, loading) => ({ name, attributes: { loading }, setAttribute (key, value) { this.attributes[key] = value } })

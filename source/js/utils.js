@@ -75,10 +75,17 @@ const btf = {
   // Scripted scrolling jumps instead of gliding when the reader asks for reduced motion.
   scrollBehavior: () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth',
 
+  // Scrolls the window to `pos`, less the pinned bar; it jumps under reduced motion.
   scrollToDest: (pos, time = 500) => {
     const currentPos = window.pageYOffset
     const isNavFixed = document.getElementById('page-header').classList.contains('fixed')
     if (currentPos > pos || isNavFixed) pos = pos - 70
+    pos = Math.max(0, pos)
+
+    if (btf.scrollBehavior() === 'auto') {
+      window.scrollTo(0, pos)
+      return
+    }
 
     if ('scrollBehavior' in document.documentElement.style) {
       window.scrollTo({

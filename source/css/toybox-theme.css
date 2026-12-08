@@ -408,7 +408,9 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
   body.toybox-post #card-toc.pixel-manual-index { top: 8px; max-height: calc(100svh - 16px); }
   body.toybox-post #card-toc .toc-content { max-height: calc(100svh - 100px); }
 }
-@media (prefers-reduced-motion: reduce) { body.toybox-theme *, body.toybox-theme *::before, body.toybox-theme *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
+/* Reduced motion: everything settles at once. Infinite animations run a single near-instant cycle and end on
+   their resting frame instead of freezing mid-turn (an upside-down avatar), and no delay holds a change back. */
+@media (prefers-reduced-motion: reduce) { body.toybox-theme *, body.toybox-theme *::before, body.toybox-theme *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; } }
 /* Print and PDF: the article and its copyright notice on white paper, without the page furniture.
    main.js switches lazy images to eager loading on beforeprint. */
 @media print {
