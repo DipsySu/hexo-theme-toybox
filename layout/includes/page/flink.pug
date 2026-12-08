@@ -1,31 +1,30 @@
 #article-container
   .flink(data-flink-url=page.flink_url ? url_for(page.flink_url) : false data-flink-fallback=page.flink_url ? url_for(theme.error_img.flink) : false)
-    - let pageContent = page.content
     if !page.flink_url && site.data.link
-      - let result = ""
+      -
+        const flinkFallback = url_for(theme.error_img.flink)
+        // Web links and site paths only, as flink.js allows for remote lists.
+        const safeLink = value => typeof value === 'string' && /^(?:https?:\/\/|\/)/i.test(value.trim()) ? value.trim() : ''
+        // url_for adds the site root even to a path that already has it, so a path
+        // written with the root (/blog/about/, the only form that used to work under
+        // a subdirectory) stays as written, as flink.js does for remote lists.
+        const siteURL = value => config.root !== '/' && value.startsWith(config.root) ? value : url_for(value)
       each i in site.data.link
-        - let className = i.class_name ? markdown(`## ${i.class_name}`) : ""
-        - let classDesc = i.class_desc ? `<div class="flink-desc">${i.class_desc}</div>` : ""
-
-        - let listResult = ""
-
-        each j in i.link_list
-          -
-            listResult += `
-              <div class="flink-list-item">
-                <a href="${j.link}" title="${j.name}" target="_blank">
-                  <div class="flink-item-icon">
-                    <img class="no-lightbox" src="${j.avatar}" onerror='this.onerror=null;this.src="${url_for(theme.error_img.flink)}"' alt="${j.name}" />
-                  </div>
-                  <div class="flink-item-name">${j.name}</div>
-                  <div class="flink-item-desc" title="${j.descr}">${j.descr}</div>
-                </a>
-              </div>`
-          -
-
-        - result += `${className}${classDesc} <div class="flink-list">${listResult}</div>`
-
-      - pageContent = result + pageContent
-    != pageContent
+        if i.class_name
+          != markdown(`## ${i.class_name}`)
+        //- Descriptions may carry the author's own HTML.
+        if i.class_desc
+          .flink-desc!= i.class_desc
+        .flink-list
+          each j in i.link_list || []
+            - const link = safeLink(j && j.link)
+            if link
+              .flink-list-item
+                a(href=siteURL(link) title=j.name target='_blank' rel='noopener noreferrer')
+                  .flink-item-icon
+                    img.no-lightbox(src=j.avatar ? siteURL(String(j.avatar)) : flinkFallback data-fallback=flinkFallback onerror='this.onerror=null;this.src=this.dataset.fallback' alt=j.name || '')
+                  .flink-item-name= j.name
+                  .flink-item-desc(title=j.descr)= j.descr
+    != page.content
   if page.flink_url
     script(defer src=toybox_asset('/js/flink.js'))

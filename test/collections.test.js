@@ -3,9 +3,10 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const vm = require('node:vm')
-const { compile, loadHexo, read } = require('./helpers')
+const { compile, loadHexo, read, settingsRuntime } = require('./helpers')
 
 const { helpers } = loadHexo('scripts/helpers/collections.js')
+const excerptHelpers = loadHexo('scripts/helpers/excerpt.js').helpers
 const collectionUi = read('source/js/collection-ui.js')
 
 const text = (key, params) => helpers.toybox_text.call({ page: { lang: 'en' }, config: {}, _p: name => name }, key, params)
@@ -75,7 +76,7 @@ function locals (collection, page, extra = {}) {
     toybox_collection_links: () => helpers.toybox_collection_links.call(context(page)),
     date: (value, format) => format === 'YYYY' ? String(value.year()) : new Date(+value).toISOString().slice(0, 10),
     date_xml: value => new Date(+value).toISOString(),
-    strip_html: value => String(value).replace(/<[^>]+>/g, ''),
+    toybox_excerpt_text: excerptHelpers.toybox_excerpt_text,
     _p: key => key
   }, extra)
 }
@@ -177,6 +178,17 @@ test('archive ledger groups by year and index-style collections add excerpts', (
   assert.match(html, /data-toybox-i18n="collection.allPostsOption"/)
 })
 
+test('ledger excerpts show entities as text, once escaped, without code', () => {
+  const entity = post('entity', '2026-05-01', { content: '<p>Use &lt;b&gt; &amp; &quot;quotes&quot;</p><figure class="highlight js"><table><tr><td class="gutter"><pre>1</pre></td><td class="code"><pre>code()</pre></td></tr></table></figure>' })
+  const long = post('long', '2026-04-01', { description: 'word '.repeat(60) })
+  const page = { archive: true, base: 'archives/', current: 1, total: 1, posts: [entity, long] }
+  const html = renderResults(locals(view(page), page, { collectionExcerpt: true }))
+  assert.match(html, /<p class="toybox-ledger-excerpt">Use &lt;b&gt; &amp; &quot;quotes&quot;<\/p>/)
+  assert.doesNotMatch(html, /&amp;lt;|&amp;amp;|code\(\)/)
+  const clipped = html.match(/<p class="toybox-ledger-excerpt">(word [^<]*)<\/p>/)[1]
+  assert.ok(clipped.endsWith('word…') && Array.from(clipped).length <= 160, clipped)
+})
+
 test('compact heading exposes breadcrumbs, true totals, and the active collection link', () => {
   const page = { category: 'CSS', base: 'categories/软件开发/web/css/', current: 1, total: 1, posts: [beta] }
   const html = renderHeading(locals(view(page), page))
@@ -241,6 +253,18 @@ test('server collection strings come from the runtime dictionaries for the page 
   assert.equal(textFor({}, {}, 'copy.success'), 'yml:copy.success', 'keys the dictionaries lack still go through _p')
 })
 
+test('server strings use the dictionary the runtime defaults to for regional and script codes', () => {
+  const { defaultLocale } = require('../lib/locale')
+  const { dictionaries } = settingsRuntime().settings
+  const textFor = (page, config) => helpers.toybox_text.call({ page, config, _p: name => 'yml:' + name }, 'nav.home')
+  for (const [lang, locale] of [['zh-HK', 'zh-TW'], ['zh-MO', 'zh-TW'], ['zh-Hant-TW', 'zh-TW'], ['zh-Hans', 'zh-CN'], ['zh', 'zh-CN'], ['zh-SG', 'zh-CN'], ['zh_cn', 'zh-CN'], ['en-GB', 'en'], ['ja', 'en']]) {
+    assert.equal(defaultLocale({}, { lang }, { language: lang }), locale, lang)
+    assert.equal(textFor({ lang }, { language: lang }), dictionaries[locale]['nav.home'], lang)
+  }
+  assert.equal(textFor({ lang: 'ja' }, { language: ['ja', 'zh-HK'] }), dictionaries['zh-TW']['nav.home'], 'the first language with a dictionary wins, as in the runtime')
+  assert.equal(textFor({ lang: 'zh-HK' }, { language: ['zh-HK', 'zh-CN'] }), dictionaries['zh-TW']['nav.home'], 'a mapped page language beats a later exact one')
+})
+
 test('a site locale file translates server strings for languages the dictionaries lack', () => {
   const ja = { 'collection.tags': 'タグ' }
   const i18n = { list: () => ['default', 'en', 'zh-CN', 'zh-TW', 'ja'], get: ([lang]) => lang === 'ja' ? ja : {} }
@@ -262,6 +286,7 @@ test('a settings file that fails to run is reported once and pages still render'
   }
   copy('scripts/helpers/collections.js')
   copy('lib/covers.js')
+  copy('lib/locale.js')
   copy('source/js/toybox-settings.js', 'document.documentElement.lang\n')
   try {
     const errors = []

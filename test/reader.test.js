@@ -90,8 +90,8 @@ test('reading mode preserves the visible paragraph and does not create duplicate
 })
 
 test('highlight tools recognize the configured Highlight.js identifier and expose keyboard buttons', () => {
-  const config = read('layout/includes/head/config.pug')
-  assert.match(config, /'highlightjs'/)
+  // GLOBAL_CONFIG.highlight.plugin comes from the shared highlighter resolver.
+  assert.match(read('lib/highlighter.js'), /'highlightjs'/)
   assert.match(main, /plugin === 'highlightjs' \? document.querySelectorAll\('figure.highlight'\)/)
   assert.match(main, /<button type="button" class="fas fa-copy copy-button"/)
   assert.doesNotMatch(main, /highlighjs/)

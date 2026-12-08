@@ -113,7 +113,6 @@ aside:
   enable: true
   hide: false
   button: true
-  position: left
 
 busuanzi:
   site_uv: false
@@ -146,7 +145,6 @@ lazyload:
   field: site
 
 readmode: true
-display_mode: light
 rightside_scroll_percent: false
 rightside-bottom: 40px
 
@@ -182,7 +180,7 @@ toybox:
     color_mode:
       default: auto
     locale:
-      default: zh-CN
+      default: # en / zh-CN / zh-TW; empty follows the site language
   # paper is the experimental cut-paper skin; cartridge keeps the original UI.
   appearance: paper
 

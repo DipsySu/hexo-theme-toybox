@@ -7,6 +7,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const vm = require('node:vm')
 const { fnv1a, fallbackCovers, pickCover } = require('../../lib/covers')
+const { runtimeLocale } = require('../../lib/locale')
 
 const TONES = ['coral', 'aqua', 'yellow', 'green']
 const collator = new Intl.Collator('en', { numeric: true, sensitivity: 'base' })
@@ -333,17 +334,22 @@ function loadDictionaries () {
 }
 
 // Hexo's _p order: page.lang, then config.language. A language the
-// dictionaries lack can still come from a site languages/<lang>.yml; English
-// is the last resort, and keys found nowhere fall back to _p.
+// dictionaries lack can still come from a site languages/<lang>.yml, and
+// otherwise reads the dictionary the browser defaults to for it (zh-HK reads
+// zh-TW, lib/locale.js), so the first paint matches the runtime. English is
+// the last resort, and keys found nowhere fall back to _p.
 function lookup (languages, key) {
   const dicts = loadDictionaries() || {}
+  const has = name => Object.prototype.hasOwnProperty.call(dicts, name)
   const i18n = site.theme && site.theme.i18n
   for (const name of languages) {
-    if (Object.prototype.hasOwnProperty.call(dicts, name)) return dicts[name][key]
+    if (has(name)) return dicts[name][key]
     if (i18n && i18n.list().includes(name)) {
       const value = i18n.get([name])[key]
       if (value !== undefined) return value
     }
+    const mapped = runtimeLocale(name)
+    if (has(mapped)) return dicts[mapped][key]
   }
   return dicts.en && dicts.en[key]
 }

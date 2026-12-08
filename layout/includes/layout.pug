@@ -14,10 +14,18 @@
 - var toyboxPaper = theme.toybox && theme.toybox.appearance === 'paper'
 
 doctype html
-html(lang=config.language data-theme=theme.display_mode class=htmlClassHideAside)
+//- head.pug's pre-paint script resolves the visitor's color mode; without script the
+//- configured default applies, and auto (no way to read the system theme) starts light.
+- var toyboxInitialTheme = (((theme.toybox || {}).settings || {}).color_mode || {}).default === 'dark' ? 'dark' : 'light'
+//- Hexo's page language; config.language may be a list, and 'default' is no language tag.
+- var toyboxLang = [].concat(page.lang, config.language).filter(function (lang) { return lang && lang !== 'default' })[0]
+html(lang=toyboxLang data-theme=toyboxInitialTheme class=htmlClassHideAside)
   head
     include ./head.pug
   body(class=`toybox-theme ${toyboxViewClass}${toyboxCollectionView ? ' toybox-collection-view' : ''}${toyboxPaper ? ' toybox-paper' : ''}`)
+    //- The first Tab stop: past the sidebar, nav, reader toolbar and contents. main.js
+    //- moves focus without a history entry; without script it is a plain fragment link.
+    a.toybox-skip-link(href=page.type === '404' ? '#error-wrap' : is_post() ? '#article-container' : '#content-inner' data-toybox-i18n='common.skipToContent')= _p('skip_to_content')
     !=partial('includes/sidebar', {}, {cache: true})
 
     #body-wrap(class=page.type === '404' ? 'error404' : pageType)

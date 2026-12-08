@@ -487,3 +487,31 @@ document.addEventListener('DOMContentLoaded', function () {
     item.addEventListener('click', () => { item.classList.toggle('hide') })
   })
 })
+
+// Skip link (layout.pug): focus the main content without a fragment navigation,
+// which would add a history entry (Back and the B key would only undo the skip)
+// and fire popstate, which reloads the paginated home page. Bound outside
+// DOMContentLoaded so it never waits for (or depends on) the page init above.
+document.addEventListener('click', event => {
+  const link = event.target.closest && event.target.closest('.toybox-skip-link')
+  if (!link || event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
+  const target = document.getElementById(link.hash.slice(1))
+  if (!target) return
+  event.preventDefault()
+  // Focusable only while it holds focus: a lasting tabindex would let any click on
+  // the text focus the whole target and restart Tab from its top. A pointer press
+  // releases it first, so the press sets the Tab position where it lands.
+  if (!target.hasAttribute('tabindex')) {
+    const release = () => {
+      target.removeAttribute('tabindex')
+      target.removeEventListener('blur', release)
+      document.removeEventListener('pointerdown', release, true)
+    }
+    target.setAttribute('tabindex', '-1')
+    target.addEventListener('blur', release)
+    document.addEventListener('pointerdown', release, true)
+  }
+  target.focus({ preventScroll: true })
+  // Honours the target's scroll-margin-top, which clears the fixed nav and toolbar.
+  target.scrollIntoView()
+})

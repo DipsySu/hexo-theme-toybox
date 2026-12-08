@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict')
 const test = require('node:test')
 const vm = require('node:vm')
-const { compile, evaluate, read, section } = require('./helpers')
+const { compile, evaluate, loadHexo, read, section } = require('./helpers')
 
 const utilsSource = read('source/js/utils.js')
 
@@ -204,40 +204,58 @@ test('rightside visibility follows scroll state without probing computed styles'
   assert.equal(writes.at(-1), 'opacity: 0.8; transform: translateX(-58px)')
 })
 
-test('inline GLOBAL_CONFIG survives quotes, backslashes and closing script tags', () => {
-  const hostile = 'It\'s "quoted" \\ </script><script>alert(1)</script>'
-  const render = compile('layout/includes/head/config.pug')
-  const html = render({
-    theme: {
-      local_search: { enable: true, preload: true, top_n_per_article: 1, unescape: false },
-      toybox: { settings: { locale: { default: 'en' } } },
-      fancybox: true,
-      asset: { fancybox: 'https://cdn.example/fancybox.js', fancybox_css: 'https://cdn.example/fancybox.css' },
-      post_meta: { page: { date_format: 'date' }, post: { date_format: 'relative' } },
-      lazyload: { enable: true },
-      anchor: { auto_update: false },
-      photofigcaption: false,
-      toc: { scroll_percent: true },
-      rightside_scroll_percent: false,
-      highlight_copy: true,
-      highlight_lang: true,
-      highlight_height_limit: false,
-      highlight_shrink: false
-    },
-    config: { root: '/blog/', search: { path: 'search.json' }, highlight: { enable: true } },
-    page: {},
-    pageTitle: hostile,
+const renderConfigScript = compile('layout/includes/head/config.pug')
+const { helpers: runtimeHelpers } = loadHexo('scripts/helpers/runtime-config.js')
+
+function configTheme (extra) {
+  return Object.assign({
+    local_search: { enable: true, preload: true, top_n_per_article: 1, unescape: false },
+    toybox: { settings: { locale: { default: 'en' } } },
+    fancybox: true,
+    asset: { fancybox: 'https://cdn.example/fancybox.js', fancybox_css: 'https://cdn.example/fancybox.css' },
+    post_meta: { page: { date_format: 'date' }, post: { date_format: 'relative' } },
+    lazyload: { enable: true },
+    anchor: { auto_update: false },
+    photofigcaption: false,
+    toc: { scroll_percent: true },
+    rightside_scroll_percent: false,
+    highlight_copy: true,
+    highlight_lang: true,
+    highlight_height_limit: false,
+    highlight_shrink: false
+  }, extra)
+}
+
+// head/config.pug with the theme's real helpers; returns the inline script and the context it ran in.
+function runConfigScript ({ theme = configTheme(), config = { root: '/', search: { path: 'search.json' } }, page = {}, text = key => key, title = '' } = {}) {
+  const context = { theme, config, page }
+  const html = renderConfigScript({
+    theme,
+    config,
+    page,
+    pageTitle: title,
     showToc: true,
     is_post: () => false,
-    _p: () => hostile,
-    toybox_asset: value => value
+    _p: text,
+    toybox_asset: value => value,
+    toybox_highlighter: () => runtimeHelpers.toybox_highlighter.call(context),
+    toybox_locale: () => runtimeHelpers.toybox_locale.call(context)
+  })
+  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'))
+  const sandbox = { window: {} }
+  vm.runInNewContext(script, sandbox)
+  return { html, sandbox, config: sandbox.window.GLOBAL_CONFIG }
+}
+
+test('inline GLOBAL_CONFIG survives quotes, backslashes and closing script tags', () => {
+  const hostile = 'It\'s "quoted" \\ </script><script>alert(1)</script>'
+  const { html, sandbox: context, config } = runConfigScript({
+    config: { root: '/blog/', search: { path: 'search.json' }, highlight: { enable: true } },
+    text: () => hostile,
+    title: hostile
   })
 
   assert.equal((html.match(/<\/script>/g) || []).length, 1)
-  const script = html.slice(html.indexOf('<script>') + 8, html.lastIndexOf('</script>'))
-  const context = { window: {} }
-  vm.runInNewContext(script, context)
-  const config = context.window.GLOBAL_CONFIG
   assert.equal(config.root, '/blog/')
   assert.equal(config.copy.success, hostile)
   assert.equal(config.dateSuffix.month, hostile)
@@ -247,6 +265,69 @@ test('inline GLOBAL_CONFIG survives quotes, backslashes and closing script tags'
   assert.equal(config.highlight.plugin, 'highlightjs')
   for (const key of ['Snackbar', 'copyright', 'noticeOutdate', 'runtime', 'source', 'autoDarkmode']) assert.equal(key in config, false, key)
   assert.deepEqual({ ...context.GLOBAL_CONFIG_SITE }, { title: hostile, isPost: false, isHighlightShrink: false, isToc: true })
+})
+
+test('the code-block toolbar follows syntax_highlighter on Hexo 7+ and the enable switches before it', () => {
+  const plugin = config => {
+    const { highlight } = runConfigScript({ config: Object.assign({ root: '/', search: { path: 'search.json' } }, config) }).config
+    return highlight ? highlight.plugin : null
+  }
+  // Hexo 5/6
+  assert.equal(plugin({ highlight: { enable: true, line_number: true }, prismjs: { enable: false } }), 'highlightjs')
+  assert.equal(plugin({ highlight: { enable: false }, prismjs: { enable: true } }), 'prismjs')
+  assert.equal(plugin({ highlight: { enable: true }, prismjs: { enable: true } }), 'highlightjs')
+  assert.equal(plugin({ highlight: { enable: false }, prismjs: { enable: false } }), null)
+  // Hexo 7+: always defines syntax_highlighter and ignores leftover enable switches
+  assert.equal(plugin({ syntax_highlighter: 'highlight.js', highlight: { line_number: true }, prismjs: {} }), 'highlightjs')
+  assert.equal(plugin({ syntax_highlighter: 'prismjs', highlight: { enable: true }, prismjs: { line_number: true } }), 'prismjs')
+  assert.equal(plugin({ syntax_highlighter: '', highlight: { enable: true } }), null)
+  assert.equal(plugin({ syntax_highlighter: null, prismjs: { enable: true } }), null)
+  assert.equal(plugin({}), null)
+})
+
+test('local search without hexo-generator-searchdb still renders pages and warns once per run', () => {
+  let rendered
+  assert.doesNotThrow(() => { rendered = runConfigScript({ config: { root: '/blog/' } }).config })
+  assert.equal(rendered.localSearch.path, '/blog/search.json')
+  const cdn = runConfigScript({ theme: configTheme({ local_search: { enable: true, CDN: 'https://cdn.example/search.xml' } }), config: { root: '/' } })
+  assert.equal(cdn.config.localSearch.path, 'https://cdn.example/search.xml')
+
+  const warnings = (theme, config) => {
+    const messages = []
+    const { filters } = loadHexo('scripts/events/local-search.js', { theme: { config: theme }, config, log: { warn: message => messages.push(message) } })
+    filters.before_generate()
+    filters.before_generate()
+    return messages
+  }
+  const missing = warnings({ local_search: { enable: true } }, {})
+  assert.equal(missing.length, 1)
+  assert.match(missing[0], /hexo-generator-searchdb/)
+  assert.deepEqual(warnings({ local_search: { enable: true } }, { search: { path: 'search.json' } }), [])
+  assert.deepEqual(warnings({ local_search: { enable: true, CDN: 'https://cdn.example/search.xml' } }, {}), [])
+  assert.deepEqual(warnings({ local_search: { enable: false } }, {}), [])
+})
+
+test('the runtime UI language defaults to the site language unless the theme sets one', () => {
+  const locale = (language, configured, page = {}) => runConfigScript({
+    theme: configTheme({ toybox: { settings: { locale: { default: configured } } } }),
+    config: { root: '/', search: { path: 'search.json' }, language },
+    page
+  }).config.toybox.locale
+
+  assert.equal(locale('en'), 'en')
+  assert.equal(locale('en-US'), 'en')
+  assert.equal(locale(['en', 'zh-CN']), 'en')
+  assert.equal(locale('zh-CN'), 'zh-CN')
+  assert.equal(locale('zh'), 'zh-CN')
+  assert.equal(locale('zh-TW'), 'zh-TW')
+  assert.equal(locale('zh-HK'), 'zh-TW')
+  assert.equal(locale(['ja', 'zh-Hant']), 'zh-TW', 'the first site language with a dictionary')
+  assert.equal(locale('ja'), 'en', 'languages without a dictionary get English, like server strings')
+  assert.equal(locale(undefined), 'en')
+  assert.equal(locale('en', undefined, { lang: 'zh-TW' }), 'zh-TW', 'the page language comes first')
+  assert.equal(locale('en', 'zh-CN'), 'zh-CN', 'an explicit default wins')
+  assert.equal(locale('en', 'zh_tw'), 'zh-TW')
+  assert.equal(locale('zh-CN', 'fr'), 'zh-CN', 'an unusable default falls back to the site language')
 })
 
 test('theme scripts load in dependency order, third-party scripts never block init, home-only scripts stay on home', () => {

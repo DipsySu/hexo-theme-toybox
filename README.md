@@ -74,8 +74,16 @@ toybox:
     color_mode:
       default: auto # light / dark / auto
     locale:
-      default: zh-CN # en / zh-CN / zh-TW
+      default: zh-CN # en / zh-CN / zh-TW，留空时跟随站点 language
 ```
+
+访客自行切换之前，界面语言使用 `toybox.settings.locale.default`；不设置时跟随页面
+语言，也就是站点 `_config.yml` 的 `language`（是列表时按顺序取第一个能匹配的）：
+`en*` 显示英文，`zh-TW`、`zh-HK`、`zh-MO` 与 `zh-Hant*` 显示繁体，其他 `zh*` 显示
+简体，都不匹配时显示英文。服务端输出的界面文字按同样的规则选词典。另有部分文字
+（如版权说明、复制提示、日期后缀）来自 Hexo 的语言文件，Hexo 只认与语言代码同名的
+`languages/<代码>.yml`，没有时用 `languages/default.yml`（英文）；站点语言是 `zh-HK`
+这类代码时，把最接近的文件复制一份并改成该名字（如 `zh-TW.yml` → `zh-HK.yml`）。
 
 头像、站点图标和菜单可以通过 `avatar`、`favicon`、`nav` 与 `menu` 配置覆盖。
 
@@ -101,15 +109,28 @@ toybox:
 
 主题 CSS/JS 链接中的 `?v=` 由文件内容生成：文件不变，链接就不变，未修改主题的
 部署不会让访客重新下载这些资源；由 Stylus 生成的 `index.css` 随主题样式源文件和
-主题配置变化。可以为带 `?v=` 的请求设置长期缓存，例如 Nginx：
+主题配置变化。带 `?v=` 的请求可以长期缓存；主题字体的文件名本身就是内容哈希，
+同样可以长期缓存。图片（包括封面）和 `search.json` 不带版本号，图片适合缓存几天，
+HTML 与 `search.json` 应每次重新验证。例如 Nginx：
 
 ```nginx
+map $uri $toybox_file_cache {
+  ~*\.(?:woff2?|ttf|otf)$                   "public, max-age=31536000, immutable";
+  ~*\.(?:avif|webp|png|jpe?g|gif|svg|ico)$  "public, max-age=604800";
+  default                                   "no-cache";
+}
 map $arg_v $toybox_cache_control {
-  ""      "no-cache";
+  ""      $toybox_file_cache;
   default "public, max-age=31536000, immutable";
 }
 # server { ... add_header Cache-Control $toybox_cache_control; }
 ```
+
+站点安装了 [terser](https://github.com/terser/terser)（`npm install terser`）时，主题会在
+生成时压缩自己的 `source/js` 脚本，保留 `/*!` 许可注释，不改动全局变量名；未安装时
+脚本按原样输出。安装或卸载 terser 后先运行一次 `hexo clean`（或 `hexo generate --force`）：
+增量生成不会重写源文件没变的脚本，`public/` 里会留着旧版本。`?v=` 始终按源文件计算，
+所以链接不变，已缓存旧版本的访客会继续使用它（两种版本功能相同），直到脚本下次修改。
 
 相关推荐按共同标签数、发布时间、路径排序，每次构建结果一致。文章目录只在文章页
 显示，可在 front matter 中用 `toc: false` 关闭。404 页面图片可用
@@ -132,9 +153,10 @@ npx hexo generate
 以下旧配置已不再生效，可以从 `_config.toybox.yml` 中删除：`toc.page`、
 `toc.style_simple`、`rightside_item_order`、`css_prefix`（不再输出旧浏览器前缀）、
 `anchor.button.icon` 与 `beautify.title-prefix-icon`（改用像素图标）、
-`asset.fontawesome` 与 `asset.typed`、`aside.display` 与 `cover.position`，以及
-首页隐藏标题区使用的 `subtitle` 与 `social`（站点副标题仍由站点 `_config.yml` 的
-`subtitle` 显示在导航中）。
+`asset.fontawesome` 与 `asset.typed`、`aside.display`、`aside.position` 与
+`cover.position`、`display_mode`（初始配色改由 `toybox.settings.color_mode.default`
+决定），以及首页隐藏标题区使用的 `subtitle` 与 `social`（站点副标题仍由站点
+`_config.yml` 的 `subtitle` 显示在导航中）。
 
 ## 功能边界
 
