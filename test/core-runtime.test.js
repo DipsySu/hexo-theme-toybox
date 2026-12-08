@@ -732,7 +732,7 @@ test('back-to-top and contents jumps skip the glide under reduced motion; infini
   assert.deepEqual(run(false), { behavior: 'smooth', scrolls: [{ top: 0, behavior: 'smooth' }] })
 
   const contents = section('source/js/main.js', '      // toc元素點擊', '      // Centre the active entry')
-  assert.match(contents, /behavior: btf\.scrollBehavior\(\)/)
+  assert.match(contents, /const behavior = btf\.scrollBehavior\(\)\n\s+window\.scrollTo\(\{ top: [^\n]+, behavior \}\)/)
   assert.doesNotMatch(contents, /matchMedia/)
   const reduced = read('source/css/toybox-theme.css').match(/@media \(prefers-reduced-motion: reduce\) \{[^\n]*/)[0]
   for (const declaration of ['animation-iteration-count: 1 !important', 'animation-delay: 0s !important', 'transition-delay: 0s !important']) {

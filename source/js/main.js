@@ -310,6 +310,42 @@ document.addEventListener('DOMContentLoaded', function () {
         }
       }
 
+      // A smooth jump is aimed once, at the click, and lazy images that load on the way push the heading past that
+      // point: scroll anchoring leaves a scroll in progress alone. Once the scroll ends the heading is set back at its
+      // offset at once, three times at most, until the reader scrolls, taps, clicks or presses a key.
+      const AIM_INTERRUPTS = ['wheel', 'touchstart', 'pointerdown', 'keydown']
+      let stopAiming = () => {}
+      const reAim = (heading, offset) => {
+        let tries = 0
+        let timer = 0
+        const stop = () => {
+          clearTimeout(timer)
+          window.removeEventListener('scrollend', aim)
+          AIM_INTERRUPTS.forEach(type => window.removeEventListener(type, stop, true))
+        }
+        // A timer stands in for scrollend where it is missing. Elsewhere it ends a wait that no scrollend will end:
+        // nothing moves when the heading is already in place or the page cannot scroll that far.
+        const wait = () => {
+          const ends = 'onscrollend' in window
+          if (ends) window.addEventListener('scrollend', aim, { once: true })
+          clearTimeout(timer)
+          timer = setTimeout(aim, ends ? 3000 : 1000)
+        }
+        const aim = () => {
+          const top = window.scrollY
+          const drift = heading.getBoundingClientRect().top - offset
+          if (Math.abs(drift) <= 2 || ++tries > 3) return stop()
+          window.scrollTo({ top: Math.max(0, top + drift), behavior: 'auto' })
+          // At the end of the page the heading cannot rise any further.
+          if (Math.abs(window.scrollY - top) < 1) stop()
+          else wait()
+        }
+        stopAiming()
+        stopAiming = stop
+        AIM_INTERRUPTS.forEach(type => window.addEventListener(type, stop, { capture: true, passive: true }))
+        wait()
+      }
+
       // toc元素點擊
       $cardToc.addEventListener('click', e => {
         const $target = e.target.closest('.toc-link')
@@ -318,7 +354,10 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!heading) return
         e.preventDefault()
         const offset = parseFloat(window.getComputedStyle(heading).scrollMarginTop) || 180
-        window.scrollTo({ top: Math.max(0, btf.getEleTop(heading) - offset), behavior: btf.scrollBehavior() })
+        const behavior = btf.scrollBehavior()
+        window.scrollTo({ top: Math.max(0, btf.getEleTop(heading) - offset), behavior })
+        // Reduced motion jumps instantly, and scroll anchoring then holds the heading while images load.
+        if (behavior === 'smooth') reAim(heading, offset)
         if (window.innerWidth <= 900) {
           window.mobileToc.close()
           heading.setAttribute('tabindex', '-1')

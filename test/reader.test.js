@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { compile, evaluate, read, section } = require('./helpers')
+const { classList, clock, compile, evaluate, read, section } = require('./helpers')
 const renderReader = compile('layout/includes/post/reader.pug')
 const main = read('source/js/main.js')
 
@@ -221,4 +221,189 @@ test('the closed mobile contents panel is not scrolled; opening it catches up', 
   open.follow(open.entry(2600), 'auto')
   assert.equal(open.calls[0].behavior, 'auto')
   assert.match(section('source/js/main.js', '      window.mobileToc = {', '        close:'), /\.toc-link\.active[\s\S]*autoScrollToc\(link, 'auto'\)[\s\S]*link\.focus/)
+})
+
+// The contents click handler and its re-aim (main.js scrollFnToDo) over a fake page. `page.top` is where the clicked
+// heading sits in the document, which images loading above it push down; the window scrolls at most to `page.max`.
+function contentsJump({ reduced = false, scrollend = true, width = 1280 } = {}) {
+  const timers = clock()
+  const page = { top: 5000, max: 20000 }
+  const scrolls = []
+  const listeners = []
+  const capturing = options => options === true || Boolean(options && options.capture)
+  const off = (type, fn, options) => {
+    const index = listeners.findIndex(entry => entry.type === type && entry.fn === fn && entry.capture === capturing(options))
+    if (index >= 0) listeners.splice(index, 1)
+  }
+  const on = (type, fn, options) => {
+    if (listeners.some(entry => entry.type === type && entry.fn === fn && entry.capture === capturing(options))) return
+    listeners.push({ type, fn, options, capture: capturing(options), once: Boolean(options && options.once) })
+  }
+  // Capture listeners first, as for an event aimed at the page; one removed on the way does not run.
+  const emit = type => listeners.filter(entry => entry.type === type).sort((a, b) => b.capture - a.capture).forEach(entry => {
+    if (!listeners.includes(entry)) return
+    if (entry.once) off(type, entry.fn, entry.options)
+    entry.fn({ type })
+  })
+  const heading = (id, top) => ({ id, focused: false, attributes: {}, setAttribute (key, value) { this.attributes[key] = value }, focus () { this.focused = true }, getBoundingClientRect: () => ({ top: top() - context.scrollY }) })
+  const headings = { first: heading('first', () => 500), merge: heading('merge', () => page.top) }
+  const links = Object.keys(headings).map(id => {
+    const link = { id, classList: classList(), attributes: {}, getAttribute: name => name === 'href' ? '#' + id : null, setAttribute (key, value) { this.attributes[key] = value }, removeAttribute (key) { delete this.attributes[key] }, getBoundingClientRect: () => ({ top: 10, bottom: 30, height: 20 }) }
+    link.closest = () => link
+    return link
+  })
+  let onClick
+  const $cardToc = {
+    classList: classList(['is-expand']),
+    scrollTop: 0,
+    clientHeight: 400,
+    querySelector: () => null,
+    querySelectorAll: selector => selector === '.toc-link' ? links : selector === '.active' ? links.filter(link => link.classList.contains('active')) : [],
+    addEventListener: (type, fn) => { if (type === 'click') onClick = fn },
+    getBoundingClientRect: () => ({ top: 0, bottom: 400 }),
+    scrollTo () {}
+  }
+  const layout = { classList: classList(), querySelector: selector => selector === '.toc-content' ? $cardToc : null }
+  const article = { querySelectorAll: () => Object.values(headings) }
+  const context = Object.assign({
+    GLOBAL_CONFIG: { isAnchor: false, percent: { toc: false } },
+    GLOBAL_CONFIG_SITE: { isToc: true },
+    document: { body: { classList: classList() }, documentElement: { scrollTop: 0 }, getElementById: id => Object.assign({ 'article-container': article, 'card-toc': layout }, headings)[id] || null, querySelectorAll: () => [] },
+    btf: { throttle: fn => fn, getEleTop: el => el.getBoundingClientRect().top + context.scrollY, scrollBehavior: () => reduced ? 'auto' : 'smooth' },
+    innerWidth: width,
+    scrollY: 0,
+    getComputedStyle: () => ({ scrollMarginTop: '180px', transitionDuration: '0s', transitionDelay: '0s' }),
+    // A smooth scroll moves the page later (glideEnds); any other scroll moves it at once.
+    scrollTo: ({ top, behavior }) => {
+      scrolls.push({ top: Math.round(top), behavior })
+      if (behavior !== 'smooth') context.scrollY = Math.min(top, page.max)
+    },
+    addEventListener: on,
+    removeEventListener: off
+  }, timers.globals)
+  if (scrollend) context.onscrollend = null
+  context.window = context
+  evaluate(section('source/js/main.js', '  const scrollFnToDo = function () {', '  /**\n   * Rightside'), context, 'scrollFnToDo()')
+  // Scroll events, then scrollend, as the browser sends them once a scroll is over.
+  const settle = () => {
+    emit('scroll')
+    timers.advance(0)
+    if (scrollend) emit('scrollend')
+  }
+  return {
+    page,
+    scrolls,
+    timers,
+    headings,
+    emit,
+    settle,
+    click: id => onClick({ target: links.find(link => link.id === id), preventDefault () {} }),
+    glideEnds: () => {
+      context.scrollY = Math.min(scrolls.filter(scroll => scroll.behavior === 'smooth').at(-1).top, page.max)
+      settle()
+    },
+    headingTop: id => headings[id].getBoundingClientRect().top,
+    active: () => links.filter(link => link.classList.contains('active')).map(link => link.id),
+    watching: () => listeners.filter(entry => entry.type !== 'scroll').map(entry => entry.type),
+    options: type => listeners.find(entry => entry.type === type).options
+  }
+}
+
+test('a contents jump aims again once the glide ends, so images loading on the way leave it on its heading', () => {
+  for (const width of [1280, 390]) {
+    const jump = contentsJump({ width })
+    jump.click('merge')
+    assert.deepEqual(jump.scrolls, [{ top: 4820, behavior: 'smooth' }])
+    // Lazy images above the heading load during the glide and push it 1463px further down.
+    jump.page.top = 6463
+    jump.glideEnds()
+    assert.deepEqual(jump.scrolls.at(-1), { top: 6283, behavior: 'auto' }, 'set back at once, not with a second glide')
+    jump.settle()
+    assert.equal(jump.headingTop('merge'), 180)
+    assert.deepEqual(jump.active(), ['merge'], 'the clicked entry ends up highlighted')
+    assert.equal(jump.scrolls.length, 2)
+    assert.deepEqual(jump.watching(), [], 'nothing is left listening once the heading stays put')
+    assert.equal(jump.timers.timers.size, 0)
+    if (width === 390) assert.equal(jump.headings.merge.focused, true)
+  }
+})
+
+test('the reader\'s first wheel, touch, press or key ends the re-aim', () => {
+  for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) {
+    const jump = contentsJump()
+    jump.click('merge')
+    assert.deepEqual(jump.watching().sort(), ['keydown', 'pointerdown', 'scrollend', 'touchstart', 'wheel'])
+    // Seen before any page handler can stop them, and without holding up scrolling.
+    assert.deepEqual({ ...jump.options(type) }, { capture: true, passive: true })
+    jump.emit(type)
+    assert.deepEqual(jump.watching(), [], type)
+    jump.page.top = 6463
+    jump.glideEnds()
+    assert.equal(jump.scrolls.length, 1, type + ' leaves the page where the reader took it')
+  }
+})
+
+test('the re-aim stops after three tries and where the page cannot scroll any further', () => {
+  const restless = contentsJump()
+  restless.click('merge')
+  restless.page.top += 300
+  restless.glideEnds()
+  for (let i = 0; i < 5; i++) {
+    restless.page.top += 300
+    restless.settle()
+  }
+  assert.deepEqual(restless.scrolls.map(scroll => scroll.behavior), ['smooth', 'auto', 'auto', 'auto'])
+  assert.deepEqual(restless.watching(), [])
+
+  const short = contentsJump()
+  short.page.max = 5000
+  short.click('merge')
+  short.page.top = 6463
+  short.glideEnds()
+  short.settle()
+  assert.deepEqual(short.scrolls.map(scroll => scroll.top), [4820, 6283, 6283])
+  assert.deepEqual(short.watching(), [], 'the end of the page ends it')
+  assert.equal(short.timers.timers.size, 0)
+})
+
+test('a timer stands in for scrollend, and also ends a wait when the jump moves nothing', () => {
+  const old = contentsJump({ scrollend: false })
+  old.click('merge')
+  assert.deepEqual(old.watching().sort(), ['keydown', 'pointerdown', 'touchstart', 'wheel'])
+  assert.deepEqual([...old.timers.timers.values()].map(timer => timer.delay), [1000])
+  old.page.top = 6463
+  old.timers.advance(1000)
+  assert.deepEqual(old.scrolls.at(-1), { top: 6283, behavior: 'auto' })
+  old.timers.advance(1000)
+  assert.deepEqual(old.watching(), [])
+  assert.equal(old.scrolls.length, 2)
+
+  // The same entry again: the heading is already in place, the smooth scroll moves nothing and no scrollend comes.
+  const again = contentsJump()
+  again.click('merge')
+  again.glideEnds()
+  assert.deepEqual(again.watching(), [])
+  again.click('merge')
+  assert.deepEqual([...again.timers.timers.values()].map(timer => timer.delay), [3000])
+  again.timers.advance(3000)
+  assert.deepEqual(again.watching(), [])
+  assert.deepEqual(again.scrolls.map(scroll => scroll.behavior), ['smooth', 'smooth'])
+})
+
+test('a new contents jump replaces the re-aim of the one before it', () => {
+  const jump = contentsJump()
+  jump.click('merge')
+  jump.click('first')
+  assert.equal(jump.watching().length, 5, 'one scrollend and four interrupts')
+  jump.glideEnds()
+  assert.deepEqual(jump.scrolls.map(scroll => scroll.top), [4820, 320])
+  assert.deepEqual(jump.watching(), [])
+})
+
+test('under reduced motion a contents jump stays one instant scroll', () => {
+  const jump = contentsJump({ reduced: true })
+  jump.click('merge')
+  assert.deepEqual(jump.scrolls, [{ top: 4820, behavior: 'auto' }])
+  assert.deepEqual(jump.watching(), [])
+  assert.equal(jump.timers.timers.size, 0)
 })

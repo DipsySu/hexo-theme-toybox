@@ -82,6 +82,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   reading toolbar scroll away while the contents stay one tap away.
 - The active contents entry stays inside the contents box, scroll anchoring
   works on articles, and the reading position survives the aside switch.
+- Contents jumps end on the chosen heading, with its entry highlighted, even
+  when images above it load during the glide.
 - Back to top honours reduced motion and moves keyboard focus with the page;
   hidden rightside controls are out of reach.
 - Dates older than a year keep their server-rendered form, every date tooltip
