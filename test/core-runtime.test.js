@@ -273,7 +273,19 @@ test('theme scripts load in dependency order, third-party scripts never block in
     full_url_for: value => 'https://example.com' + value,
     toybox_asset: value => value
   })
-  assert.match(shareHtml, /<script async(="async")? src="https:\/\/cdn\.example\/share\.js"><\/script>/)
+  const shareScript = shareHtml.match(/<script async(?:="async")? src="https:\/\/cdn\.example\/share\.js" onload="([^"]*)"><\/script>/)
+  assert.ok(shareScript, shareHtml)
+  // Run late, share.js would wait for window load: the buttons are built as soon as it runs.
+  const onload = shareScript[1].replace(/&amp;/g, '&')
+  const built = []
+  const loaded = { socialShare: selector => built.push(selector) }
+  loaded.window = loaded
+  vm.runInNewContext(onload, loaded)
+  assert.deepEqual(built, ['.social-share'])
+  // A share script that failed to define socialShare leaves the page alone.
+  const failed = {}
+  failed.window = failed
+  assert.doesNotThrow(() => vm.runInNewContext(onload, failed))
   // Settings before the reading save, the save before the sprites, the sprites before the controls.
   assert.match(homeHtml, /\/js\/utils\.js[\s\S]*\/js\/main\.js[\s\S]*toybox-settings\.js[\s\S]*toybox-save\.js[\s\S]*pixel-particles\.js[\s\S]*pixel-anim-toggle\.js/)
   assert.match(homeHtml, /\/js\/cartridge-tilt\.js/)
