@@ -144,14 +144,16 @@ body.toybox-paper.toybox-home .toybox-selection-frame { top: -7px; right: -7px; 
 body.toybox-paper.toybox-home .toybox-selection-frame::before { display: none; }
 body.toybox-paper.toybox-home .toybox-selection-frame::after { background: #d94239; top: -15px; filter: drop-shadow(0 2px 0 #fff); }
 body.toybox-paper.toybox-home .toybox-cleared-badge { top: -20px; right: 0; background: var(--color-surface); border-color: var(--color-border-strong); transform: rotate(3deg); }
-.toybox-paper .is-toybox-selected .post_cover { animation: paper-open 320ms ease-out; transform-origin: left center; }
+.toybox-paper .is-toybox-selected .post_cover { animation: paper-open var(--motion-slow) var(--ease-out); transform-origin: left center; }
 @keyframes paper-open { from { transform: rotateY(-16deg); } to { transform: rotateY(0); } }
 .toybox-paper.toybox-page-leaving .toybox-card-track { transform: translateX(-32px) rotate(-1deg); }
 .toybox-paper.toybox-page-leaving[data-toybox-page-direction='previous'] .toybox-card-track { transform: translateX(32px) rotate(1deg); }
-.toybox-paper.toybox-page-entering .toybox-card-track { animation: paper-scene-arrive 400ms ease-out both; }
+.toybox-paper.toybox-page-entering .toybox-card-track { animation: paper-scene-arrive var(--motion-base) var(--ease-out) both; }
 .toybox-paper.toybox-page-entering[data-toybox-page-direction='previous'] .toybox-card-track { animation-name: paper-scene-return; }
 @keyframes paper-scene-arrive { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: none; } }
 @keyframes paper-scene-return { from { opacity: 0; transform: translateX(-32px); } to { opacity: 1; transform: none; } }
+.toybox-paper .toybox-stage.toybox-motion-off .is-toybox-selected .post_cover,
+.toybox-paper .toybox-stage.toybox-motion-off .toybox-card-track { animation: none !important; transition: none !important; }
 
 /* The console remains in place while the scenery changes. */
 .toybox-paper .toybox-bottom-console { border-top: 0; padding-top: 12px; gap: 14px 24px; }

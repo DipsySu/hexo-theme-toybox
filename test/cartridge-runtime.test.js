@@ -385,11 +385,14 @@ function shortcuts({ referrer = '', historyLength = 2, classes = [], stored = {}
   const context = {
     URL,
     GAMEPAD_KEYS_KEY: 'toybox-gamepad-keys',
+    ANIMATION_KEY: 'pixelAnim',
     gamepadKeysPreference: null,
     toyboxCarouselCleanup: null,
     setCartridgeCardMode: () => {},
     // The carousel times its settle from the motion tokens; these tests only follow keys.
     motionTime: () => 0,
+    readAnimationOff: () => false,
+    systemReducesMotion: () => false,
     bindToyboxText: (el, key) => { if (el) el.key = key },
     getComputedStyle: () => ({ visibility: 'visible' }),
     window: {
@@ -427,7 +430,7 @@ function shortcuts({ referrer = '', historyLength = 2, classes = [], stored = {}
       querySelector: selector => selector.includes('.toybox-open-button') ? { click: () => { calls.open += 1 } } : { textContent: 'Post' }
     })
     const deck = { isConnected: true, querySelector: () => null, querySelectorAll: () => [] }
-    context.setupToyboxCarousel({}, deck, { addEventListener() {} }, { children: [] }, [card(), card()])
+    context.setupToyboxCarousel({ classList: classList() }, deck, { addEventListener() {} }, { children: [] }, [card(), card()])
   }
   return { calls, context, location, press, rack, storageListeners, toggle }
 }

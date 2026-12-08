@@ -223,8 +223,26 @@
     var touching = false
     var settleOnRelease = false
     var scrollEndEvent = 'onscrollend' in window
-    var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    var scrollBehavior = reducedMotion ? 'auto' : 'smooth'
+    var scrollBehavior = 'smooth'
+    var motionQuery = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)')
+
+    // The rack remains available when the preferences control is hidden. Keep its effective motion preference
+    // in sync with the shared toggle, system setting and the in-memory fallback for blocked storage.
+    function refreshCarouselMotion() {
+      // A saved “on” can re-enable optional effects, while the rack itself always honours the system setting.
+      var off = readAnimationOff() || systemReducesMotion()
+      scrollBehavior = off ? 'auto' : 'smooth'
+      stage.classList.toggle('toybox-motion-off', off)
+      if (off) {
+        window.clearTimeout(switchTimer)
+        switchTimer = 0
+        stopHolding()
+      }
+    }
+
+    function onCarouselStorage(event) {
+      if (event.key === ANIMATION_KEY || event.key === null) refreshCarouselMotion()
+    }
 
     function updateCounter() {
       if (counter) {
@@ -507,6 +525,10 @@
     }
     document.addEventListener('keydown', onKeydown)
     window.addEventListener('resize', onResize)
+    window.addEventListener('pixel-animation-toggle', refreshCarouselMotion)
+    window.addEventListener('storage', onCarouselStorage)
+    if (motionQuery && motionQuery.addEventListener) motionQuery.addEventListener('change', refreshCarouselMotion)
+    else if (motionQuery && motionQuery.addListener) motionQuery.addListener(refreshCarouselMotion)
     viewport.addEventListener('pointerdown', onRackInput, { passive: true })
     viewport.addEventListener('wheel', onRackWheel, { passive: true })
     if (scrollEndEvent) {
@@ -517,6 +539,7 @@
       viewport.addEventListener('touchend', onTouchEnd, { passive: true })
       viewport.addEventListener('touchcancel', onTouchEnd, { passive: true })
     }
+    refreshCarouselMotion()
     updateCounter()
     updateSlideState()
     bindToyboxText(stage, 'home.currentArticle', { title: (((cards[0] && cards[0].querySelector('.article-title')) || {}).textContent || '').trim() }, 'aria-label')
@@ -525,6 +548,10 @@
     toyboxCarouselCleanup = function() {
       document.removeEventListener('keydown', onKeydown)
       window.removeEventListener('resize', onResize)
+      window.removeEventListener('pixel-animation-toggle', refreshCarouselMotion)
+      window.removeEventListener('storage', onCarouselStorage)
+      if (motionQuery && motionQuery.removeEventListener) motionQuery.removeEventListener('change', refreshCarouselMotion)
+      else if (motionQuery && motionQuery.removeListener) motionQuery.removeListener(refreshCarouselMotion)
       viewport.removeEventListener('pointerdown', onRackInput)
       viewport.removeEventListener('wheel', onRackWheel)
       viewport.removeEventListener('scrollend', onScrollSettled)

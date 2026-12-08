@@ -7,7 +7,7 @@ const ANIM = 'source/js/pixel-anim-toggle.js'
 
 // A rack of `count` cartridges laid out like home-toybox.css at <=1180px: 12px track padding, 18px gaps,
 // 200px cartridges and one 290px selection. Layout follows the classes, without transitions.
-function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () => 0, scrollend = false, lightsWidth = 0 } = {}) {
+function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () => 0, scrollend = false, lightsWidth = 0, motionOff = false, systemReduced = false } = {}) {
   const time = clock()
   const scrolls = []
   const cards = Array.from({ length: count }, (_, index) => {
@@ -54,14 +54,16 @@ function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () =
     ...(scrollend ? { onscrollend: null } : {}),
     ...time.globals
   })
-  const context = { window, document, toyboxCarouselCleanup: null, Date: { now } }
+  let off = motionOff
+  const stage = { classList: classList() }
+  const context = { window, document, toyboxCarouselCleanup: null, ANIMATION_KEY: 'pixelAnim', readAnimationOff: () => off, systemReducesMotion: () => systemReduced, Date: { now } }
   const code = section(ANIM, '  function bindToyboxText(', '  // Gamepad "B"')
-  evaluate(code, context, 'setupToyboxCarousel')({}, deck, viewport, { children: cards }, cards)
+  evaluate(code, context, 'setupToyboxCarousel')(stage, deck, viewport, { children: cards }, cards)
   time.frame()
   scrolls.length = 0
   const featured = () => cards.findIndex(card => card.classList.contains('toybox-featured'))
   const key = (key, extra = {}) => document.emit('keydown', { key, preventDefault () {}, ...extra })
-  return { cards, buttons, lights, viewport, scrolls, time, document, window, previous, next, featured, key, context, midway }
+  return { cards, buttons, lights, viewport, scrolls, time, document, window, previous, next, featured, key, context, midway, stage, setMotion: value => { off = value } }
 }
 
 test('rapid rack input is never dropped while a switch is still settling', () => {
@@ -74,6 +76,32 @@ test('rapid rack input is never dropped while a switch is still settling', () =>
   assert.equal(shelf.featured(), 1)
   shelf.key('ArrowLeft')
   assert.equal(shelf.featured(), 0)
+})
+
+test('the motion preference immediately stops carousel scrolling and motion-only home styles', () => {
+  const shelf = rack({ motionOff: true })
+  assert.equal(shelf.stage.classList.contains('toybox-motion-off'), true)
+  shelf.next.emit('click')
+  assert.equal(shelf.scrolls[0].behavior, 'auto')
+  shelf.setMotion(false)
+  shelf.window.emit('pixel-animation-toggle')
+  assert.equal(shelf.stage.classList.contains('toybox-motion-off'), false)
+  shelf.next.emit('click')
+  assert.equal(shelf.scrolls[1].behavior, 'smooth')
+  shelf.setMotion(true)
+  shelf.window.emit('storage', { key: 'pixelAnim' })
+  assert.equal(shelf.stage.classList.contains('toybox-motion-off'), true)
+
+  const home = read('source/css/home-toybox.css')
+  const paper = read('source/css/paper-stage.css')
+  assert.match(home, /\.toybox-stage\.toybox-motion-off \.toybox-card-track,[\s\S]*animation: none !important; transition: none !important; scroll-behavior: auto !important;/)
+  assert.match(paper, /\.toybox-paper \.toybox-stage\.toybox-motion-off \.is-toybox-selected \.post_cover,[\s\S]*animation: none !important; transition: none !important;/)
+  assert.doesNotMatch(paper, /paper-open 320ms|paper-scene-arrive 400ms/)
+
+  const system = rack({ systemReduced: true })
+  system.next.emit('click')
+  assert.equal(system.stage.classList.contains('toybox-motion-off'), true)
+  assert.equal(system.scrolls[0].behavior, 'auto', 'the system setting wins even when the stored preference says on')
 })
 
 test('only the selected cartridge carries the selection class, added without a forced reflow', () => {

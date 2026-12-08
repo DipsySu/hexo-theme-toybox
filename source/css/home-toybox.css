@@ -147,6 +147,14 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
 .toybox-page-entering[data-toybox-page-direction='previous'] .toybox-card-track { animation-name: rack-arrive-previous; }
 @keyframes rack-arrive-next { from { opacity: 0; transform: translateX(16px); } }
 @keyframes rack-arrive-previous { from { opacity: 0; transform: translateX(-16px); } }
+/* Applies the shared motion preference to the rack even when its preferences control is hidden. */
+.toybox-stage.toybox-motion-off .toybox-card-track,
+.toybox-stage.toybox-motion-off .recent-post-item,
+.toybox-stage.toybox-motion-off .recent-post-item .post_cover,
+.toybox-stage.toybox-motion-off .toybox-selection-frame::before,
+.toybox-stage.toybox-motion-off .toybox-selection-frame::after,
+.toybox-stage.toybox-motion-off .is-toybox-selected .content,
+.toybox-stage.toybox-motion-off .is-toybox-selected .toybox-open-button { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 /* Dark theme: muted plastic tones with dark neutral stickers. */
 [data-theme='dark'] body.toybox-home { --toybox-key-shine: #ffffff1f; }
 [data-theme='dark'] body.toybox-home #recent-posts .recent-post-item { --cartridge-shine: #ffffff26; --cartridge-sticker: #20262d; --cartridge-sticker-line: #00000066; --cartridge-sticker-shine: #ffffff12; }
