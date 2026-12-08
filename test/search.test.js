@@ -87,7 +87,7 @@ test('search escapes index content and rejects script URLs', async () => {
 
 test('search decodes the HTML index once so code symbols match and entity names do not', async () => {
   const { search } = searchFixture(async () => ({ ok: true, text: async () => JSON.stringify([
-    { title: 'Shifts &amp; arrows', content: '<p>a &lt;&lt; 2 &amp;&amp; b =&gt; c</p>\n<pre>if (x) &#123; y &#125; &#x2F;&#x2F; done</pre>', url: '/code/' },
+    { title: 'Shifts & arrows', content: '<p>a &lt;&lt; 2 &amp;&amp; b =&gt; c</p>\n<pre>if (x) &#123; y &#125; &#x2F;&#x2F; done</pre>', url: '/code/' },
     { title: 'Speech', content: 'He said &quot;hi&quot; &amp;lt;b&amp;gt; &#39;ok&#39;', url: '/speech/' }
   ]) }))
   await search.fetchData()
@@ -99,6 +99,19 @@ test('search decodes the HTML index once so code symbols match and entity names 
   for (const name of ['quot', '125', '#x2f', 'amp']) assert.equal(search.getResultItems([name]).length, 0, name)
   assert.match(search.getResultItems(['=>'])[0].item, /b <mark class="search-keyword">=&gt;<\/mark> c/)
   assert.match(search.getResultItems(['said'])[0].item, /He <mark class="search-keyword">said<\/mark> &quot;hi&quot; &amp;lt;b&amp;gt; &#39;ok&#39;/)
+})
+
+test('search shows titles as written: the index holds them as plain text, not HTML', async () => {
+  const { search } = searchFixture(async () => ({ ok: true, text: async () => JSON.stringify([
+    { title: 'HTML 里的 &lt; 和 &amp;copy;', content: 'Entities', url: '/entities/' },
+    { title: 'iOS 扩展&代理&通知', content: 'Extensions', url: '/ios/' }
+  ]) }))
+  await search.fetchData()
+  assert.equal(search.datas[0].title, 'HTML 里的 &lt; 和 &amp;copy;')
+  // Escaped once for the page, so the result reads exactly like the post's own heading.
+  assert.match(search.getResultItems(['entities'])[0].item, /<span class="search-result-title">HTML 里的 &amp;lt; 和 &amp;amp;copy;<\/span>/)
+  assert.match(search.getResultItems(['&lt;'])[0].item, /HTML 里的 <mark class="search-keyword">&amp;lt;<\/mark> 和/)
+  assert.match(search.getResultItems(['代理'])[0].item, /iOS 扩展&amp;<mark class="search-keyword">代理<\/mark>&amp;通知/)
 })
 
 test('search matches any letter case and highlights the original text', async () => {

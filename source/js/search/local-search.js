@@ -19,8 +19,8 @@ class LocalSearch {
     return String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char]))
   }
 
-  // The index holds HTML text (`&lt;`, `&#123;`, `&#x2F;`...). Decode it once, without
-  // the DOM, so code symbols can be searched and entity names never match.
+  // Article content in the index is HTML text (`&lt;`, `&#123;`, `&#x2F;`...). Decode it
+  // once, without the DOM, so code symbols can be searched and entity names never match.
   static decode (value) {
     const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', copy: '©', reg: '®', trade: '™', hellip: '…', mdash: '—', ndash: '–', lsquo: '‘', rsquo: '’', ldquo: '“', rdquo: '”', laquo: '«', raquo: '»', middot: '·', bull: '•', times: '×', divide: '÷', deg: '°' }
     return String(value).replace(/&(#\d+|#x[\da-f]+|[a-z]+\d*);/gi, (entity, name) => {
@@ -212,8 +212,10 @@ class LocalSearch {
         this.datas = entries.filter(data => data && data.title && data.url).map(data => {
           const url = new URL(data.url, location.origin)
           if (!/^https?:$/.test(url.protocol)) return null
-          // Plain text from here on: tags are stripped before decoding so `&lt;div&gt;` stays text.
-          const title = LocalSearch.decode(String(data.title)).trim()
+          // Plain text from here on. Titles already are (front-matter text, which the XML index
+          // escapes and textContent unescapes); content is HTML, so its tags are stripped before
+          // decoding and `&lt;div&gt;` stays text.
+          const title = String(data.title).trim()
           const content = LocalSearch.decode(String(data.content || '').replace(/<[^>]+>/g, '')).trim()
           return {
             title,
