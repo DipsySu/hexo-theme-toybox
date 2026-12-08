@@ -653,6 +653,7 @@
 
     if (!pagination || pagination.dataset.toyboxMotionReady) return
     pagination.dataset.toyboxMotionReady = '1'
+    var pagePending = false
 
     if (!toyboxHistoryBound) {
       toyboxHistoryBound = true
@@ -662,7 +663,7 @@
     }
 
     function navigateToPage(href, targetPage, trigger) {
-      if (body.classList.contains('toybox-page-leaving') || targetPage === currentPage) return
+      if (pagePending || targetPage === currentPage) return
       var targetUrl
       try {
         targetUrl = new URL(href, location.href)
@@ -672,49 +673,60 @@
       if (targetUrl.origin !== location.origin) return
       targetUrl.hash = ''
 
-      if (arrivalTimer) window.clearTimeout(arrivalTimer)
+      pagePending = true
       var direction = targetPage < currentPage ? 'previous' : 'next'
-
-      body.dataset.toyboxPageDirection = direction
-      body.classList.remove('toybox-page-entering')
-      body.classList.add('toybox-page-leaving')
-      // The new page goes in as soon as the old rack has faded out, while it is still sliding, so no
-      // empty shelf shows between the two pages.
-      var leaveTime = motionTime(rackTrack(recentPosts), 'transition', 'opacity')
       var pageSelect = pagination.querySelector('#toybox-page-select')
       if (pageSelect) pageSelect.disabled = true
       pagination.setAttribute('aria-busy', 'true')
       if (recentPosts) recentPosts.setAttribute('aria-busy', 'true')
-      try {
-        sessionStorage.setItem(TOYBOX_PAGE_MOTION_KEY, direction)
-      } catch (error) {}
-
-      var previousScrollTop = window.scrollY
+      // Leave the old rack visible while the browser loads the fallback document. Restoring
+      // its picker also keeps this page usable when Back restores it from the bfcache.
+      function openFullPage() {
+        pagePending = false
+        if (pageSelect) {
+          pageSelect.selectedIndex = currentPage - 1
+          pageSelect.disabled = false
+        }
+        pagination.setAttribute('aria-busy', 'false')
+        if (recentPosts) recentPosts.setAttribute('aria-busy', 'false')
+        body.classList.remove('toybox-page-leaving')
+        try { sessionStorage.setItem(TOYBOX_PAGE_MOTION_KEY, direction) } catch (error) {}
+        location.assign(targetUrl.href)
+      }
       if (!window.fetch) {
-        window.setTimeout(function() { location.assign(targetUrl.href) }, leaveTime)
+        openFullPage()
         return
       }
-      var transitionDelay = new Promise(function(resolve) {
-        window.setTimeout(resolve, leaveTime)
-      })
-      var pageRequest = window.fetch(targetUrl.pathname + targetUrl.search, {
+
+      var importedPosts, nextTitle
+      window.fetch(targetUrl.pathname + targetUrl.search, {
         credentials: 'same-origin',
         headers: { 'X-Requested-With': 'toybox-pagination' }
       }).then(function(response) {
         if (!response.ok) throw new Error('分页加载失败：' + response.status)
         return response.text()
-      })
-
-      Promise.all([transitionDelay, pageRequest]).then(function(results) {
-        var parsed = new DOMParser().parseFromString(results[1], 'text/html')
+      }).then(function(html) {
+        var parsed = new DOMParser().parseFromString(html, 'text/html')
         var nextPosts = parsed.querySelector('#recent-posts')
         if (!nextPosts || !recentPosts || !recentPosts.isConnected) throw new Error('分页内容缺失')
+        importedPosts = document.importNode(nextPosts, true)
+        nextTitle = parsed.title
 
-        var importedPosts = document.importNode(nextPosts, true)
+        // Start fading only once the replacement is ready. Interrupting an arrival cancels
+        // its keyframes immediately, so swap straight through to the new arrival in that case.
+        var wasArriving = body.classList.contains('toybox-page-entering')
+        if (arrivalTimer) window.clearTimeout(arrivalTimer)
+        body.dataset.toyboxPageDirection = direction
+        body.classList.remove('toybox-page-entering')
+        body.classList.add('toybox-page-leaving')
+        var leaveTime = wasArriving ? 0 : motionTime(rackTrack(recentPosts), 'transition', 'opacity')
+        if (leaveTime > 0) return new Promise(function(resolve) { window.setTimeout(resolve, leaveTime) })
+      }).then(function() {
+        var previousScrollTop = window.scrollY
         if (toyboxCarouselCleanup) toyboxCarouselCleanup()
         recentPosts.replaceWith(importedPosts)
         history.pushState({ toyboxPage: targetPage }, '', targetUrl.pathname + targetUrl.search)
-        if (parsed.title) document.title = parsed.title
+        if (nextTitle) document.title = nextTitle
         window.scrollTo({ top: previousScrollTop, left: 0, behavior: 'auto' })
         enhancePixelUi()
         // The fetched cards carry server-rendered dates; convert them as the first page's were.
@@ -728,9 +740,7 @@
         window.requestAnimationFrame(function() {
           window.scrollTo({ top: previousScrollTop, left: 0, behavior: 'auto' })
         })
-      }).catch(function() {
-        location.assign(targetUrl.href)
-      })
+      }).catch(openFullPage)
     }
 
     pagination.querySelectorAll('a[data-toybox-page]').forEach(function(link) {

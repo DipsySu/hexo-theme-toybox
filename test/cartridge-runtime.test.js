@@ -127,16 +127,32 @@ test('a page arrives from the side the last one left towards and settles when it
   assert.match(css, /@keyframes rack-arrive-previous \{ from \{ opacity: 0; transform: translateX\(-16px\); \} \}/)
 })
 
-test('starting another flip cancels the previous rack arrival cleanup', () => {
-  const page = flipPage({ leaving: true })
+const fetchPage = async () => ({ ok: true, text: async () => '<main></main>' })
+const flushRequests = () => new Promise(resolve => setImmediate(resolve))
+
+test('a new rack replaces an interrupted arrival without waiting on a nonexistent fade', async () => {
+  const page = flipPage({ leaving: true, fetch: fetchPage })
   page.click()
+  assert.ok(page.classes.contains('toybox-page-entering'), 'the old arrival can finish while loading')
+  await flushRequests()
   assert.ok(page.timers[0].cancelled)
+  assert.equal(page.timers.length, 1, 'no exit timeout')
+  assert.equal(page.recentPosts.replacedWith, page.imported)
   assert.equal(page.body.dataset.toyboxPageDirection, 'next')
 })
 
-test('the next page loads as soon as the old rack has faded out, without waiting for its slide', () => {
-  const page = flipPage({ transition: '0.16s, 0.24s' })
+test('pagination keeps the old rack visible until its replacement is ready, then waits only for its fade', async () => {
+  let respond
+  let requests = 0
+  const page = flipPage({ fetch: () => { requests++; return new Promise(resolve => { respond = resolve }) } })
   page.click()
+  page.click()
+  assert.equal(requests, 1)
+  assert.equal(page.pagination.attributes['aria-busy'], 'true')
+  assert.equal(page.classes.contains('toybox-page-leaving'), false)
+  assert.equal(page.timers.length, 0)
+  respond(await fetchPage())
+  await flushRequests()
   assert.ok(page.classes.contains('toybox-page-leaving'))
   assert.equal(page.body.dataset.toyboxPageDirection, 'next')
   assert.equal(page.pagination.attributes['aria-busy'], 'true')
@@ -144,7 +160,8 @@ test('the next page loads as soon as the old rack has faded out, without waiting
   assert.equal('toyboxMotionDirection' in page.pagination.dataset, false)
   assert.equal(page.link.classList.contains('is-toybox-activating'), false)
   page.timers[0].fn()
-  assert.deepEqual(page.assigned, ['https://example.test/page/3/'])
+  await flushRequests()
+  assert.equal(page.recentPosts.replacedWith, page.imported)
   // Whatever order a skin lists them in; `all` or a rack without its own fade waits for every transition.
   for (const [property, transition, delay] of [
     ['transform, opacity', '0.24s, 0.16s', 160],
@@ -153,20 +170,34 @@ test('the next page loads as soon as the old rack has faded out, without waiting
     ['transform, box-shadow', '0.16s, 0.24s', 240],
     ['opacity, transform', '0.01ms, 0.01ms', 0.01]
   ]) {
-    const other = flipPage({ property, transition })
+    const other = flipPage({ property, transition, fetch: fetchPage })
     other.click()
+    await flushRequests()
     assert.deepEqual(other.timers.map(timer => timer.delay), [delay], property + ' / ' + transition)
   }
   const css = read('source/css/home-toybox.css')
   assert.match(css, /\.toybox-page-leaving \.toybox-card-track \{ opacity: 0; transform: translateX\(-16px\); transition: opacity var\(--motion-fast\) var\(--ease-in\), transform var\(--motion-base\) var\(--ease-in\);/)
 })
 
+test('failed or unavailable AJAX navigates with the current rack visible and its controls unlocked', async () => {
+  for (const fetch of [undefined, async () => { throw new Error('offline') }, async () => ({ ok: false })]) {
+    const page = flipPage({ fetch })
+    page.click()
+    await flushRequests()
+    assert.deepEqual(page.assigned, ['https://example.test/page/3/'])
+    assert.equal(page.classes.contains('toybox-page-leaving'), false)
+    assert.equal(page.pagination.attributes['aria-busy'], 'false')
+    assert.equal(page.timers.length, 0)
+  }
+})
+
 test('AJAX pagination converts the new cards\' relative dates once they are in', async () => {
   for (const homepage of [true, false]) {
-    const page = flipPage({ homepage, fetch: () => Promise.resolve({ ok: true, text: () => Promise.resolve('<main></main>') }) })
+    const page = flipPage({ homepage, fetch: fetchPage })
     page.click()
+    await flushRequests()
     page.timers[0].fn()
-    await new Promise(resolve => setImmediate(resolve))
+    await flushRequests()
     assert.equal(page.recentPosts.replacedWith, page.imported)
     assert.deepEqual(page.dated, homepage ? [page.imported] : [])
     assert.deepEqual(page.assigned, [])
