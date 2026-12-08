@@ -34,6 +34,13 @@ html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) { scroll-padd
 /* The skip targets' own 128px (common.styl) is for engines without :has(): here it would add to the padding. */
 html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) #content-inner { scroll-margin-top: 0; }
 html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) #error-wrap { scroll-margin-top: 0; }
+/* Articles get no root padding: it would add to their headings' own scroll-margin-top, which the contents jumps read.
+   Everything else in the article, its header and its footer carries the reader offset instead, so keyboard focus stops
+   below the pinned nav and the sticky reading toolbar, or 16px down where they scroll away. The toolbar and the
+   contents are outside these boxes: they stay in view, and a margin would pull the page whenever they took focus. */
+body.toybox-post #post-info *, body.toybox-post #article-container *, body.toybox-post .toybox-article-footer * { scroll-margin-top: var(--reader-top); }
+/* Reading mode hides the nav, the toolbar and the article footer. */
+body.toybox-post.read-mode #post-info *, body.toybox-post.read-mode #article-container * { scroll-margin-top: 16px; }
 body.toybox-theme #page-header #blog-info { flex: 1 1 auto; min-width: 0; overflow: hidden; }
 body.toybox-theme .site-brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
 body.toybox-theme #nav #blog-info .site-icon { flex: 0 0 62px; width: 62px; height: 68px; object-fit: contain; image-rendering: pixelated; }
