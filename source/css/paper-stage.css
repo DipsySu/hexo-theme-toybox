@@ -237,7 +237,7 @@ body.toybox-paper #local-search .search-dialog,
      cartridge print reset there: the values mirror body.toybox-paper (the two soft tones, cartridge-tokens.css). */
   [data-theme='dark'] body.toybox-paper {
     --color-desk: #eef3f0; --color-surface: #fffefa; --color-surface-soft: #f1f4ee; --color-surface-muted: #e5ebe4;
-    --color-ink: #263b3c; --color-muted: #5f7372; --color-border: #c6d2cb; --color-border-strong: #7a9290;
+    --color-ink: #263b3c; --color-muted: #5a6d6c; --color-border: #c6d2cb; --color-border-strong: #7a9290;
     --accent-primary: #e84e45; --accent-secondary: #1497b4; --accent-success: #63ac54;
     --paper-edge: #fffefa; --paper-outline: #3a5555; --paper-stack: #becdc5; --paper-shadow: #244b4230; --paper-sky: #c9ecf7;
     --toy-aqua-soft: #e5f5f9; --toy-yellow-soft: #fff3d4;
