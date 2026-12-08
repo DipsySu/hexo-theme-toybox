@@ -348,7 +348,7 @@
     }
   }
 
-  // The toggle's name stays its visible label; aria-pressed carries the state.
+  // No aria-label: the visible label names the toggle and aria-pressed carries its state.
   function syncGamepadKeysBtn() {
     var b = document.getElementById('toybox-gamepad-keys-btn')
     if (!b) return
