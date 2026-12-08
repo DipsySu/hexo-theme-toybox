@@ -471,6 +471,9 @@ class LocalSearch {
     inputTimer = setTimeout(inputEventFunction, 120)
   }
   // Pinyin and other IMEs fire input for every intermediate state: search the committed text.
+  // Android predictive keyboards compose Latin words the same way, so there results follow
+  // each committed word (space, Enter, a suggestion) rather than each letter. That is the
+  // trade-off: searching mid-composition after a pause would flash pinyin matches again.
   input.addEventListener('input', event => {
     if (!event.isComposing) scheduleSearch()
   })

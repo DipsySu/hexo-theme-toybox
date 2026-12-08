@@ -67,6 +67,7 @@
     }
 
     // Pinyin and other IMEs fire input for every intermediate state: filter the committed text.
+    // Android predictive keyboards compose Latin words too, so there it follows each word.
     input.addEventListener('input', function (event) {
       if (!event.isComposing) filter(true)
     })
