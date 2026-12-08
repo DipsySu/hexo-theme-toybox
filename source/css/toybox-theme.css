@@ -11,8 +11,15 @@ body.toybox-theme button:disabled { opacity: .4; cursor: default; }
 body.toybox-theme #body-wrap { min-height: 100svh; position: relative; z-index: 1; }
 body.toybox-theme #page-header { min-height: 128px; background: var(--color-surface); background-image: none !important; margin: 0; border-bottom: 1px solid var(--color-border); }
 body.toybox-theme #page-header #nav { position: relative; top: 0; left: 0; display: flex; gap: 24px; justify-content: space-between; width: 100%; height: 128px; padding: 0 max(40px, calc((100% - 1440px) / 2)); background: var(--color-surface); transition: none; }
-body.toybox-theme #page-header.nav-fixed #nav, body.toybox-theme #page-header.fixed #nav { position: fixed; top: 0; left: 0; width: 100%; border-bottom: 1px solid var(--color-border); }
-body.toybox-theme #page-header.nav-fixed, body.toybox-theme #page-header.fixed { padding-top: 128px; }
+/* nav.fixed pins the bar from the first frame; without it the bar stays in the flow. nav-fixed
+   (main.js, after 56px of scroll) is only a style hook: it shows the pinned bar's rule. */
+body.toybox-theme #page-header.fixed #nav { position: fixed; top: 0; left: 0; width: 100%; border-bottom: 1px solid var(--color-border); transition: border-color var(--motion-fast) var(--ease-out); }
+body.toybox-theme:not(.toybox-post) #page-header.fixed:not(.nav-fixed) #nav { border-bottom-color: transparent; }
+body.toybox-theme #page-header.fixed { padding-top: 128px; }
+/* Back to top hands focus to the header (main.js): a starting point for Tab, not a control, so no ring. */
+body.toybox-theme #page-header[tabindex='-1']:focus { outline: none; }
+/* Fragment jumps and focus scrolling stop below the pinned bar (article headings carry their own scroll-margin-top). */
+html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) { scroll-padding-top: 144px; }
 body.toybox-theme #page-header #blog-info { flex: 1 1 auto; min-width: 0; overflow: hidden; }
 body.toybox-theme .site-brand { display: flex; align-items: center; gap: 16px; min-width: 0; }
 body.toybox-theme #nav #blog-info .site-icon { flex: 0 0 62px; width: 62px; height: 68px; object-fit: contain; image-rendering: pixelated; }
@@ -34,7 +41,11 @@ body.toybox-theme #nav-utilities .site-page:active { transform: translateY(2px);
 body.toybox-theme #nav-utilities .site-page::after { content: none; }
 body.toybox-theme #nav-utilities .site-page span { display: none; }
 body.toybox-theme #nav #toggle-menu { display: none; }
-body.toybox-theme #toggle-menu a { display: grid; place-items: center; width: 44px; height: 44px; color: var(--color-ink); font-size: 20px; }
+body.toybox-theme #toggle-menu button { display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--color-ink); font-size: 20px; }
+@media (hover: hover) { body.toybox-theme #toggle-menu button:hover { color: var(--accent-primary); } }
+/* The drawer and the mobile contents open by switching visibility. Their links must not transition it under the
+   global `a { transition: all .2s }`, or they stay hidden, and refuse focus, for the first frames after opening. */
+body.toybox-theme :is(#sidebar-menus, #card-toc) a { transition-property: color, background-color, border-color, opacity, transform; }
 
 /* Secondary pages use the same title rhythm, without an extra decorative frame. */
 body.toybox-theme #page-header #page-site-info { position: relative; width: calc(100% - 80px); max-width: 1120px; padding: 36px 0 32px; margin: 0 auto; text-align: left; }
@@ -68,6 +79,8 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 .toybox-collection-view .toybox-collection-nav-link.is-active { color: var(--accent-primary); border-bottom-color: var(--accent-primary); }
 .toybox-collection-view .toybox-ledger { display: grid; grid-template-columns: 192px minmax(0, 1fr); gap: 32px; align-items: start; }
 .toybox-collection-view .toybox-collection-rail { position: sticky; top: 152px; min-width: 0; max-height: calc(100svh - 176px); overflow-y: auto; }
+/* Without the pinned bar (nav.fixed: false) the header scrolls away, so the rail sticks near the top instead. */
+.toybox-collection-view :where(#page-header:not(.fixed) ~ #content-inner) .toybox-collection-rail { top: 24px; max-height: calc(100svh - 48px); }
 .toybox-collection-view .toybox-rail-back { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 8px; color: var(--color-muted); font-size: 13px; }
 .toybox-collection-view .toybox-rail-list { margin: 0; padding: 0; list-style: none; border-left: 1px solid var(--color-border); }
 .toybox-collection-view .toybox-rail-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-left: -1px; padding: 8px 10px 8px calc(14px + var(--rail-depth, 0) * 14px); border-left: 3px solid transparent; color: var(--color-ink); font-size: 14px; transition: background-color 150ms, color 150ms; }
@@ -189,10 +202,10 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 .toybox-empty-slot__label { display: none; }
 
 /* The article cover is the same artwork as its cartridge, not a new random icon. */
-body.toybox-post { background: var(--color-surface); overflow-anchor: none; --reader-nav-height: 88px; --reader-top: 164px; }
+body.toybox-post { background: var(--color-surface); --reader-nav-height: 88px; --reader-top: 164px; }
 body.toybox-post #page-header #nav { position: fixed; height: var(--reader-nav-height); border-bottom: 1px solid var(--color-border); }
 body.toybox-post #page-header { min-height: var(--reader-nav-height); padding-top: var(--reader-nav-height); }
-body.toybox-post #page-header.nav-fixed, body.toybox-post #page-header.fixed { padding-top: var(--reader-nav-height); }
+body.toybox-post #page-header.fixed { padding-top: var(--reader-nav-height); }
 body.toybox-post #nav #blog-info .site-icon { flex-basis: 44px; width: 44px; height: 48px; }
 body.toybox-post #nav .site-name { font-size: 26px; }
 body.toybox-post #nav .menus_item > .site-page { height: 60px; }
@@ -249,7 +262,7 @@ body.toybox-post #article-container .highlight-tools { min-height: 44px; height:
 body.toybox-post #article-container .highlight-tools button { width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; font-size: 14px; }
 body.toybox-post #article-container .highlight-tools .expand { left: 0; }
 body.toybox-post #article-container .highlight-tools .copy-button { right: 0; }
-body.toybox-post #article-container .highlight-tools .copy-notice { right: 48px; }
+body.toybox-post #article-container .highlight-tools .copy-notice { right: 48px; pointer-events: none; transition: opacity var(--motion-fast) var(--ease-out); }
 body.toybox-post #article-container .highlight-tools .expand + .code-lang { left: 44px; }
 body.toybox-post #article-container .highlight { --hl-color: var(--color-ink); --hl-bg: var(--color-surface-soft); --hlnumber-bg: var(--color-surface-soft); --hlnumber-color: var(--color-muted); --reader-code-keyword: #a32954; --reader-code-string: #256640; --reader-code-number: #825910; background: var(--hl-bg); color: var(--hl-color); }
 body.toybox-post #article-container .highlight :is(.comment,.quote,.token.comment) { color: var(--color-muted); }
@@ -266,6 +279,9 @@ body.toybox-post #article-container .table-wrap table td, body.toybox-post #arti
 .pixel-media-frame { margin: 24px 0; max-width: 100%; overflow: hidden; }
 body.toybox-theme #article-container .pixel-media-frame img { height: auto; margin: 0 auto; }
 body.toybox-theme #article-container .pixel-media-frame iframe { width: 100%; aspect-ratio: 16/9; }
+/* A click held while Fancybox downloads (utils.js) shows at once that it was taken. */
+body.toybox-theme #article-container a.is-loading { cursor: progress; }
+body.toybox-theme #article-container a.is-loading img { opacity: .6; transition: opacity var(--motion-fast) var(--ease-out); }
 .toybox-article-footer { margin-left: 268px; padding-top: 16px; }
 .pixel-manual-body.is-single-page + .toybox-article-footer, html.hide-aside .toybox-article-footer { max-width: var(--reading-max); margin: 0 auto; }
 body.toybox-post #post .post-copyright { padding: 20px; margin: 40px 0 20px; background: var(--color-surface-soft); border-left: 3px solid var(--color-border-strong); font-size: 13px; }
@@ -343,7 +359,8 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
 @media (max-width: 900px) {
   body.toybox-theme #page-header #nav { height: 88px; gap: 16px; }
   body.toybox-theme #page-header { min-height: 88px; }
-  body.toybox-theme #page-header.nav-fixed, body.toybox-theme #page-header.fixed { padding-top: 88px; }
+  body.toybox-theme #page-header.fixed { padding-top: 88px; }
+  html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) { scroll-padding-top: 104px; }
   body.toybox-theme #nav .menus_items { display: none; }
   body.toybox-theme #nav #toggle-menu { display: block; }
   body.toybox-theme #nav #blog-info .site-icon { width: 48px; height: 52px; flex-basis: 48px; }
@@ -387,5 +404,50 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
   body.toybox-theme #local-search .search-dialog { padding: 16px; }
   body.toybox-theme #rightside { right: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { body.toybox-theme *, body.toybox-theme *::before, body.toybox-theme *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
-@media print { #nav, #rightside, .pixel-manual-index, .toybox-reader-toolbar, #pixel-particles-canvas { display: none !important; } body.toybox-theme #content-inner { width: 100%; } .pixel-manual-body { display: block; } .toybox-article-footer { margin-left: 0; } }
+/* Short viewports (landscape phones, 400% zoom): the pinned bar and the sticky reading toolbar would cover
+   up to 87% of the height, so both scroll away with the page and the sticky panels move up. */
+@media (max-height: 500px) {
+  body.toybox-theme #page-header.fixed #nav, body.toybox-post #page-header #nav { position: absolute; }
+  html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) { scroll-padding-top: auto; }
+  body.toybox-post { --reader-top: 16px; }
+  .toybox-reader-toolbar { position: static; }
+  body.toybox-post #article-container :is(h1,h2,h3,h4,h5,h6) { scroll-margin-top: 24px; }
+}
+@media (min-width: 901px) and (max-height: 500px) {
+  body.toybox-post #card-toc.pixel-manual-index { max-height: calc(100svh - 32px); }
+  body.toybox-post #card-toc .toc-content { max-height: calc(100svh - 84px); }
+  .toybox-collection-view .toybox-collection-rail { top: 16px; max-height: calc(100svh - 32px); }
+}
+@media (max-width: 900px) and (max-height: 500px) {
+  body.toybox-post #card-toc.pixel-manual-index { top: 8px; max-height: calc(100svh - 16px); }
+  body.toybox-post #card-toc .toc-content { max-height: calc(100svh - 100px); }
+  /* The static toolbar takes its contents button away with it: the rightside one stands in once the page scrolls. */
+  body.toybox-post #rightside #mobile-toc-button { display: grid !important; }
+}
+/* Reduced motion: everything settles at once. Infinite animations run a single near-instant cycle and end on
+   their resting frame instead of freezing mid-turn (an upside-down avatar), and no delay holds a change back. */
+@media (prefers-reduced-motion: reduce) { body.toybox-theme *, body.toybox-theme *::before, body.toybox-theme *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; } }
+/* Print and PDF: the article and its copyright notice on white paper, without the page furniture.
+   main.js switches lazy images to eager loading on beforeprint. */
+@media print {
+  #nav, #rightside, #sidebar, #footer, #local-search, #toybox-preferences-panel, #pixel-particles-canvas, .pixel-sprite-test-panel, .pixel-manual-index, .toybox-reader-toolbar, .toybox-post-back, .exit-readmode, .tag_share .social-share, #pagination, .relatedPosts { display: none !important; }
+  body.toybox-theme #page-header { min-height: 0 !important; padding-top: 0 !important; }
+  body.toybox-theme #content-inner { width: 100%; }
+  .pixel-manual-body { display: block; }
+  .toybox-article-footer { margin-left: 0; }
+  /* The dark palette would print light text on white paper: print it with the light values (they mirror cartridge-tokens.css). */
+  [data-theme='dark'] body.toybox-theme { --color-desk: #f4f7fa; --color-surface: #ffffff; --color-surface-soft: #edf2f6; --color-surface-muted: #e5ebf0; --color-ink: #202633; --color-muted: #697586; --color-border: #d9e0e7; --color-border-strong: #aab7c4; --accent-primary: #ef4b43; --accent-primary-depth: #b93130; --accent-secondary: #16a6c8; --accent-secondary-depth: #08768f; --accent-warning: #ffc643; --accent-success: #51bd71; --toy-aqua-soft: #e5f5f9; --toy-yellow-soft: #fff3d4; --shadow-control: 0 2px 0 #c9d2db, inset 0 1px 0 #fff; --shadow-card: 0 3px 0 #d9dfe4, 0 10px 24px #293b5114; --shadow-panel: 0 16px 48px #20344824; }
+  [data-theme='dark'] body.toybox-post #article-container .highlight { --reader-code-keyword: #a32954; --reader-code-string: #256640; --reader-code-number: #825910; }
+  [data-theme='dark'] body.toybox-post #article-container a, [data-theme='dark'] body.toybox-post #body-wrap #post-info #post-meta a { color: var(--accent-secondary-depth); }
+  /* Code wraps at the page edge instead of being cut off; line numbers and the code toolbar stay on screen. */
+  body.toybox-theme #article-container :is(figure.highlight, figure.highlight > table, pre) { overflow: visible !important; }
+  body.toybox-theme #article-container figure.highlight > :is(table, pre) { display: block !important; height: auto !important; }
+  body.toybox-theme #article-container :is(pre, pre code) { white-space: pre-wrap !important; overflow-wrap: anywhere !important; }
+  body.toybox-theme #article-container :is(.highlight-tools, .code-expand-btn, figure.highlight .gutter, .line-numbers-rows) { display: none !important; }
+  body.toybox-theme #article-container pre.line-numbers { padding-left: 20px !important; }
+  /* Headings stay with what follows; only short blocks refuse to split (a long code block must be allowed to). */
+  body.toybox-theme #article-container :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; page-break-after: avoid; }
+  body.toybox-theme #article-container :is(img, tr, .pixel-media-frame), body.toybox-theme #post .post-copyright { break-inside: avoid; page-break-inside: avoid; }
+  /* Highlight.js puts a whole code block in one table row, so that row splits like the block. */
+  body.toybox-theme #article-container figure.highlight tr { break-inside: auto; page-break-inside: auto; }
+}

@@ -25,5 +25,5 @@ nav#nav
             span(data-toybox-i18n="rightside.settings") 设置
 
     #toggle-menu
-      a.site-page(href="javascript:void(0);")
-        i.fas.fa-bars.fa-fw
+      button(type='button' aria-label=toybox_text('nav.menu') title=toybox_text('nav.menu') aria-controls='sidebar-menus' aria-expanded='false' data-toybox-i18n-aria='nav.menu' data-toybox-i18n-title='nav.menu')
+        i.fas.fa-bars.fa-fw(aria-hidden='true')

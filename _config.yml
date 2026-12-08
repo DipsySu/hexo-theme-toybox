@@ -4,7 +4,8 @@
 nav:
   logo: /img/avatar-pixel.png
   display_title: true
-  fixed: false
+  # Pin the bar from the first frame (article pages always pin it); false keeps it in the page flow.
+  fixed: true
 
 # Icons are pixel masks from source/css/pixel-icons.css (Font Awesome is not
 # loaded); fa-* names without a mask there render as an empty slot.

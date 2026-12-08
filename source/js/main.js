@@ -11,28 +11,33 @@ document.addEventListener('DOMContentLoaded', function () {
     $nav.classList.toggle('hide-menu', window.innerWidth <= 768 || headerContentWidth > $nav.offsetWidth - 120)
   }
 
-  // sidebar menus
+  // Mobile drawer: the state lives in classes (sidebar.styl animates them). The
+  // hamburger is a disclosure button; focus moves into the drawer on open and
+  // back to the button when the drawer closes around it.
+  const $toggleMenu = document.querySelector('#toggle-menu button')
   const sidebarFn = {
     open: () => {
       const $body = document.body
-      const $mask = document.getElementById('menu-mask')
       const scrollbar = window.innerWidth - $body.clientWidth
       if (scrollbar) $body.style.paddingRight = scrollbar + 'px'
       $body.style.overflow = 'hidden'
-      $mask.style.display = 'block'
-      $mask.style.animation = 'to_show 0.5s'
+      document.getElementById('menu-mask').classList.add('is-open')
       document.getElementById('sidebar-menus').classList.add('open')
+      $toggleMenu.setAttribute('aria-expanded', 'true')
       mobileSidebarOpen = true
+      const firstLink = document.querySelector('#sidebar-menus a[href]')
+      firstLink && firstLink.focus({ preventScroll: true })
     },
-    close: () => {
+    close: (restoreFocus = false) => {
       const $body = document.body
-      const $mask = document.getElementById('menu-mask')
+      const $menus = document.getElementById('sidebar-menus')
       $body.style.overflow = ''
       $body.style.paddingRight = ''
-      $mask.addEventListener('animationend', () => { $mask.style.display = ''; $mask.style.animation = '' }, { once: true })
-      $mask.style.animation = 'to_hide 0.5s'
-      document.getElementById('sidebar-menus').classList.remove('open')
+      document.getElementById('menu-mask').classList.remove('is-open')
+      $menus.classList.remove('open')
+      $toggleMenu.setAttribute('aria-expanded', 'false')
       mobileSidebarOpen = false
+      if (restoreFocus || $menus.contains(document.activeElement)) $toggleMenu.focus({ preventScroll: true })
     }
   }
 
@@ -56,31 +61,50 @@ document.addEventListener('DOMContentLoaded', function () {
     const highlightShrinkEle = isHighlightShrink !== undefined ? `<button type="button" class="fas fa-angle-down expand ${highlightShrinkClass}" aria-label="展开或收起代码" title="展开或收起代码" data-toybox-i18n-title="post.toggleCode" data-toybox-i18n-aria="post.toggleCode" aria-expanded="${isHighlightShrink !== true}"></button>` : ''
     const highlightCopyEle = highlightCopy ? '<div class="copy-notice" role="status"></div><button type="button" class="fas fa-copy copy-button" aria-label="复制代码" title="复制代码" data-toybox-i18n-title="post.copyCode" data-toybox-i18n-aria="post.copyCode"></button>' : ''
 
-    const copy = ctx => {
-      if (document.queryCommandSupported && document.queryCommandSupported('copy')) {
-        document.execCommand('copy')
-        const prevEle = ctx.previousElementSibling
-        prevEle.textContent = GLOBAL_CONFIG.copy.success
-        prevEle.style.opacity = 1
-        setTimeout(() => { prevEle.style.opacity = 0 }, 700)
-      } else {
-        ctx.previousElementSibling.textContent = GLOBAL_CONFIG.copy.noSupport
+    // Copy feedback says "copied" only when the copy worked: the clipboard API
+    // first, execCommand as the fallback. The notice is emptied and refilled on
+    // the next frame so screen readers announce a repeat, each click restarts
+    // its timer, and the text follows the language picker.
+    const copyCode = $figure => {
+      const node = $figure.querySelector(isPrismjs ? 'pre code' : 'table .code pre')
+      if (!node) return Promise.resolve(false)
+      // copy-true (highlight.styl) renders collapsed code while it is read.
+      const whileShown = read => {
+        $figure.classList.add('copy-true')
+        try { return read() } finally { $figure.classList.remove('copy-true') }
       }
+      const execCopy = () => whileShown(() => {
+        const selection = window.getSelection()
+        const range = document.createRange()
+        range.selectNodeContents(node)
+        selection.removeAllRanges()
+        selection.addRange(range)
+        let ok = false
+        try { ok = document.execCommand('copy') } catch (error) {}
+        selection.removeAllRanges()
+        return ok
+      })
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(whileShown(() => node.innerText)).then(() => true, execCopy)
+      }
+      return Promise.resolve(execCopy())
+    }
+
+    const showCopyNotice = (notice, ok) => {
+      const settings = window.ToyboxSettings
+      const text = settings ? settings.t(ok ? 'post.copied' : 'post.copyFailed') : GLOBAL_CONFIG.copy[ok ? 'success' : 'noSupport']
+      clearTimeout(notice.toyboxTimer)
+      notice.textContent = ''
+      window.requestAnimationFrame(() => {
+        notice.textContent = text
+        notice.style.opacity = 1
+      })
+      notice.toyboxTimer = setTimeout(() => { notice.style.opacity = 0 }, ok ? 1200 : 2400)
     }
 
     // click events
-    const highlightCopyFn = (ele) => {
-      const $buttonParent = ele.parentNode
-      $buttonParent.classList.add('copy-true')
-      const selection = window.getSelection()
-      const range = document.createRange()
-      const preCodeSelector = isPrismjs ? 'pre code' : 'table .code pre'
-      range.selectNodeContents($buttonParent.querySelectorAll(`${preCodeSelector}`)[0])
-      selection.removeAllRanges()
-      selection.addRange(range)
-      copy(ele.lastChild)
-      selection.removeAllRanges()
-      $buttonParent.classList.remove('copy-true')
+    const highlightCopyFn = (ele, button) => {
+      copyCode(ele.parentNode).then(ok => showCopyNotice(button.previousElementSibling, ok))
     }
 
     const highlightShrinkFn = (ele) => {
@@ -97,14 +121,14 @@ document.addEventListener('DOMContentLoaded', function () {
     const highlightToolsFn = function (e) {
       const $target = e.target.classList
       if ($target.contains('expand')) highlightShrinkFn(this)
-      else if ($target.contains('copy-button')) highlightCopyFn(this)
+      else if ($target.contains('copy-button')) highlightCopyFn(this, e.target)
     }
 
     const expandCode = function () {
-      this.classList.toggle('expand-done')
+      this.setAttribute('aria-expanded', String(this.classList.toggle('expand-done')))
     }
 
-    function createEle (lang, item, service) {
+    function createEle (lang, item, service, isTall) {
       const fragment = document.createDocumentFragment()
 
       if (isShowTool) {
@@ -115,10 +139,16 @@ document.addEventListener('DOMContentLoaded', function () {
         fragment.appendChild(hlTools)
       }
 
-      if (highlightHeightLimit && item.offsetHeight > highlightHeightLimit + 30) {
-        const ele = document.createElement('div')
+      if (isTall) {
+        const ele = document.createElement('button')
         ele.className = 'code-expand-btn'
-        ele.innerHTML = '<i class="fas fa-angle-double-down"></i>'
+        ele.setAttribute('type', 'button')
+        ele.setAttribute('aria-expanded', 'false')
+        ele.setAttribute('aria-label', '展开完整代码')
+        ele.setAttribute('title', '展开完整代码')
+        ele.setAttribute('data-toybox-i18n-aria', 'post.expandCode')
+        ele.setAttribute('data-toybox-i18n-title', 'post.expandCode')
+        ele.innerHTML = '<i class="fas fa-angle-double-down" aria-hidden="true"></i>'
         ele.addEventListener('click', expandCode)
         fragment.appendChild(ele)
       }
@@ -130,11 +160,15 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }
 
-    $figureHighlight.forEach(item => {
+    // Writes, one read pass, writes: alternating reads and insertions forced a
+    // layout per code block. Prism blocks are measured once wrapped, as the
+    // wrapper's styles drop the bare pre's padding and border.
+    if (isPrismjs) $figureHighlight.forEach(item => btf.wrap(item, 'figure', { class: 'highlight' }))
+    const isTall = highlightHeightLimit ? Array.from($figureHighlight, item => item.offsetHeight > highlightHeightLimit + 30) : []
+    $figureHighlight.forEach((item, index) => {
       let langName = isPrismjs ? item.getAttribute('data-language') || 'Code' : item.getAttribute('class').split(' ')[1]
       if (!isPrismjs && (langName === 'plain' || langName === undefined)) langName = 'Code'
-      if (isPrismjs) btf.wrap(item, 'figure', { class: 'highlight' })
-      createEle(highlightLang ? `<div class="code-lang">${langName}</div>` : '', item, isPrismjs ? undefined : 'hl')
+      createEle(highlightLang ? `<div class="code-lang">${langName}</div>` : '', item, isPrismjs ? undefined : 'hl', isTall[index])
     })
   }
 
@@ -173,55 +207,25 @@ document.addEventListener('DOMContentLoaded', function () {
   const scrollFn = function () {
     const $rightside = document.getElementById('rightside')
     const innerHeight = window.innerHeight + 56
-    let initTop = 0
-    // whether cssText last made #rightside visible; replaces a getComputedStyle probe
-    let isRightsideShown = false
     const $header = document.getElementById('page-header')
     const isShowPercent = GLOBAL_CONFIG.percent.rightside
 
-    // 當滾動條小于 56 的時候
+    // A page too short to scroll shows its controls for good, without a scroll listener.
     if (document.body.scrollHeight <= innerHeight) {
-      $rightside.style.cssText = 'opacity: 1; transform: translateX(-58px)'
+      $rightside.classList.add('is-shown', 'is-pinned')
       return
     }
 
-    // find the scroll direction
-    const scrollDirection = currentTop => {
-      const result = currentTop > initTop // true is down & false is up
-      initTop = currentTop
-      return result
-    }
-
-    const showRightside = () => {
-      $rightside.style.cssText = 'opacity: 0.8; transform: translateX(-58px)'
-      isRightsideShown = true
-    }
-
+    // classList.toggle(name, force) leaves the DOM alone when the state is unchanged.
     const scrollTask = btf.throttle(() => {
       // read layout once, before any write in this tick
       const currentTop = window.scrollY || document.documentElement.scrollTop
       const isShort = document.body.scrollHeight <= innerHeight
       const perNum = isShowPercent && btf.getScrollPercent(currentTop, document.body)
-      const isDown = scrollDirection(currentTop)
-      if (currentTop > 56) {
-        if (isDown) {
-          if ($header.classList.contains('nav-visible')) $header.classList.remove('nav-visible')
-        } else {
-          if (!$header.classList.contains('nav-visible')) $header.classList.add('nav-visible')
-        }
-        $header.classList.add('nav-fixed')
-        if (!isRightsideShown) showRightside()
-      } else {
-        if (currentTop === 0) {
-          $header.classList.remove('nav-fixed', 'nav-visible')
-        }
-        $rightside.style.cssText = "opacity: ''; transform: ''"
-        isRightsideShown = false
-      }
-
+      // Style hook only: CSS pins the header (or leaves it in the flow) from the first frame.
+      $header.classList.toggle('nav-fixed', currentTop > 56)
+      $rightside.classList.toggle('is-shown', currentTop > 56 || isShort)
       isShowPercent && rightsideScrollPercent(perNum)
-
-      if (isShort) showRightside()
     }, 200)
 
     window.addEventListener('scroll', scrollTask)
@@ -247,17 +251,33 @@ document.addEventListener('DOMContentLoaded', function () {
       $tocPercentage = $cardTocLayout.querySelector('.toc-percentage')
       isExpand = $cardToc.classList.contains('is-expand')
 
+      // The reading toolbar's button opens the panel; on short screens, where the toolbar scrolls
+      // away, the rightside one stands in (toybox-theme.css).
+      const tocButtons = () => document.querySelectorAll('[data-reader-action="toc"], #mobile-toc-button')
+      const $mobileTocButton = document.getElementById('mobile-toc-button')
+      if ($mobileTocButton) {
+        $mobileTocButton.setAttribute('aria-controls', 'card-toc')
+        $mobileTocButton.setAttribute('aria-expanded', 'false')
+      }
+
+      // body.toybox-toc-open moves #rightside out of the panel's corner (rightside.styl).
       window.mobileToc = {
         open: (trigger) => {
           $cardTocLayout.classList.add('is-open')
+          document.body.classList.add('toybox-toc-open')
           window.mobileToc.trigger = trigger
-          document.querySelectorAll('[data-reader-action="toc"]').forEach(button => button.setAttribute('aria-expanded', 'true'))
-          const firstLink = $cardToc.querySelector('.toc-link')
-          firstLink && firstLink.focus({ preventScroll: true })
+          tocButtons().forEach(button => button.setAttribute('aria-expanded', 'true'))
+          // Open on the current section: the box is not followed while the panel is closed.
+          const link = $cardToc.querySelector('.toc-link.active') || $cardToc.querySelector('.toc-link')
+          if (link) {
+            autoScrollToc(link, 'auto')
+            link.focus({ preventScroll: true })
+          }
         },
         close: (restoreFocus = false) => {
           $cardTocLayout.classList.remove('is-open')
-          document.querySelectorAll('[data-reader-action="toc"]').forEach(button => button.setAttribute('aria-expanded', 'false'))
+          document.body.classList.remove('toybox-toc-open')
+          tocButtons().forEach(button => button.setAttribute('aria-expanded', 'false'))
           if (restoreFocus && window.mobileToc.trigger) window.mobileToc.trigger.focus({ preventScroll: true })
         }
       }
@@ -270,7 +290,7 @@ document.addEventListener('DOMContentLoaded', function () {
         if (!heading) return
         e.preventDefault()
         const offset = parseFloat(window.getComputedStyle(heading).scrollMarginTop) || 80
-        window.scrollTo({ top: Math.max(0, btf.getEleTop(heading) - offset), behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+        window.scrollTo({ top: Math.max(0, btf.getEleTop(heading) - offset), behavior: btf.scrollBehavior() })
         if (window.innerWidth <= 900) {
           window.mobileToc.close()
           heading.setAttribute('tabindex', '-1')
@@ -278,15 +298,21 @@ document.addEventListener('DOMContentLoaded', function () {
         }
       })
 
-      autoScrollToc = item => {
-        const activePosition = item.getBoundingClientRect().top
-        const sidebarScrollTop = $cardToc.scrollTop
-        if (activePosition > (document.documentElement.clientHeight - 100)) {
-          $cardToc.scrollTop = sidebarScrollTop + 150
+      // Centre the active entry when it is outside the contents box (null: back to the top).
+      // Measured against the box, not the viewport; scrollIntoView would move the page too.
+      autoScrollToc = (item, behavior = btf.scrollBehavior()) => {
+        if (window.innerWidth <= 900 && !$cardTocLayout.classList.contains('is-open')) return
+        let top = 0
+        if (item) {
+          const box = $cardToc.getBoundingClientRect()
+          const rect = item.getBoundingClientRect()
+          if (rect.top >= box.top && rect.bottom <= box.bottom) return
+          top = $cardToc.scrollTop + rect.top - box.top - ($cardToc.clientHeight - rect.height) / 2
         }
-        if (activePosition < 100) {
-          $cardToc.scrollTop = sidebarScrollTop - 150
-        }
+        top = Math.max(0, top)
+        // Element.scrollTo is missing from pre-2017 engines (old in-app browsers).
+        if ($cardToc.scrollTo) $cardToc.scrollTo({ top, behavior })
+        else $cardToc.scrollTop = top
       }
     }
 
@@ -315,6 +341,7 @@ document.addEventListener('DOMContentLoaded', function () {
         $cardToc.querySelectorAll('.active').forEach(i => { i.classList.remove('active') })
 
         if (currentId === '') {
+          autoScrollToc(null)
           return
         }
 
@@ -350,21 +377,26 @@ document.addEventListener('DOMContentLoaded', function () {
   /**
    * Rightside
    */
+  // Keeps the paragraph being read in place across a layout switch. Browser scroll
+  // anchoring is paused meanwhile so the two corrections do not add up.
+  const preservePosition = change => {
+    const article = document.getElementById('article-container')
+    const blocks = article ? Array.from(article.querySelectorAll('p, h1, h2, h3, h4, h5, h6, pre, img')) : []
+    const anchor = blocks.find(node => {
+      const rect = node.getBoundingClientRect()
+      return rect.top >= 180 && rect.top < window.innerHeight
+    }) || blocks.find(node => node.getBoundingClientRect().bottom > 180)
+    const top = anchor && anchor.getBoundingClientRect().top
+    document.body.style.overflowAnchor = 'none'
+    change()
+    if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - top)
+    window.requestAnimationFrame(() => { document.body.style.overflowAnchor = '' })
+  }
+
   const rightSideFn = {
     switchReadMode: (trigger) => { // read-mode
       const $body = document.body
       if ($body.classList.contains('read-mode')) return
-      const preservePosition = change => {
-        const article = document.getElementById('article-container')
-        const blocks = article ? Array.from(article.querySelectorAll('p, h1, h2, h3, h4, h5, h6, pre, img')) : []
-        const anchor = blocks.find(node => {
-          const rect = node.getBoundingClientRect()
-          return rect.top >= 180 && rect.top < window.innerHeight
-        }) || blocks.find(node => node.getBoundingClientRect().bottom > 180)
-        const top = anchor && anchor.getBoundingClientRect().top
-        change()
-        if (anchor) window.scrollBy(0, anchor.getBoundingClientRect().top - top)
-      }
       window.mobileToc && window.mobileToc.close()
       preservePosition(() => $body.classList.add('read-mode'))
       const newEle = document.createElement('button')
@@ -388,11 +420,19 @@ document.addEventListener('DOMContentLoaded', function () {
     },
     scrollToTop: () => { // Back to top
       btf.scrollToDest(0, 500)
+      // The controls hide at the top, which would drop keyboard focus to <body>:
+      // it moves up with the page, so the next Tab starts from the header.
+      const $header = document.getElementById('page-header')
+      const active = document.activeElement
+      if (!$header || !active || !active.closest || !active.closest('#rightside')) return
+      $header.setAttribute('tabindex', '-1')
+      $header.addEventListener('blur', () => $header.removeAttribute('tabindex'), { once: true })
+      $header.focus({ preventScroll: true })
     },
     hideAsideBtn: button => { // Hide aside
       const $htmlDom = document.documentElement.classList
       const saveStatus = $htmlDom.contains('hide-aside') ? 'show' : 'hide'
-      $htmlDom.toggle('hide-aside')
+      preservePosition(() => $htmlDom.toggle('hide-aside'))
       try { window.localStorage.setItem('toybox-aside', saveStatus) } catch (error) {}
       button && button.setAttribute('aria-pressed', String(saveStatus === 'hide'))
     },
@@ -437,6 +477,11 @@ document.addEventListener('DOMContentLoaded', function () {
 
   document.addEventListener('keydown', function (event) {
     if (event.key !== 'Escape') return
+    // The drawer covers everything else, so it closes first.
+    if (mobileSidebarOpen) {
+      sidebarFn.close(true)
+      return
+    }
     const exit = document.querySelector('.exit-readmode')
     if (exit) exit.click()
     else if (window.mobileToc && document.querySelector('#card-toc.is-open')) window.mobileToc.close(true)
@@ -451,23 +496,29 @@ document.addEventListener('DOMContentLoaded', function () {
     })
   }
 
-  const relativeDate = function (selector) {
-    selector.forEach(item => {
-      const timeVal = item.getAttribute('datetime')
-      item.textContent = btf.diffDate(timeVal)
-      item.style.display = 'inline'
-    })
-  }
+  // Printing or saving a PDF lays the whole article out at once, so lazy images
+  // that were never scrolled to would print empty: they load eagerly until
+  // printing ends.
+  let printEager = []
+  window.addEventListener('beforeprint', () => {
+    printEager = Array.from(document.querySelectorAll('img[loading="lazy"]'))
+    printEager.forEach(img => { img.setAttribute('loading', 'eager') })
+  })
+  window.addEventListener('afterprint', () => {
+    printEager.forEach(img => { img.setAttribute('loading', 'lazy') })
+    printEager = []
+  })
 
   adjustMenu(true)
   $nav.classList.add('show')
 
   if (GLOBAL_CONFIG_SITE.isPost) {
     document.querySelectorAll('.toybox-reader-toolbar button[hidden]').forEach(button => { button.hidden = false })
-    GLOBAL_CONFIG.relativeDate.post && relativeDate(document.querySelectorAll('#post-meta time'))
-  } else {
-    GLOBAL_CONFIG.relativeDate.homepage && relativeDate(document.querySelectorAll('#recent-posts time'))
   }
+  // Server-rendered dates stay visible until this runs; toybox-settings.js applies
+  // the saved language after this handler and the stamps follow it.
+  btf.relativeDate()
+  document.addEventListener('toybox:locale-change', () => { btf.relativeDate() })
 
   scrollFnToDo()
   addHighlightTool()
@@ -475,7 +526,10 @@ document.addEventListener('DOMContentLoaded', function () {
   scrollFn()
   btf.loadLightbox(document.querySelectorAll('#article-container img:not(.no-lightbox)'))
   addTableWrap()
-  document.getElementById('toggle-menu').addEventListener('click', () => { sidebarFn.open() })
+  $toggleMenu.addEventListener('click', () => {
+    if (mobileSidebarOpen) sidebarFn.close(true)
+    else sidebarFn.open()
+  })
 
   window.addEventListener('resize', () => {
     adjustMenu(false)

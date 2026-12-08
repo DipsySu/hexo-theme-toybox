@@ -73,11 +73,13 @@ if hexo-config('enter_transitions')
   canvas:not(#ribbon-canvas)
     animation: to_show 4s
 
+  // Drawer content follows the panel in a short stagger.
   #sidebar-menus
     &.open
       for i in 1 2 3 4
         > :nth-child({i})
-          animation: sidebarItem (i / 5)s
+          animation: sidebarItem var(--motion-base) var(--ease-out) both
+          animation-delay: ((i - 1) * 30)ms
 
 if hexo-config('avatar.effect') == true
   .avatar-img
@@ -115,7 +117,9 @@ if hexo-config('avatar.effect') == true
 
 @keyframes sidebarItem
   0%
-    transform: translateX(200px)
+    opacity: 0
+    transform: translateX(24px)
 
   100%
-    transform: translateX(0)
+    opacity: 1
+    transform: none

@@ -82,7 +82,8 @@ test('sidebar toggles even when browser storage is unavailable', () => {
   let pressed
   const ctx = {
     document: { documentElement: { classList: { contains: () => hidden, toggle: () => { hidden = !hidden } } } },
-    window: { localStorage: { setItem: () => { throw new Error('Storage blocked') } } }
+    window: { localStorage: { setItem: () => { throw new Error('Storage blocked') } } },
+    preservePosition: change => change()
   }
   const actions = evaluate('', ctx, '({' + section('source/js/main.js', '    hideAsideBtn: button => {', '    runMobileToc:') + '})')
   const button = { setAttribute: (_, value) => { pressed = value } }
