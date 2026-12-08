@@ -414,8 +414,17 @@ test('the sprite lab names what holds its preview still', () => {
   assert.equal(blocker({ pixelAnim: 'off' }, false), 'sprite.motionOff')
   assert.equal(blocker({ pixelAnim: 'off' }, true), 'sprite.motionOff')
   assert.equal(blocker({}, true), 'sprite.motionReduced')
-  assert.equal(blocker({ pixelAnim: 'on' }, true), '')
+  // Motion switched on still leaves the preview still under the system setting, so the note stays.
+  assert.equal(blocker({ pixelAnim: 'on' }, true), 'sprite.motionReduced')
+  assert.equal(blocker({ pixelAnim: 'on' }, false), '')
   assert.equal(blocker({}, false), '')
+
+  // That is because every rule that moves the preview applies only without system reduced motion.
+  const css = read('source/css/sprite-lab.css')
+  const moving = css.split('.pixel-sprite-test-preview.is-moving ').length - 1
+  const gated = css.match(/@media \(prefers-reduced-motion: no-preference\)[^{]*\{\n {2}\.pixel-sprite-test-preview\.is-moving /g) || []
+  assert.ok(moving > 0)
+  assert.equal(gated.length, moving)
 })
 
 function activeNav(pathname, root, links, bodyClasses) {

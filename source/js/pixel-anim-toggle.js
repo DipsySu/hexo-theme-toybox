@@ -1141,9 +1141,11 @@
   }
 
   // Why sprites are held still: the motion toggle, the system setting, or '' when they move.
+  // The preview hop is CSS that plays only without system reduced motion (sprite-lab.css), so
+  // there a stored 'on' cannot start it, though it still moves the side rails.
   function motionBlockerKey() {
     if (storedAnimationPreference() === 'off') return 'sprite.motionOff'
-    return readAnimationOff() ? 'sprite.motionReduced' : ''
+    return systemReducesMotion() ? 'sprite.motionReduced' : ''
   }
 
   function writeAnimationPreference(value) {
