@@ -86,6 +86,8 @@ toybox:
 这类代码时，把最接近的文件复制一份并改成该名字（如 `zh-TW.yml` → `zh-HK.yml`）。
 
 头像、站点图标和菜单可以通过 `avatar`、`favicon`、`nav` 与 `menu` 配置覆盖。
+导航栏默认从首帧起固定在顶部（`nav.fixed: true`）；设为 `false` 时导航留在页面
+流里，随页面滚走，文章页仍固定。
 
 主题不再加载 Font Awesome，所有图标都是 `source/css/pixel-icons.css` 中的像素蒙版。
 `menu` 里的图标仍写作 `fas fa-<名称>` / `fab fa-<名称>`，但只支持已绘制的类名：
@@ -156,7 +158,9 @@ npx hexo generate
 `asset.fontawesome` 与 `asset.typed`、`aside.display`、`aside.position` 与
 `cover.position`、`display_mode`（初始配色改由 `toybox.settings.color_mode.default`
 决定），以及首页隐藏标题区使用的 `subtitle` 与 `social`（站点副标题仍由站点
-`_config.yml` 的 `subtitle` 显示在导航中）。
+`_config.yml` 的 `subtitle` 显示在导航中）、`local_search.unescape`，以及
+`busuanzi.site_uv` 与 `busuanzi.site_pv`（没有模板显示这两个计数，主题只在文章页
+为 `busuanzi.page_pv` 加载计数脚本）。
 
 ## 功能边界
 
