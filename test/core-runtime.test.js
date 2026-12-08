@@ -372,6 +372,11 @@ test('the drawer is a named toggle that Escape closes and closed links cannot be
     assert.doesNotMatch(closed(name), /transition: all/, name)
   }
   assert.match(closed('#menu-mask'), /pointer-events: none/)
+  // The global `a { transition: all }` would also transition the inherited visibility, keeping the links
+  // hidden (and refusing focus) for the first frames after the panel opens.
+  const reset = read('source/css/toybox-theme.css').match(/:is\(#sidebar-menus, #card-toc\) a \{ transition-property: ([^;]+);/)
+  assert.ok(reset, 'drawer and contents links have their own transition list')
+  assert.doesNotMatch(reset[1], /all|visibility/)
   assert.match(read('source/css/_global/function.styl'), /animation: sidebarItem var\(--motion-base\) var\(--ease-out\) both/)
 })
 

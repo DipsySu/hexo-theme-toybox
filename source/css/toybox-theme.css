@@ -39,6 +39,9 @@ body.toybox-theme #nav-utilities .site-page span { display: none; }
 body.toybox-theme #nav #toggle-menu { display: none; }
 body.toybox-theme #toggle-menu button { display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--color-ink); font-size: 20px; }
 @media (hover: hover) { body.toybox-theme #toggle-menu button:hover { color: var(--accent-primary); } }
+/* The drawer and the mobile contents open by switching visibility. Their links must not transition it under the
+   global `a { transition: all .2s }`, or they stay hidden, and refuse focus, for the first frames after opening. */
+body.toybox-theme :is(#sidebar-menus, #card-toc) a { transition-property: color, background-color, border-color, opacity, transform; }
 
 /* Secondary pages use the same title rhythm, without an extra decorative frame. */
 body.toybox-theme #page-header #page-site-info { position: relative; width: calc(100% - 80px); max-width: 1120px; padding: 36px 0 32px; margin: 0 auto; text-align: left; }
