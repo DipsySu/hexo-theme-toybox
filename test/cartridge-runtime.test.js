@@ -2,7 +2,7 @@
 
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { CustomEvent, classList, evaluate, eventTarget, loadHexo, read, section, storage } = require('./helpers')
+const { CustomEvent, classList, compile, evaluate, eventTarget, loadHexo, read, section, settingsRuntime, storage } = require('./helpers')
 const ANIM = 'source/js/pixel-anim-toggle.js'
 // setupToyboxPageMotion with the motion timing helpers it reads CSS durations through.
 const pageMotion = context => evaluate(section(ANIM, '  // Milliseconds until el', '  // Colour and gradient thumbnails') + section(ANIM, '  function rackTrack', '  function enhanceToyboxHome'), context, 'setupToyboxPageMotion')
@@ -403,6 +403,46 @@ test('without a stored choice the motion toggle follows the system setting', () 
   other.window.emit('storage', { key: 'pixelAnim' })
   other.window.emit('storage', { key: 'toybox-locale' })
   assert.deepEqual(other.states, [false, true])
+})
+
+test('the motion and A/B toggles are named by their visible labels, which agree with aria-pressed', () => {
+  // Rendered without aria-label, so the visible label is the accessible name (WCAG 2.5.3).
+  const html = compile('layout/includes/rightside.pug')({ theme: { readmode: true, aside: { enable: true, button: true }, toybox: { settings: { enable: true } } }, showToc: false, page: {}, is_home: () => true, is_post: () => false, _p: key => key })
+  for (const id of ['pixel-anim-btn', 'toybox-gamepad-keys-btn']) {
+    const [button, contents] = html.match(new RegExp(`<button id="${id}"[^>]*>([\\s\\S]*?)</button>`)) || []
+    assert.ok(button, id)
+    assert.doesNotMatch(button, /aria-label=/, id)
+    assert.match(button, /aria-pressed="true"/, id)
+    assert.match(contents, /<span class="toybox-action-label"[^>]*>[^<]+<\/span>/, id)
+  }
+
+  // The runtime binds no name over the label in any language or state; the tooltip explains a reduced system setting.
+  const runtime = settingsRuntime()
+  const element = () => ({ dataset: {}, attributes: {}, textContent: '', classList: classList(), getAttribute (key) { return key in this.attributes ? this.attributes[key] : null }, setAttribute (key, value) { this.attributes[key] = String(value) } })
+  const label = element()
+  const motion = Object.assign(element(), { querySelector: selector => selector === '.toybox-action-label' ? label : null })
+  const sync = evaluate(section(ANIM, '  function bindToyboxText', '  // Milliseconds until el') + section(ANIM, '  function syncAnimButtonState', '  // Built on first open'), { window: { ToyboxSettings: runtime.settings } }, 'syncAnimButtonState')
+  const names = { 'zh-CN': ['动效开启', '动效已关闭'], en: ['Motion On', 'Motion Off'] }
+  for (const locale of Object.keys(names)) {
+    runtime.settings.applyLocale(locale, false)
+    for (const off of [false, true]) {
+      for (const reduced of [false, true]) {
+        sync(motion, off, reduced)
+        assert.equal(motion.getAttribute('aria-label'), null)
+        assert.equal(label.textContent, names[locale][off ? 1 : 0])
+        assert.equal(motion.getAttribute('aria-pressed'), String(!off))
+        assert.equal(motion.getAttribute('title'), runtime.settings.t('rightside.motion' + (off ? 'Off' : 'On') + (reduced ? 'Reduced' : '')))
+      }
+    }
+  }
+
+  // The A/B switch only relabels its visible text.
+  const keys = shortcuts()
+  keys.context.syncGamepadKeysBtn()
+  keys.toggle.clicks[0]()
+  assert.equal(keys.toggle.key, undefined)
+  assert.equal(keys.toggle.attributes['aria-label'], undefined)
+  assert.equal(keys.toggle.label.key, 'rightside.gamepadKeysOff')
 })
 
 test('the sprite lab names what holds its preview still', () => {

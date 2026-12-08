@@ -934,8 +934,9 @@
     window.addEventListener('resize', scheduleReadingProgress, { passive: true })
   }
 
-  // With the system reduced-motion setting on, card tilt and CSS transitions
-  // stay reduced whatever the toggle says, so the tooltip mentions it.
+  // No aria-label, as on the A/B switch: the visible label names the toggle, so the name always agrees
+  // with aria-pressed, which carries its state. With the system reduced-motion setting on, card tilt
+  // and CSS transitions stay reduced whatever the toggle says, so the tooltip mentions it.
   function syncAnimButtonState(btn, off, reduced) {
     var labelKey = off ? 'rightside.motionOff' : 'rightside.motionOn'
     var titleKey = off
@@ -944,7 +945,6 @@
     btn.classList.toggle('anim-off', off)
     btn.setAttribute('aria-pressed', String(!off))
     bindToyboxText(btn, titleKey, null, 'title')
-    bindToyboxText(btn, off ? 'rightside.enableMotion' : 'rightside.disableMotion', null, 'aria-label')
     bindToyboxText(btn.querySelector('.toybox-action-label'), labelKey)
   }
 
