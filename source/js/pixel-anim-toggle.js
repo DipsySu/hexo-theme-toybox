@@ -31,14 +31,20 @@
   }
 
   // Milliseconds until el's CSS transitions (or animations) finish, read from its computed style, so a
-  // timer waiting for them follows the motion tokens, the active skin and reduced motion.
-  function motionTime(el, kind) {
+  // timer waiting for them follows the motion tokens, the active skin and reduced motion. With `property`,
+  // only that property's transition counts, unless el does not transition it at all.
+  function motionTime(el, kind, property) {
     var style = el && window.getComputedStyle ? window.getComputedStyle(el) : null
     if (!style) return 0
     var durations = String(style[kind + 'Duration'] || '0s').split(',')
     var delays = String(style[kind + 'Delay'] || '0s').split(',')
-    return durations.reduce(function(longest, duration, index) {
-      return Math.max(longest, cssTime(duration) + cssTime(delays[index % delays.length]))
+    // The nth transition property runs for the nth duration and delay (shorter lists repeat).
+    var names = property ? String(style.transitionProperty || 'all').split(',') : []
+    var own = names.map(function(name, index) { name = name.trim(); return name === property || name === 'all' ? index : -1 })
+      .filter(function(index) { return index >= 0 })
+    var counted = own.length ? own : durations.map(function(duration, index) { return index })
+    return counted.reduce(function(longest, index) {
+      return Math.max(longest, cssTime(durations[index % durations.length]) + cssTime(delays[index % delays.length]))
     }, 0)
   }
 
@@ -557,8 +563,9 @@
       body.dataset.toyboxPageDirection = direction
       body.classList.remove('toybox-page-entering')
       body.classList.add('toybox-page-leaving')
-      // The new page goes in as soon as the old rack has finished leaving.
-      var leaveTime = motionTime(rackTrack(recentPosts), 'transition')
+      // The new page goes in as soon as the old rack has faded out, while it is still sliding, so no
+      // empty shelf shows between the two pages.
+      var leaveTime = motionTime(rackTrack(recentPosts), 'transition', 'opacity')
       var pageSelect = pagination.querySelector('#toybox-page-select')
       if (pageSelect) pageSelect.disabled = true
       pagination.setAttribute('aria-busy', 'true')

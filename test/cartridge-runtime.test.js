@@ -60,8 +60,8 @@ test('successful pagination still settles and announces arrival when session sto
   assert.equal(events[0].detail.total, 13)
 })
 
-// A home page mid-flip: `track` answers getComputedStyle with the given animation and transition.
-function flipPage({ animation = '0.24s', transition = '0.16s, 0.24s', leaving = false, fetch, homepage = true } = {}) {
+// A home page mid-flip: `track` answers getComputedStyle with the given animation and transitions.
+function flipPage({ animation = '0.24s', transition = '0.16s, 0.24s', property = 'opacity, transform', leaving = false, fetch, homepage = true } = {}) {
   const timers = []
   const assigned = []
   const dated = []
@@ -85,7 +85,7 @@ function flipPage({ animation = '0.24s', transition = '0.16s, 0.24s', leaving = 
     requestAnimationFrame () {},
     scrollTo () {},
     scrollY: 0,
-    getComputedStyle: el => el === track ? { animationDuration: animation, animationDelay: '0s', transitionDuration: transition, transitionDelay: '0s' } : {},
+    getComputedStyle: el => el === track ? { animationDuration: animation, animationDelay: '0s', transitionProperty: property, transitionDuration: transition, transitionDelay: '0s' } : {},
     GLOBAL_CONFIG: { relativeDate: { homepage } },
     btf: { relativeDate: root => dated.push(root) }
   }
@@ -126,17 +126,31 @@ test('a page arrives from the side the last one left towards and settles when it
   assert.match(css, /@keyframes rack-arrive-previous \{ from \{ opacity: 0; transform: translateX\(-16px\); \} \}/)
 })
 
-test('leaving waits exactly as long as the rack transition before the next page loads', () => {
+test('the next page loads as soon as the old rack has faded out, without waiting for its slide', () => {
   const page = flipPage({ transition: '0.16s, 0.24s' })
   page.click()
   assert.ok(page.classes.contains('toybox-page-leaving'))
   assert.equal(page.body.dataset.toyboxPageDirection, 'next')
   assert.equal(page.pagination.attributes['aria-busy'], 'true')
-  assert.deepEqual(page.timers.map(timer => timer.delay), [240])
+  assert.deepEqual(page.timers.map(timer => timer.delay), [160])
   assert.equal('toyboxMotionDirection' in page.pagination.dataset, false)
   assert.equal(page.link.classList.contains('is-toybox-activating'), false)
   page.timers[0].fn()
   assert.deepEqual(page.assigned, ['https://example.test/page/3/'])
+  // Whatever order a skin lists them in; `all` or a rack without its own fade waits for every transition.
+  for (const [property, transition, delay] of [
+    ['transform, opacity', '0.24s, 0.16s', 160],
+    ['opacity, transform', '320ms', 320],
+    ['transform, all', '0.16s, 0.24s', 240],
+    ['transform, box-shadow', '0.16s, 0.24s', 240],
+    ['opacity, transform', '0.01ms, 0.01ms', 0.01]
+  ]) {
+    const other = flipPage({ property, transition })
+    other.click()
+    assert.deepEqual(other.timers.map(timer => timer.delay), [delay], property + ' / ' + transition)
+  }
+  const css = read('source/css/home-toybox.css')
+  assert.match(css, /\.toybox-page-leaving \.toybox-card-track \{ opacity: 0; transform: translateX\(-16px\); transition: opacity var\(--motion-fast\) var\(--ease-in\), transform var\(--motion-base\) var\(--ease-in\);/)
 })
 
 test('AJAX pagination converts the new cards\' relative dates once they are in', async () => {
