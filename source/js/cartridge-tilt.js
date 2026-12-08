@@ -38,6 +38,10 @@
     return target && target.closest && target.closest('.toybox-card-track > .recent-post-item')
   }
 
+  function inside(x, y) {
+    return !!bounds && x >= bounds.left && x < bounds.left + bounds.width && y >= bounds.top && y < bounds.top + bounds.height
+  }
+
   function render() {
     frame = 0
     if (!active || !active.isConnected || !allowed()) { reset(true); return }
@@ -51,7 +55,9 @@
 
   function move(event) {
     if (event.pointerType !== 'mouse' || !allowed()) { reset(true); return }
-    var card = cardFor(event.target)
+    // Over its resting footprint the active card keeps the pointer, even where its tilted edge has turned
+    // away from under it.
+    var card = active && inside(event.clientX, event.clientY) ? active : cardFor(event.target)
     if (!card) { reset(); return }
     if (card !== active) {
       reset()
@@ -70,7 +76,9 @@
   }
 
   function leave(event) {
-    if (active && !active.contains(event.relatedTarget)) reset()
+    if (!active || active.contains(event.relatedTarget)) return
+    if (event.relatedTarget && inside(event.clientX, event.clientY)) return
+    reset()
   }
 
   function syncMotion() { reset(true) }

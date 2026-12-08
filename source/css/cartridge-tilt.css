@@ -11,7 +11,7 @@
     --cartridge-edge: #ffffffa6;
     --cartridge-cast: #1d2c3c3d;
     z-index: 3;
-    transform: perspective(1000px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(-5px);
+    transform: perspective(1000px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(-2px);
     transition-duration: var(--motion-press), var(--motion-slow), var(--motion-slow), var(--motion-slow), var(--motion-fast);
     will-change: transform;
   }

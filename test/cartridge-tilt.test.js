@@ -76,6 +76,34 @@ test('moving between children keeps tilt; leaving cancels queued work and return
   assert.equal(card.styles.size, 0)
 })
 
+test('the active card keeps the pointer over its resting footprint while its tilted edge slips away', () => {
+  const env = setup()
+  const card = cartridge()
+  const track = { closest: () => null }
+  env.move(card, 225, 520)
+  env.tick()
+  // The tilt turned the hovered corner away, leaving the pointer over the track but inside the card's footprint.
+  env.document.emit('pointerout', { relatedTarget: track, clientX: 225, clientY: 520 })
+  env.document.emit('pointermove', { target: track, clientX: 226, clientY: 521, pointerType: 'mouse' })
+  env.tick()
+  assert.equal(card.classList.contains('is-tilting'), true)
+  assert.equal(card.styles.get('--foil-x'), '98.00%')
+  env.document.emit('pointermove', { target: track, clientX: 240, clientY: 521, pointerType: 'mouse' })
+  assert.equal(card.classList.contains('is-tilting'), false)
+  assert.match(read('source/css/cartridge-tilt.css'), /\.is-tilting \{[^}]*translateY\(-2px\);/)
+})
+
+test('leaving the footprint or the window resets the tilt', () => {
+  const env = setup()
+  const card = cartridge()
+  env.move(card)
+  env.document.emit('pointerout', { relatedTarget: { closest: () => null }, clientX: 10, clientY: 330 })
+  assert.equal(card.classList.contains('is-tilting'), false)
+  env.move(card)
+  env.document.emit('pointerout', { relatedTarget: null, clientX: 130, clientY: 330 })
+  assert.equal(card.classList.contains('is-tilting'), false)
+})
+
 test('touch, reduced motion, coarse pointers, and disabled animation remain still', () => {
   for (const option of [{ reduced: true }, { fine: false }, { off: true }, { touch: true }]) {
     const env = setup(option)
