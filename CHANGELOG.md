@@ -49,8 +49,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   `toybox.settings.locale.default` is unset; an unknown saved language falls
   back to it too.
 - Motion uses shared duration and easing tokens, transitions name their
-  properties, fades pause during color mode switches, and the search, contents
-  and settings overlays animate both ways.
+  properties, fades pause during color mode switches, the search and contents
+  overlays animate in and out, and the settings panel grows out of the gear and
+  closes instantly.
 - Sprites repaint only when they move to a new pixel and draw at whole-pixel
   scales; the paper meadow is WebP with a smaller JPEG fallback.
 - Theme scripts are minified when the site has terser installed.
