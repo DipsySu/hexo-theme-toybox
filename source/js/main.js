@@ -169,13 +169,14 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }
 
-    // Every height is read before the first insertion: alternating reads and
-    // writes forced a layout per code block.
+    // Writes, one read pass, writes: alternating reads and insertions forced a
+    // layout per code block. Prism blocks are measured once wrapped, as the
+    // wrapper's styles drop the bare pre's padding and border.
+    if (isPrismjs) $figureHighlight.forEach(item => btf.wrap(item, 'figure', { class: 'highlight' }))
     const isTall = highlightHeightLimit ? Array.from($figureHighlight, item => item.offsetHeight > highlightHeightLimit + 30) : []
     $figureHighlight.forEach((item, index) => {
       let langName = isPrismjs ? item.getAttribute('data-language') || 'Code' : item.getAttribute('class').split(' ')[1]
       if (!isPrismjs && (langName === 'plain' || langName === undefined)) langName = 'Code'
-      if (isPrismjs) btf.wrap(item, 'figure', { class: 'highlight' })
       createEle(highlightLang ? `<div class="code-lang">${langName}</div>` : '', item, isPrismjs ? undefined : 'hl', isTall[index])
     })
   }

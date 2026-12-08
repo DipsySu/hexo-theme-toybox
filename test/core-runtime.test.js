@@ -558,8 +558,8 @@ test('code copy reports success only when the copy worked, in the picked languag
   assert.match(read('source/js/main.js'), /highlightCopyFn\(this, e\.target\)/)
 })
 
-test('tall code blocks are measured in one pass and get a keyboard expand button that never blinks', () => {
-  const log = []
+// addHighlightTool over fake code blocks with highlightHeightLimit 200 (blocks over 230px get the expand button).
+function highlightRuntime(plugin, blocks) {
   const element = tagName => ({
     tagName: tagName.toUpperCase(),
     attributes: {},
@@ -569,24 +569,48 @@ test('tall code blocks are measured in one pass and get a keyboard expand button
     setAttribute (key, value) { this.attributes[key] = value },
     addEventListener (type, listener) { this.listeners[type] = listener }
   })
+  const selector = plugin === 'highlightjs' ? 'figure.highlight' : 'pre[class*="language-"]'
+  const context = {
+    GLOBAL_CONFIG: { highlight: { plugin, highlightCopy: true, highlightLang: true, highlightHeightLimit: 200 } },
+    GLOBAL_CONFIG_SITE: {},
+    btf: { wrap: block => block.wrap() },
+    document: {
+      querySelectorAll: query => query === selector ? blocks : [],
+      createDocumentFragment: () => ({ children: [], appendChild (child) { this.children.push(child) } }),
+      createElement: element
+    }
+  }
+  evaluate(section('source/js/main.js', '  const addHighlightTool = function () {', '  /**\n   * PhotoFigcaption'), context, 'addHighlightTool()')
+}
+
+test('tall code blocks are measured in one pass and get a keyboard expand button that never blinks', () => {
+  const log = []
   const figure = height => ({
     get offsetHeight () { log.push('read'); return height },
     getAttribute: () => 'highlight js',
     insertBefore (fragment) { log.push('write'); this.inserted = fragment.children }
   })
   const figures = [figure(900), figure(120), figure(700)]
-  const context = {
-    GLOBAL_CONFIG: { highlight: { plugin: 'highlightjs', highlightCopy: true, highlightLang: true, highlightHeightLimit: 200 } },
-    GLOBAL_CONFIG_SITE: {},
-    document: {
-      querySelectorAll: selector => selector === 'figure.highlight' ? figures : [],
-      createDocumentFragment: () => ({ children: [], appendChild (child) { this.children.push(child) } }),
-      createElement: element
-    }
-  }
-  evaluate(section('source/js/main.js', '  const addHighlightTool = function () {', '  /**\n   * PhotoFigcaption'), context, 'addHighlightTool()')
+  highlightRuntime('highlightjs', figures)
   assert.deepEqual(log, ['read', 'read', 'read', 'write', 'write', 'write'], 'no layout is forced between insertions')
   assert.deepEqual(figures.map(item => item.inserted.length), [2, 1, 2], 'only the tall blocks get the expand control')
+
+  // A bare Prism pre carries 22px of padding and border that its figure.highlight wrapper takes away.
+  const prismLog = []
+  const pre = (bare, wrapped) => {
+    const block = {
+      wrapped: false,
+      get offsetHeight () { prismLog.push('read'); return block.wrapped ? wrapped : bare },
+      getAttribute: name => name === 'data-language' ? 'js' : null,
+      wrap () { prismLog.push('wrap'); block.wrapped = true },
+      parentNode: { insertBefore (fragment) { prismLog.push('write'); block.inserted = fragment.children } }
+    }
+    return block
+  }
+  const pres = [pre(252, 230), pre(422, 400)]
+  highlightRuntime('prismjs', pres)
+  assert.deepEqual(prismLog, ['wrap', 'wrap', 'read', 'read', 'write', 'write'], 'wrapped first, then one read pass')
+  assert.deepEqual(pres.map(item => item.inserted.length), [1, 2], 'a Prism block is measured as it is collapsed, once wrapped')
 
   const button = figures[0].inserted[1]
   assert.equal(button.tagName, 'BUTTON')
@@ -603,6 +627,9 @@ test('tall code blocks are measured in one pass and get a keyboard expand button
   const css = read('source/css/_highlight/highlight.styl')
   assert.doesNotMatch(css, /code-expand-key|infinite/)
   assert.match(css, /\.code-expand-btn\n[\s\S]*?border: 0[\s\S]*?box-shadow: none/, 'the theme button chrome is reset')
+  // The open block reserves the button's full height below its last line.
+  assert.match(css, /\.code-expand-btn\n[\s\S]*?\n {6}height: \$code-expand-height\n/)
+  assert.match(css, /&\.expand-done[\s\S]*?& \+ pre\n\s+margin-bottom: \$code-expand-height\n/)
 })
 
 test('back-to-top and contents jumps skip the glide under reduced motion; infinite animations come to rest', () => {
