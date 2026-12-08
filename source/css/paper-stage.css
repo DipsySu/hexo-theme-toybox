@@ -5,7 +5,7 @@ body.toybox-paper {
   --color-surface-soft: #f1f4ee;
   --color-surface-muted: #e5ebe4;
   --color-ink: #263b3c;
-  --color-muted: #5f7372;
+  --color-muted: #5a6d6c; /* 4.5:1 or more on every light paper surface, slot lights included */
   --color-border: #c6d2cb;
   --color-border-strong: #7a9290;
   --accent-primary: #e84e45;
