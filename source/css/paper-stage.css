@@ -137,7 +137,7 @@ body.toybox-paper.toybox-home .toybox-card-arrow {
   border-radius: 2px; border: 1px solid var(--paper-outline); box-shadow: 2px 2px 0 var(--paper-stack);
 }
 body.toybox-paper.toybox-home .toybox-featured .toybox-open-button {
-  background: #d94239; border-color: #a92d2a; color: white;
+  background: #cc3b34; border-color: #a92d2a; color: white;
   box-shadow: 2px 2px 0 #a92d2a;
 }
 body.toybox-paper.toybox-home .toybox-card-arrow { bottom: 4px; right: 2px; width: 44px; min-height: 44px; }

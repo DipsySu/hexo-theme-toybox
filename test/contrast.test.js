@@ -122,3 +122,15 @@ test('accent text and current items reach 4.5:1 in both skins and colour modes, 
     }
   }
 })
+
+test('the open button on the selected cartridge reaches 4.5:1 in both skins', () => {
+  const hex = colour => ({ white: '#ffffff', '#fff': '#ffffff' })[colour] || colour
+  for (const [file, selector] of [
+    ['source/css/home-toybox.css', 'body.toybox-home .toybox-featured .toybox-open-button'],
+    [PAPER, 'body.toybox-paper.toybox-home .toybox-featured .toybox-open-button']
+  ]) {
+    const { color, background } = rule(file, selector)
+    const ratio = contrast(hex(color), hex(background))
+    assert.ok(ratio >= 4.5, `${selector}: ${color} on ${background} is ${ratio.toFixed(2)}:1`)
+  }
+})
