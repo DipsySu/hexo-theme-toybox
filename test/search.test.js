@@ -3,7 +3,7 @@
 const assert = require('node:assert/strict')
 const vm = require('node:vm')
 const test = require('node:test')
-const { read } = require('./helpers')
+const { classList, clock, eventTarget, read } = require('./helpers')
 const source = read('source/js/search/local-search.js').split(';(() => {')[0]
 
 function searchFixture(fetch) {
@@ -145,4 +145,77 @@ test('lower-casing that changes length (İ) neither hangs the search nor shifts 
   const [trip] = query(['İSTANBUL'])
   assert.match(trip.item, /Visit <mark class="search-keyword">İstanbul<\/mark> now/)
   assert.match(query(['izmir'])[0].item, /<mark class="search-keyword">İzmir<\/mark> notes/)
+})
+
+// The whole of local-search.js on a page with an 11px classic scrollbar. With `gutter`, scrollbar-gutter
+// keeps its space while search is open; without it the root widens and the body is padded instead.
+function searchPage({ gutter = true } = {}) {
+  const time = clock()
+  const style = () => {
+    const custom = new Map()
+    return { overflow: '', scrollbarGutter: '', paddingRight: '', setProperty: (name, value) => custom.set(name, value), removeProperty: name => custom.delete(name), getPropertyValue: name => custom.get(name) || '' }
+  }
+  const element = (extra = {}) => eventTarget(Object.assign({
+    classList: classList(),
+    style: style(),
+    attributes: {},
+    setAttribute(key, value) { this.attributes[key] = String(value) },
+    removeAttribute(key) { delete this.attributes[key] },
+    hasAttribute(key) { return key in this.attributes },
+    focus() {},
+    closest: () => null
+  }, extra))
+  const root = element({ getBoundingClientRect: () => ({ width: gutter || root.style.overflow !== 'hidden' ? 1269 : 1280 }) })
+  const body = element({ children: [] })
+  const paint = { color: 'rgb(255, 255, 255)' }
+  const nodes = {}
+  for (const selector of ['#local-search-input input', '#local-search-stats-wrap', '#search-mask', '#local-search .search-dialog', '#loading-database', '#search-error', '#search-button > .search', '#local-search .search-close-button', '#search-retry']) nodes[selector] = element()
+  const document = eventTarget({ documentElement: root, body, activeElement: null, readyState: 'complete', querySelector: selector => nodes[selector] || null, getElementById: id => nodes['#' + id] || null })
+  const window = eventTarget({ innerWidth: 1280, dispatchEvent: event => window.emit(event.type, event) })
+  vm.runInNewContext(read('source/js/search/local-search.js'), {
+    ...time.globals,
+    document,
+    window,
+    location: { href: 'https://example.test/', origin: 'https://example.test' },
+    GLOBAL_CONFIG: { localSearch: { path: '/search.xml', top_n_per_article: 1, languages: {}, preload: false } },
+    // The body reports the colour of the theme on screen; the dialog's exit animation takes no time.
+    getComputedStyle: el => el === body ? { backgroundColor: paint.color } : { animationDuration: '0s' },
+    fetch: () => new Promise(() => {}),
+    AbortController,
+    Event,
+    URL
+  })
+  return {
+    root,
+    body,
+    paint,
+    pagePaint: () => root.style.getPropertyValue('--toybox-page-paint'),
+    changeMode: color => { paint.color = color; document.emit('toybox:color-mode-change') },
+    open: () => nodes['#search-button > .search'].emit('click'),
+    close: () => { nodes['#local-search .search-close-button'].emit('click'); time.advance(50) }
+  }
+}
+
+test('the kept scrollbar gutter takes the new page colour when the colour mode changes under search', () => {
+  const page = searchPage()
+  page.open()
+  assert.ok(page.root.classList.contains('toybox-gutter-paint'))
+  assert.equal(page.pagePaint(), 'rgb(255, 255, 255)')
+  // The system theme under auto, another tab or a back/forward cache restore turns the page dark.
+  page.changeMode('rgb(36, 42, 49)')
+  assert.equal(page.pagePaint(), 'rgb(36, 42, 49)')
+  page.close()
+  assert.equal(page.root.classList.contains('toybox-gutter-paint'), false)
+  assert.equal(page.pagePaint(), '')
+  // Closed, nothing is painted.
+  page.changeMode('rgb(255, 255, 255)')
+  assert.equal(page.pagePaint(), '')
+
+  // A padded body has no gutter to paint.
+  const padded = searchPage({ gutter: false })
+  padded.open()
+  assert.equal(padded.body.style.paddingRight, '11px')
+  padded.changeMode('rgb(36, 42, 49)')
+  assert.equal(padded.root.classList.contains('toybox-gutter-paint'), false)
+  assert.equal(padded.pagePaint(), '')
 })

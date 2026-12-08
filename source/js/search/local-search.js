@@ -370,6 +370,14 @@ class LocalSearch {
     }
   }
 
+  // The colour mode can change while search is open (the system theme under auto, another tab,
+  // a back/forward cache restore), and the kept gutter takes the page's new colour with it.
+  // toybox-settings.js switches the theme and pauses transitions before it fires the event,
+  // so the body already reports its new colour.
+  document.addEventListener('toybox:color-mode-change', () => {
+    if (root.classList.contains('toybox-gutter-paint')) root.style.setProperty('--toybox-page-paint', getComputedStyle(document.body).backgroundColor)
+  })
+
   // While the dialog is open the rest of the page leaves the tab order and the
   // accessibility tree; elements that were inert already are left alone.
   const setPageInert = inert => {
