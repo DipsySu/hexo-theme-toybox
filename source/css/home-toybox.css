@@ -131,10 +131,13 @@ body.toybox-home .toybox-page-step:active:not(:disabled) { transform: translateY
 .toybox-resume-fill { display: block; height: 100%; width: var(--resume-progress, 0%); background: var(--accent-success); }
 body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44px; padding: 0; margin-left: 4px; border: 0; background: transparent; box-shadow: none; color: var(--color-muted); }
 body.toybox-home .toybox-resume-clear:hover { color: var(--accent-primary); background: var(--color-surface-soft); }
-.toybox-page-leaving .toybox-card-track { opacity: 0; transform: translateX(-16px); transition: opacity 180ms, transform 240ms; pointer-events: none; }
+/* Page flips: the rack slides out one way and the new page carries on from the other side. */
+.toybox-page-leaving .toybox-card-track { opacity: 0; transform: translateX(-16px); transition: opacity var(--motion-fast) var(--ease-in), transform var(--motion-base) var(--ease-in); pointer-events: none; }
 .toybox-page-leaving[data-toybox-page-direction='previous'] .toybox-card-track { transform: translateX(16px); }
-.toybox-page-entering .toybox-card-track { animation: rack-arrive 400ms ease-out both; }
-@keyframes rack-arrive { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+.toybox-page-entering .toybox-card-track { animation: rack-arrive-next var(--motion-base) var(--ease-out) both; }
+.toybox-page-entering[data-toybox-page-direction='previous'] .toybox-card-track { animation-name: rack-arrive-previous; }
+@keyframes rack-arrive-next { from { opacity: 0; transform: translateX(16px); } }
+@keyframes rack-arrive-previous { from { opacity: 0; transform: translateX(-16px); } }
 /* Dark theme: muted plastic tones with dark neutral stickers. */
 [data-theme='dark'] body.toybox-home { --toybox-key-shine: #ffffff1f; }
 [data-theme='dark'] body.toybox-home #recent-posts .recent-post-item { --cartridge-shine: #ffffff26; --cartridge-sticker: #20262d; --cartridge-sticker-line: #00000066; --cartridge-sticker-shine: #ffffff12; }

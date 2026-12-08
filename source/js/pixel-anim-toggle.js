@@ -483,6 +483,10 @@
 
   document.addEventListener('keydown', onToyboxGamepadBack)
 
+  function rackTrack(recentPosts) {
+    return recentPosts && recentPosts.querySelector ? recentPosts.querySelector('.toybox-card-track') : null
+  }
+
   function setupToyboxPageMotion(body, pagination, currentPage) {
     var incomingDirection = body.classList.contains('toybox-page-leaving') ? body.dataset.toyboxPageDirection || '' : ''
     var recentPosts = body.querySelector('#recent-posts')
@@ -492,15 +496,11 @@
     } catch (error) {}
 
     if (incomingDirection === 'next' || incomingDirection === 'previous') {
-      var reducedEntryMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
       body.dataset.toyboxPageDirection = incomingDirection
       body.classList.remove('toybox-page-leaving')
       body.classList.add('toybox-page-entering')
       if (recentPosts) recentPosts.setAttribute('aria-busy', 'false')
-      if (pagination) {
-        pagination.classList.add('is-toybox-arrived')
-        pagination.setAttribute('aria-busy', 'false')
-      }
+      if (pagination) pagination.setAttribute('aria-busy', 'false')
       // Reached only after AJAX replacement or a full-page fallback succeeds.
       document.dispatchEvent(new CustomEvent('toybox:page-arrived', {
         detail: {
@@ -509,11 +509,11 @@
           direction: incomingDirection
         }
       }))
+      // The arrival plays once; the classes go when it has finished, whatever skin or motion setting.
       window.setTimeout(function() {
         body.classList.remove('toybox-page-entering')
-        if (pagination) pagination.classList.remove('is-toybox-arrived')
         delete body.dataset.toyboxPageDirection
-      }, reducedEntryMotion ? 0 : 560)
+      }, motionTime(rackTrack(recentPosts), 'animation'))
     }
 
     if (!pagination || pagination.dataset.toyboxMotionReady) return
@@ -538,15 +538,14 @@
       targetUrl.hash = ''
 
       var direction = targetPage < currentPage ? 'previous' : 'next'
-      var reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
       body.dataset.toyboxPageDirection = direction
       body.classList.remove('toybox-page-entering')
       body.classList.add('toybox-page-leaving')
-      trigger.classList.add('is-toybox-activating')
+      // The new page goes in as soon as the old rack has finished leaving.
+      var leaveTime = motionTime(rackTrack(recentPosts), 'transition')
       var pageSelect = pagination.querySelector('#toybox-page-select')
       if (pageSelect) pageSelect.disabled = true
-      pagination.dataset.toyboxMotionDirection = direction
       pagination.setAttribute('aria-busy', 'true')
       if (recentPosts) recentPosts.setAttribute('aria-busy', 'true')
       try {
@@ -555,11 +554,11 @@
 
       var previousScrollTop = window.scrollY
       if (!window.fetch) {
-        window.setTimeout(function() { location.assign(targetUrl.href) }, reducedMotion ? 0 : 360)
+        window.setTimeout(function() { location.assign(targetUrl.href) }, leaveTime)
         return
       }
       var transitionDelay = new Promise(function(resolve) {
-        window.setTimeout(resolve, reducedMotion ? 0 : 360)
+        window.setTimeout(resolve, leaveTime)
       })
       var pageRequest = window.fetch(targetUrl.pathname + targetUrl.search, {
         credentials: 'same-origin',
