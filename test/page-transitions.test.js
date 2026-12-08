@@ -54,12 +54,27 @@ function page(options = {}) {
 
 test('opening a cartridge names its cover, and only its cover, for the transition into the post', () => {
   const home = page()
-  const transition = home.swap('/2024/02/03/second/#post-comment')
+  const transition = home.swap('/2024/02/03/second/')
   assert.equal(transition.skipped, 0)
   assert.deepEqual(home.names(), ['', 'toybox-cover'])
   // Another spelling of the same page still finds the cartridge.
   home.swap('/2024/01/02/first/index.html')
   assert.deepEqual(home.names(), ['toybox-cover', ''])
+  home.swap('/2024/01/02/first/', undefined, 'replace')
+  assert.deepEqual(home.names(), ['toybox-cover', ''])
+})
+
+test('a cover never flies to a sleeve that may be off screen: history steps, reloads and #fragments', () => {
+  const home = page()
+  for (const [destination, type] of [['/2024/01/02/first/', 'traverse'], ['/2024/01/02/first/', 'reload'], ['/2024/02/03/second/#post-comment', 'push'], ['/2024/02/03/second/#toybox-resume', 'push']]) {
+    const transition = home.swap(destination, undefined, type)
+    assert.equal(transition.skipped, 0, `${type} ${destination}`)
+    assert.deepEqual(home.names(), ['', ''], `${type} ${destination}`)
+  }
+  // Nor through the clicked link standing in for a missing destination.
+  home.click(titleLink('/2024/02/03/second/#post-comment', home.covers[1]).child)
+  home.swap(null)
+  assert.deepEqual(home.names(), ['', ''])
 })
 
 test('the name lasts one swap and is dropped when the page comes back from the back/forward cache', () => {
@@ -131,9 +146,6 @@ test('a redirect that changes the address still flies the clicked cover, but his
   assert.deepEqual(home.names(), ['', 'toybox-cover'])
   home.swap('/posts/second', undefined, 'traverse')
   assert.deepEqual(home.names(), ['', ''])
-  // A history step straight to a cartridge's post still finds it.
-  home.swap('/2024/01/02/first/', undefined, 'traverse')
-  assert.deepEqual(home.names(), ['toybox-cover', ''])
 })
 
 test('browsers without cross-document view transitions get no hooks and simply navigate', () => {

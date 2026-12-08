@@ -35,7 +35,7 @@ function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () =
     scrollLeft: 0,
     scrollTo ({ left, behavior }) { scrolls.push({ left, behavior }); this.scrollLeft = left }
   })
-  Object.defineProperty(viewport, 'scrollWidth', { get: () => Math.max(viewportWidth, cards.reduce((sum, card) => sum + width(card) + 18, 24 - 18)) })
+  Object.defineProperty(viewport, 'scrollWidth', { get: () => Math.max(viewport.clientWidth, cards.reduce((sum, card) => sum + width(card) + 18, 24 - 18)) })
   // Lights are 44px slots after 3px of padding; `lightsWidth` narrower than them all makes the lights scroll.
   const buttons = Array.from({ length: count }, (_, index) => eventTarget({ classList: classList(), setAttribute () {}, offsetLeft: 3 + index * 44, offsetWidth: 44 }))
   const lights = lightsWidth ? { clientWidth: lightsWidth, scrollWidth: 6 + count * 44, scrollLeft: 0 } : null
@@ -159,20 +159,59 @@ test('an address bar resize keeps the visitor in place; a new rack width re-cent
   assert.deepEqual(shelf.scrolls, [{ left: 125, behavior: 'auto' }])
 })
 
-test('the cartridge a visitor scrolls the rack to becomes the selection', () => {
+test('a new rack width keeps the selection centred while a breakpoint resizes the cartridges', () => {
+  const shelf = rack()
+  shelf.buttons[4].emit('click')
+  shelf.time.advance(320)
+  shelf.scrolls.length = 0
+  // Crossing into the tablet layout: as the resize lands, the cartridges still nearly fit (80px each), so the
+  // rack cannot scroll and the first centring lands at 0.
+  shelf.viewport.clientWidth = 500
+  for (const index of [0, 1, 2, 3, 4]) shelf.midway.set(index, 80)
+  shelf.window.emit('resize')
+  shelf.time.frame()
+  assert.deepEqual(shelf.scrolls, [{ left: 0, behavior: 'auto' }])
+  // Their final sizes put card 4 at 884-1174px; the rack follows it to the end of its range (1186 - 500).
+  shelf.midway.clear()
+  shelf.time.frame()
+  assert.deepEqual(shelf.scrolls[1], { left: 686, behavior: 'auto' })
+  shelf.time.advance(320)
+  assert.equal(shelf.scrolls.length, 2)
+  assert.equal(shelf.time.frames.size, 0, 'the hold ends with the transition')
+})
+
+test('scrolling the selection out of the rack selects the middle cartridge, which stays where the visitor left it', () => {
   const shelf = rack({ scrollend: true })
   shelf.viewport.emit('pointerdown')
-  // Between the resting positions of card 1 (75px) and card 2 (293px), nearer card 2.
+  // At 300px, card 0 (12-302px) shows 2px of the 600px rack, and card 2 (538-738px) is nearest its middle.
   shelf.viewport.scrollLeft = 300
   shelf.viewport.emit('scrollend')
   assert.equal(shelf.featured(), 2)
-  assert.deepEqual(shelf.scrolls, [{ left: 293, behavior: 'smooth' }])
-  // The rack's own scroll ending, during the switch or after it, changes nothing.
-  shelf.viewport.emit('scrollend')
+  assert.deepEqual(shelf.scrolls, [], 'no centring scroll')
+  // While the sizes tween, the rack only keeps card 2's centre 338px in (638 - 300): grown to 290px behind a
+  // 200px card 0, card 2 spans 448-738px, so the rack follows it to 593 - 338.
+  shelf.time.frame()
+  assert.deepEqual(shelf.scrolls, [{ left: 255, behavior: 'auto' }])
+  shelf.time.frame()
   shelf.time.advance(320)
+  assert.equal(shelf.scrolls.length, 1)
+  assert.equal(shelf.time.frames.size, 0, 'the hold ends with the transition')
+  // The rack's own scroll ending, and a settle that leaves the selection in view, change nothing.
+  shelf.viewport.emit('scrollend')
   shelf.viewport.emit('scrollend')
   assert.equal(shelf.featured(), 2)
   assert.equal(shelf.scrolls.length, 1)
+})
+
+test('touching the rack while a hand-scrolled selection grows lets go of it', () => {
+  const shelf = rack({ scrollend: true })
+  shelf.viewport.emit('pointerdown')
+  shelf.viewport.scrollLeft = 300
+  shelf.viewport.emit('scrollend')
+  shelf.viewport.emit('pointerdown')
+  shelf.time.frame()
+  assert.deepEqual(shelf.scrolls, [])
+  assert.equal(shelf.time.timers.size, 0)
 })
 
 test('scrolls made by the rack itself never pick a cartridge, even when they end away from it', () => {
@@ -196,27 +235,30 @@ test('scrolling the rack by hand drops the pending re-centring', () => {
   shelf.time.advance(320)
   assert.equal(shelf.scrolls.length, 1, 'the rack is not pulled back to card 1')
   shelf.viewport.emit('scrollend')
-  // 400px is 107px from card 2's resting position (293px) and 111px from card 3's (511px).
+  // At 400px card 1 (230-520px) shows 120 of its 290px, and card 2 (centred at 638px) is nearest the middle.
   assert.equal(shelf.featured(), 2)
 })
 
-test('at either end of the rack the cartridge at that end wins over others resting there too', () => {
-  // In a 1000px rack, cards 0 and 1 both rest at 0 and cards 3 and 4 at the far end (186px).
-  const shelf = rack({ viewportWidth: 1000, scrollend: true })
+test('the selection stays while most of it is in view, so a rack that barely scrolls never jumps', () => {
+  // A 1150px rack scrolls only 36px, and card 0 never leaves it.
+  const shelf = rack({ viewportWidth: 1150, scrollend: true })
   shelf.viewport.emit('wheel', { deltaX: 40 })
-  shelf.viewport.scrollLeft = 186
-  shelf.viewport.emit('scrollend')
-  assert.equal(shelf.featured(), 4)
-  shelf.time.advance(320)
-  shelf.viewport.emit('wheel', { deltaX: 40 })
-  shelf.viewport.scrollLeft = 0
+  shelf.viewport.scrollLeft = 36
   shelf.viewport.emit('scrollend')
   assert.equal(shelf.featured(), 0)
-  shelf.buttons[3].emit('click')
-  shelf.time.advance(320)
-  shelf.viewport.emit('wheel', { deltaX: 40 })
-  shelf.viewport.emit('scrollend')
-  assert.equal(shelf.featured(), 3, 'a selection already resting there stays')
+  assert.deepEqual(shelf.scrolls, [])
+  // A 1000px rack at its far end (186px) shows 116px of card 0; card 2 holds the middle, not card 4 at the end.
+  const wide = rack({ viewportWidth: 1000, scrollend: true })
+  wide.viewport.emit('wheel', { deltaX: 40 })
+  wide.viewport.scrollLeft = 186
+  wide.viewport.emit('scrollend')
+  assert.equal(wide.featured(), 2)
+  wide.time.advance(320)
+  // Back at the start card 2 (448-738px) is still in full view, so it stays selected.
+  wide.viewport.emit('wheel', { deltaX: 40 })
+  wide.viewport.scrollLeft = 0
+  wide.viewport.emit('scrollend')
+  assert.equal(wide.featured(), 2)
 })
 
 test('scrolling that reveals keyboard focus leaves the selection alone', () => {
