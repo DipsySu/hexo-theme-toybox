@@ -1,0 +1,45 @@
+/* Forced colours (Windows contrast themes) swap the theme palette for the system one, so every state that was
+   told apart only by colour or background gets a system-colour shape here. Selectors outrank the home and
+   paper skin rules, and !important keeps the system colours ahead of later skin declarations. */
+@media (forced-colors: active) {
+  /* Transparent bars turn into visible lines in this mode, so resting items paint theirs Canvas. The deck
+     arrows draw their key on the inner icon, so their own transparent frame goes too. */
+  body.toybox-theme #nav .menus_item > .site-page,
+  .toybox-collection-view .toybox-collection-nav-link,
+  body.toybox-post #card-toc .toc-link,
+  body.toybox-theme .toybox-deck-controls [data-toybox-direction] { border-color: Canvas !important; }
+  /* Current items: a Highlight bar plus an underline, which does not rely on colour at all. */
+  body.toybox-theme #nav .menus_item > .site-page.pixel-active,
+  body.toybox-theme #sidebar-menus .site-page.pixel-active,
+  .toybox-collection-view .toybox-collection-nav-link.is-active,
+  .toybox-collection-view .toybox-rail-link.is-current,
+  body.toybox-post #card-toc .toc-link.active { border-color: Highlight !important; text-decoration: underline 2px; text-underline-offset: 4px; }
+
+  /* Pressed toggles, the open settings button and the sprite lab picks fill with the selection colours. They
+     opt out of forcing, which would otherwise draw a Canvas backplate behind their HighlightText labels; none
+     of their children set a colour of their own, so the labels inherit HighlightText. */
+  body.toybox-theme .toybox-segmented button[aria-pressed='true'],
+  body.toybox-theme .toybox-action-grid button[aria-pressed='true'],
+  body.toybox-theme #nav-utilities #toybox-preferences-btn.is-active,
+  body.toybox-theme #pixel-sprite-test-btn.is-active,
+  body.toybox-theme .pixel-sprite-test-filters button.is-active,
+  body.toybox-theme .pixel-sprite-test-cell.is-active { forced-color-adjust: none; border-color: Highlight !important; background: Highlight !important; box-shadow: none !important; color: HighlightText !important; outline-color: CanvasText; }
+  body.toybox-theme .pixel-sprite-test-cell.is-active:focus-visible { outline-color: HighlightText !important; }
+  body.toybox-theme .toybox-action-grid button[aria-pressed='true'] [class*='fa-']::before,
+  body.toybox-theme #nav-utilities #toybox-preferences-btn.is-active [class*='fa-']::before,
+  body.toybox-theme #pixel-sprite-test-btn.is-active [class*='fa-']::before { background-color: HighlightText !important; }
+
+  /* Slot lights, the selection arrow and the progress meters are painted with backgrounds, which this mode
+     would flatten to Canvas. They opt out and draw with system colours instead. */
+  body.toybox-theme .toybox-slot-light { forced-color-adjust: none; border: 1px solid ButtonText !important; background: ButtonFace !important; box-shadow: none !important; color: ButtonText !important; }
+  body.toybox-theme .toybox-slot[aria-pressed='true'] .toybox-slot-light { border-color: Highlight !important; background: Highlight !important; color: HighlightText !important; }
+  body.toybox-theme .toybox-selection-frame::after { forced-color-adjust: none; background: CanvasText !important; }
+  body.toybox-theme .pixel-reading-meter-track,
+  body.toybox-theme .toybox-resume-track { forced-color-adjust: none; background: Canvas !important; outline: 1px solid CanvasText; }
+  body.toybox-theme .pixel-reading-meter-fill,
+  body.toybox-theme .toybox-resume-fill { forced-color-adjust: none; background: Highlight !important; }
+}
+/* The rail keeps its bars only beside the list; below 901px its links are outlined pills that stay visible. */
+@media (forced-colors: active) and (min-width: 901px) {
+  .toybox-collection-view .toybox-rail-link:not(.is-current) { border-left-color: Canvas !important; }
+}

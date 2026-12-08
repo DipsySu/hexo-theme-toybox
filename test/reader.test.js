@@ -28,6 +28,25 @@ test('articles without contents or reading mode omit unavailable controls', () =
   assert.match(html, /<p>Body<\/p>/)
 })
 
+test('article headers without sleeve art are marked coverless without :has()', () => {
+  const header = page => compile('layout/includes/header/post-info.pug')({
+    page: { title: 'Title', categories: { data: [] }, content: '', ...page },
+    theme: { post_edit: { enable: false }, post_meta: { post: { date_type: false, categories: false } }, wordcount: { enable: false }, busuanzi: { page_pv: false } },
+    url_for: value => value,
+    toybox_cover: page => page.cover,
+    toybox_text: key => key,
+    _p: key => key
+  })
+  assert.match(header({ cover: false }), /<div class="is-coverless" id="post-info">/)
+  assert.match(header({ cover: '#46bfce' }), /<div class="is-coverless" id="post-info">/)
+  const covered = header({ cover: '/img/sleeve.png', cover_type: 'img' })
+  assert.match(covered, /<div id="post-info">/)
+  assert.match(covered, /class="pixel-article-sleeve-art" src="\/img\/sleeve\.png"/)
+  const css = read('source/css/toybox-theme.css')
+  assert.doesNotMatch(css, /#post-info:not\(:has\(/)
+  assert.match(css, /#post-info\.is-coverless > #post-meta \{ grid-column: 1 \/ -1; \}/)
+})
+
 test('post navigation is distinct from library pagination and honors the project root', () => {
   const html = compile('layout/includes/pagination.pug')({ is_post: () => true, theme: { post_pagination: 1 }, page: { prev: { title: 'Previous', path: 'prev/' }, next: { title: 'Next', path: 'next/' } }, url_for: value => '/project/' + value })
   assert.match(html, /data-toybox-i18n="post.previous"/)
@@ -133,7 +152,14 @@ test('highlight tools recognize the configured Highlight.js identifier and expos
 test('contents follow the visible heading and clear the active state at the top', () => {
   const active = new Set()
   const followed = []
-  const links = ['first', 'second'].map(id => ({ id, getAttribute: () => '#' + id, classList: { add: () => active.add(id), remove: () => active.delete(id) } }))
+  const current = new Map()
+  const links = ['first', 'second'].map(id => ({
+    id,
+    getAttribute: () => '#' + id,
+    setAttribute: (name, value) => current.set(id, `${name}=${value}`),
+    removeAttribute: name => name === 'aria-current' && current.delete(id),
+    classList: { add: () => active.add(id), remove: () => active.delete(id) }
+  }))
   const context = {
     list: [{ id: 'first', top: 500 }, { id: 'second', top: 1200 }], detectItem: '', isToc: true, isExpand: true, isAnchor: false,
     $tocLink: links, $cardToc: { querySelectorAll: () => links }, btf: { getEleTop: node => node.top },
@@ -142,10 +168,13 @@ test('contents follow the visible heading and clear the active state at the top'
   const find = evaluate(section('source/js/main.js', '    const findHeadPosition = function (top)', '    // main of scroll'), context, 'findHeadPosition')
   find(330)
   assert.deepEqual([...active], ['first'])
+  assert.deepEqual([...current], [['first', 'aria-current=location']])
   find(1030)
   assert.deepEqual([...active], ['second'])
+  assert.deepEqual([...current], [['second', 'aria-current=location']])
   find(0)
   assert.equal(active.size, 0)
+  assert.equal(current.size, 0)
   assert.deepEqual(followed, ['first', 'second', null], 'back at the top, the contents box returns to its start')
 })
 

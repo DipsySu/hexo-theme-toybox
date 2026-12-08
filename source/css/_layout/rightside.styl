@@ -48,9 +48,11 @@
           & + i
             display: none
 
-      &:hover
-        .scroll-percent
-          display: none
+      // A tap would leave the arrow stuck in place of the percentage.
+      @media (hover: hover)
+        &:hover
+          .scroll-percent
+            display: none
 
-          & + i
-            display: block
+            & + i
+              display: block

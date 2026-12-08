@@ -2,12 +2,21 @@
 body.toybox-theme { margin: 0; background: var(--color-desk); color: var(--color-ink); font: 15px/1.65 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; letter-spacing: 0; }
 body.toybox-theme * { box-sizing: border-box; letter-spacing: 0; }
 body.toybox-theme a { color: inherit; text-decoration: none; }
-body.toybox-theme a:hover { color: var(--accent-primary); }
-body.toybox-theme :focus-visible { outline: 3px solid var(--accent-secondary); outline-offset: 4px; }
-body.toybox-theme button { min-height: 44px; border: 1px solid var(--color-border); border-radius: 6px; padding: 8px 14px; background: var(--color-surface); box-shadow: var(--shadow-control); color: var(--color-ink); cursor: pointer; font: inherit; transition: background 160ms, box-shadow 160ms, color 160ms; }
-body.toybox-theme button:hover { border-color: var(--color-border-strong); background: var(--color-surface-soft); }
-body.toybox-theme button:active { box-shadow: var(--shadow-pressed); }
-body.toybox-theme button:disabled { opacity: .4; cursor: default; }
+/* Hover looks are gated to pointers that can hover: on touch they would stick after a tap. Keys and chips get
+   an :active look instead, which is the only feedback a tap can show. */
+@media (hover: hover) { body.toybox-theme a:hover { color: var(--accent-primary); } }
+/* The ring uses the secondary ink: the bright accent is under 3:1 on the light surfaces it is drawn over. */
+body.toybox-theme :focus-visible { outline: 3px solid var(--accent-secondary-ink); outline-offset: 4px; }
+/* Scrolling and clipping boxes cut off anything drawn outside them, so their rings sit inside the control.
+   Links that fill a clipping box count too: the brand, category boxes, media frames and the post pager. */
+body.toybox-theme #blog-info :focus-visible, body.toybox-theme .toybox-collection-nav :focus-visible, body.toybox-theme .toybox-collection-rail :focus-visible, body.toybox-theme .toybox-category-box :focus-visible, body.toybox-theme #card-toc .toc-content :focus-visible, body.toybox-theme #local-search .search-result-list :focus-visible, body.toybox-theme .highlight-tools :focus-visible, body.toybox-theme .pixel-media-frame :focus-visible, body.toybox-theme #pagination.pagination-post :focus-visible { outline-offset: -3px; }
+/* The key-cap reset skips Fancybox's own buttons (f-button, f-thumbs__slide__button). `body` plus the
+   attribute test keeps the old body.toybox-theme button specificity, so component rules still win. */
+body button:not([class^='f-']) { min-height: 44px; border: 1px solid var(--color-border); border-radius: 6px; padding: 8px 14px; background: var(--color-surface); box-shadow: var(--shadow-control); color: var(--color-ink); cursor: pointer; font: inherit; transition: background var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out); }
+@media (hover: hover) { body button:not([class^='f-']):hover { border-color: var(--color-border-strong); background: var(--color-surface-soft); } }
+body button:not([class^='f-']):active { border-color: var(--color-border-strong); background: var(--color-surface-soft); box-shadow: var(--shadow-pressed); }
+body button:not([class^='f-']):disabled { opacity: .4; cursor: default; }
+body.toybox-theme .f-button { box-sizing: content-box; }
 body.toybox-theme #body-wrap { min-height: 100svh; position: relative; z-index: 1; }
 body.toybox-theme #page-header { min-height: 128px; background: var(--color-surface); background-image: none !important; margin: 0; border-bottom: 1px solid var(--color-border); }
 body.toybox-theme #page-header #nav { position: relative; top: 0; left: 0; display: flex; gap: 24px; justify-content: space-between; width: 100%; height: 128px; padding: 0 max(40px, calc((100% - 1440px) / 2)); background: var(--color-surface); transition: none; }
@@ -30,9 +39,9 @@ body.toybox-theme #menus { display: flex; align-items: center; gap: 24px; flex: 
 body.toybox-theme #nav .menus_items { display: flex; gap: 8px; }
 body.toybox-theme #nav .menus_item > .site-page { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; width: 70px; height: 72px; padding: 8px 0; border-bottom: 3px solid transparent; color: var(--color-muted); text-shadow: none; font-size: 13px; font-weight: 600; }
 body.toybox-theme #nav .menus_item > .site-page i { font-size: 19px; }
-body.toybox-theme #nav .menus_item > .site-page::after { content: none; }
-body.toybox-theme #nav .menus_item > .site-page.pixel-active { color: var(--accent-primary); border-bottom-color: var(--accent-primary); }
-body.toybox-theme #nav .menus_item > .site-page:hover { color: var(--accent-primary); }
+body.toybox-theme #nav .menus_item > .site-page::after, body.toybox-theme #toggle-menu .site-page::after { content: none; }
+body.toybox-theme #nav .menus_item > .site-page.pixel-active { color: var(--accent-primary-ink); border-bottom-color: var(--accent-primary); }
+@media (hover: hover) { body.toybox-theme #nav .menus_item > .site-page:hover { color: var(--accent-primary); } }
 body.toybox-theme #nav .menus_item:focus-within .menus_item_child { display: block; }
 body.toybox-theme #nav-utilities { display: flex; align-items: center; gap: 16px; padding-left: 24px; border-left: 1px solid var(--color-border); }
 body.toybox-theme #nav-utilities .site-page { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 1px solid var(--color-border); border-radius: 8px; background: var(--toy-aqua-soft); box-shadow: var(--shadow-control); color: var(--color-ink); text-shadow: none; font-size: 21px; }
@@ -49,7 +58,7 @@ body.toybox-theme :is(#sidebar-menus, #card-toc) a { transition-property: color,
 
 /* Secondary pages use the same title rhythm, without an extra decorative frame. */
 body.toybox-theme #page-header #page-site-info { position: relative; width: calc(100% - 80px); max-width: 1120px; padding: 36px 0 32px; margin: 0 auto; text-align: left; }
-.toybox-page-kicker { display: block; margin-bottom: 8px; color: var(--accent-secondary-depth); font: 11px/1.5 ui-monospace, monospace; font-weight: 700; }
+.toybox-page-kicker { display: block; margin-bottom: 8px; color: var(--accent-secondary-ink); font: 11px/1.5 ui-monospace, monospace; font-weight: 700; }
 body.toybox-theme #page-site-info #site-title { font-size: 36px; font-weight: 750; }
 .toybox-page-hint { display: block; margin-top: 8px; color: var(--color-muted); font-size: 14px; }
 body.toybox-theme #content-inner { width: calc(100% - 80px); max-width: 1120px; margin: 0 auto; padding: 36px 0 56px; }
@@ -69,14 +78,14 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 .toybox-collection-view .toybox-breadcrumb li + li::before { content: '/'; margin: 0 8px; color: var(--color-border-strong); }
 .toybox-collection-view .toybox-breadcrumb a, .toybox-collection-view .toybox-breadcrumb span { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 .toybox-collection-view .toybox-breadcrumb a { color: var(--color-muted); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; transition: color 150ms, text-decoration-color 150ms; }
-.toybox-collection-view .toybox-breadcrumb a:hover { color: var(--accent-primary); text-decoration-color: currentColor; }
+@media (hover: hover) { .toybox-collection-view .toybox-breadcrumb a:hover { color: var(--accent-primary); text-decoration-color: currentColor; } }
 .toybox-collection-view .toybox-breadcrumb [aria-current] { color: var(--color-ink); font-weight: 600; }
 .toybox-collection-view .toybox-collection-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0 0 8px; }
 .toybox-collection-view .toybox-collection-count { color: var(--color-muted); font: 13px/1.5 ui-monospace, monospace; }
 .toybox-collection-view .toybox-collection-nav { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
 .toybox-collection-view .toybox-collection-nav-link { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-bottom: 3px solid transparent; color: var(--color-muted); font-size: 14px; font-weight: 600; white-space: nowrap; transition: color 150ms, border-color 150ms; }
-.toybox-collection-view .toybox-collection-nav-link:hover { color: var(--color-ink); border-bottom-color: var(--color-border-strong); }
-.toybox-collection-view .toybox-collection-nav-link.is-active { color: var(--accent-primary); border-bottom-color: var(--accent-primary); }
+@media (hover: hover) { .toybox-collection-view .toybox-collection-nav-link:hover { color: var(--color-ink); border-bottom-color: var(--color-border-strong); } }
+.toybox-collection-view .toybox-collection-nav-link.is-active { color: var(--accent-primary-ink); border-bottom-color: var(--accent-primary); }
 .toybox-collection-view .toybox-ledger { display: grid; grid-template-columns: 192px minmax(0, 1fr); gap: 32px; align-items: start; }
 .toybox-collection-view .toybox-collection-rail { position: sticky; top: 152px; min-width: 0; max-height: calc(100svh - 176px); overflow-y: auto; }
 /* Without the pinned bar (nav.fixed: false) the header scrolls away, so the rail sticks near the top instead. */
@@ -84,8 +93,9 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 .toybox-collection-view .toybox-rail-back { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 8px; color: var(--color-muted); font-size: 13px; }
 .toybox-collection-view .toybox-rail-list { margin: 0; padding: 0; list-style: none; border-left: 1px solid var(--color-border); }
 .toybox-collection-view .toybox-rail-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-left: -1px; padding: 8px 10px 8px calc(14px + var(--rail-depth, 0) * 14px); border-left: 3px solid transparent; color: var(--color-ink); font-size: 14px; transition: background-color 150ms, color 150ms; }
-.toybox-collection-view .toybox-rail-link:hover { background: var(--color-surface-soft); color: var(--color-ink); }
-.toybox-collection-view .toybox-rail-link.is-current { border-left-color: var(--accent-primary); background: var(--color-surface-soft); color: var(--accent-primary); font-weight: 650; }
+@media (hover: hover) { .toybox-collection-view .toybox-rail-link:hover { background: var(--color-surface-soft); color: var(--color-ink); } }
+.toybox-collection-view .toybox-rail-link:active { background: var(--color-surface-soft); }
+.toybox-collection-view .toybox-rail-link.is-current { border-left-color: var(--accent-primary); background: var(--color-surface-soft); color: var(--accent-primary-ink); font-weight: 650; }
 .toybox-collection-view .toybox-rail-name { min-width: 0; overflow-wrap: anywhere; }
 .toybox-collection-view .toybox-rail-count, .toybox-collection-view .toybox-tag-count, .toybox-collection-view .toybox-category-child-count { flex: 0 0 auto; color: var(--color-muted); font: 12px/1 var(--font-pixel); font-variant-numeric: tabular-nums; }
 .toybox-collection-view .toybox-rail-picker { display: none; position: relative; }
@@ -97,30 +107,32 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 .toybox-collection-view .toybox-ledger-year:first-child { margin-top: 0; }
 .toybox-collection-view .toybox-ledger-list { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--color-border); }
 .toybox-collection-view .toybox-ledger-row { position: relative; display: grid; grid-template-columns: 72px minmax(0, 1fr) 16px; align-items: center; gap: 16px; padding: 14px 12px; border-bottom: 1px solid var(--color-border); transition: background-color 150ms; }
-.toybox-collection-view .toybox-ledger-row:hover, .toybox-collection-view .toybox-ledger-row:focus-within { background: var(--color-surface-soft); }
+.toybox-collection-view .toybox-ledger-row:focus-within, .toybox-collection-view .toybox-ledger-row:active { background: var(--color-surface-soft); }
+@media (hover: hover) { .toybox-collection-view .toybox-ledger-row:hover { background: var(--color-surface-soft); } }
 .toybox-collection-view .toybox-ledger-thumb { display: grid; place-items: center; width: 72px; height: 72px; overflow: hidden; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface-soft); color: var(--color-muted); font-size: 22px; }
 .toybox-collection-view .toybox-ledger-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .toybox-collection-view .toybox-ledger-body { min-width: 0; }
 .toybox-collection-view .toybox-ledger-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--color-ink); font-size: 17px; font-weight: 650; line-height: 1.5; overflow-wrap: anywhere; }
 .toybox-collection-view .toybox-ledger-title::after { content: ''; position: absolute; inset: 0; }
-.toybox-collection-view .toybox-ledger-row:hover .toybox-ledger-title { color: var(--accent-primary); }
+@media (hover: hover) { .toybox-collection-view .toybox-ledger-row:hover .toybox-ledger-title { color: var(--accent-primary); } }
 @supports selector(:has(a)) {
   .toybox-collection-view .toybox-ledger-title:focus-visible { outline: none; }
-  .toybox-collection-view .toybox-ledger-row:has(.toybox-ledger-title:focus-visible) { outline: 3px solid var(--accent-secondary); outline-offset: -3px; }
+  .toybox-collection-view .toybox-ledger-row:has(.toybox-ledger-title:focus-visible) { outline: 3px solid var(--accent-secondary-ink); outline-offset: -3px; }
 }
 .toybox-collection-view .toybox-ledger-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 4px; color: var(--color-muted); font-size: 12px; }
 .toybox-collection-view .toybox-ledger-category::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 6px; border-radius: 1px; background: var(--accent-secondary); vertical-align: middle; }
 .toybox-collection-view .toybox-ledger-excerpt { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin: 6px 0 0; color: var(--color-muted); font-size: 14px; line-height: 1.6; }
 .toybox-collection-view .toybox-ledger-arrow { color: var(--color-border-strong); font-size: 12px; transition: color 150ms; }
-.toybox-collection-view .toybox-ledger-row:hover .toybox-ledger-arrow { color: var(--accent-primary); }
+@media (hover: hover) { .toybox-collection-view .toybox-ledger-row:hover .toybox-ledger-arrow { color: var(--accent-primary); } }
 .toybox-collection-view .toybox-collection-pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-top: 24px; padding-top: 20px; border-top: 1px solid var(--color-border); }
 .toybox-collection-view .toybox-pager-range { margin: 0; color: var(--color-muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .toybox-collection-view .toybox-page-step { display: grid; place-items: center; flex: 0 0 44px; width: 44px; height: 44px; padding: 0; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); box-shadow: var(--shadow-control); color: var(--color-ink); }
 .toybox-collection-view a.toybox-page-step.next { background: var(--toy-aqua-soft); border-color: var(--accent-secondary); }
-.toybox-collection-view a.toybox-page-step:hover { border-color: var(--accent-secondary); color: var(--color-ink); }
+@media (hover: hover) { .toybox-collection-view a.toybox-page-step:hover { border-color: var(--accent-secondary); color: var(--color-ink); } }
+.toybox-collection-view a.toybox-page-step:active { border-color: var(--accent-secondary); box-shadow: var(--shadow-pressed); }
 .toybox-page-controls { display: flex; align-items: center; gap: 8px; }
 .toybox-page-picker { position: relative; min-width: 150px; height: 52px; border: 1px solid var(--color-border-strong); border-radius: 4px; background: var(--color-surface-soft); box-shadow: inset 0 2px 0 #15253626, 0 1px 0 var(--toybox-key-shine); }
-.toybox-page-picker:focus-within { outline: 2px solid var(--accent-secondary); outline-offset: 3px; }
+.toybox-page-picker:focus-within { outline: 2px solid var(--accent-secondary-ink); outline-offset: 3px; }
 .toybox-page-picker > i { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); pointer-events: none; font-size: 10px; color: var(--color-muted); }
 /* Collection pages render no digit overlay, so their native select is the visible control. */
 .toybox-collection-pager .toybox-page-picker select { display: block; width: 100%; height: 100%; padding: 0 32px 0 12px; appearance: none; border: 0; background: transparent; color: var(--color-ink); font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; cursor: pointer; }
@@ -142,14 +154,15 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 .toybox-collection-view .toybox-tag-grid > li { min-width: 0; }
 .toybox-collection-view .toybox-tag-label { --tone: var(--accent-secondary); display: grid; grid-template-columns: 14px minmax(0, 1fr) auto; align-items: center; gap: 10px; height: 100%; min-height: 52px; padding: 10px 14px; border: 1px solid var(--color-border); border-left: 4px solid var(--tone); border-radius: 6px; background: var(--color-surface); color: var(--color-ink); transition: background-color 150ms, border-color 150ms; }
 .toybox-collection-view .toybox-tag-label > i { color: var(--tone); font-size: 13px; }
-.toybox-collection-view .toybox-tag-label:hover { border-color: var(--color-border-strong); border-left-color: var(--tone); background: var(--color-surface-soft); color: var(--color-ink); }
+@media (hover: hover) { .toybox-collection-view .toybox-tag-label:hover { border-color: var(--color-border-strong); border-left-color: var(--tone); background: var(--color-surface-soft); color: var(--color-ink); } }
+.toybox-collection-view .toybox-tag-label:active { border-color: var(--color-border-strong); border-left-color: var(--tone); background: var(--color-surface-soft); }
 .toybox-collection-view .toybox-tag-name { min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
 .toybox-collection-view .toybox-filter-empty { padding: 32px 0; color: var(--color-muted); text-align: center; }
 .toybox-collection-view .toybox-filter-empty p { margin: 0 0 12px; }
 .toybox-collection-view .toybox-category-shelf { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; align-items: start; margin: 0; padding: 0; list-style: none; }
 .toybox-collection-view .toybox-category-box { --tone: var(--accent-secondary); min-width: 0; overflow: hidden; border: 1px solid var(--color-border); border-top: 4px solid var(--tone); border-radius: 8px; background: var(--color-surface); box-shadow: 0 3px 0 var(--color-border); }
 .toybox-collection-view .toybox-category-main { display: grid; grid-template-columns: 80px minmax(0, 1fr) 16px; align-items: center; gap: 16px; padding: 16px; color: var(--color-ink); transition: background-color 150ms; }
-.toybox-collection-view a.toybox-category-main:hover { background: var(--color-surface-soft); color: var(--color-ink); }
+@media (hover: hover) { .toybox-collection-view a.toybox-category-main:hover { background: var(--color-surface-soft); color: var(--color-ink); } }
 .toybox-collection-view .toybox-category-cover { display: grid; place-items: center; width: 80px; aspect-ratio: 80 / 104; overflow: hidden; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface-soft); color: var(--tone); font-size: 28px; }
 .toybox-collection-view .toybox-category-cover img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .toybox-collection-view .toybox-category-copy { display: grid; gap: 4px; min-width: 0; }
@@ -157,10 +170,11 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 .toybox-collection-view .toybox-category-count { color: var(--color-muted); font: 13px/1.5 ui-monospace, monospace; }
 .toybox-collection-view .toybox-category-latest { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 1; overflow: hidden; color: var(--color-muted); font-size: 13px; overflow-wrap: anywhere; }
 .toybox-collection-view .toybox-category-arrow { color: var(--color-border-strong); font-size: 13px; transition: color 150ms; }
-.toybox-collection-view a.toybox-category-main:hover .toybox-category-arrow { color: var(--tone); }
+@media (hover: hover) { .toybox-collection-view a.toybox-category-main:hover .toybox-category-arrow { color: var(--tone); } }
 .toybox-collection-view .toybox-category-children { margin: 0; padding: 0; list-style: none; }
 .toybox-collection-view .toybox-category-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 16px 8px calc(16px + var(--depth, 1) * 16px); border-top: 1px solid var(--color-border); color: var(--color-ink); font-size: 14px; transition: background-color 150ms, color 150ms; }
-.toybox-collection-view a.toybox-category-child:hover { background: var(--color-surface-soft); color: var(--accent-primary); }
+@media (hover: hover) { .toybox-collection-view a.toybox-category-child:hover { background: var(--color-surface-soft); color: var(--accent-primary); } }
+.toybox-collection-view a.toybox-category-main:active, .toybox-collection-view a.toybox-category-child:active { background: var(--color-surface-soft); }
 .toybox-collection-view .toybox-category-child-name { min-width: 0; overflow-wrap: anywhere; }
 .toybox-collection-view .toybox-collection-empty { display: grid; justify-items: center; gap: 12px; padding: 56px 16px; color: var(--color-muted); text-align: center; }
 .toybox-collection-view .toybox-collection-empty > i { color: var(--color-border-strong); font-size: 32px; }
@@ -213,15 +227,16 @@ body.toybox-post #nav .site-name { font-size: 26px; }
 body.toybox-post #nav .menus_item > .site-page { height: 60px; }
 body.toybox-theme #body-wrap #post-info { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 0 28px; align-content: center; position: relative; width: calc(100% - 80px); max-width: 1048px; margin: 0 auto; padding: 16px 0 36px; text-align: left; }
 body.toybox-theme #body-wrap #post-info .toybox-post-back { grid-column: 1 / -1; display: inline-flex; justify-self: start; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 20px; color: var(--color-muted); font-size: 13px; }
-body.toybox-theme #body-wrap #post-info .toybox-post-back:hover { color: var(--accent-primary); }
+@media (hover: hover) { body.toybox-theme #body-wrap #post-info .toybox-post-back:hover { color: var(--accent-primary); } }
 body.toybox-theme #body-wrap #post-info .pixel-article-sleeve-art { grid-column: 1; grid-row: 2 / 4; align-self: center; display: block; width: 116px; height: 136px; object-fit: cover; padding: 8px; border: 1px solid #0b8caa; border-bottom-width: 6px; border-radius: 7px; background: #46bfce; box-shadow: inset 2px 2px 0 #fff7, 0 3px 0 #09667a; }
 body.toybox-theme #body-wrap #post-info .post-title { grid-column: 2; align-self: end; display: block; margin: 0 0 16px; font-size: 32px; line-height: 1.4; font-weight: 750; overflow-wrap: anywhere; }
 body.toybox-theme #body-wrap #post-info #post-meta { grid-column: 2; color: var(--color-muted); font-size: 12px; line-height: 2; }
 body.toybox-theme #body-wrap #post-info #post-meta a { color: var(--accent-secondary-depth); }
 body.toybox-theme #body-wrap #post-info .meta-secondline > .post-meta-separator:first-child { display: none; }
 body.toybox-theme #body-wrap #post-info .post-meta-pv-cv { display: inline-block; }
-body.toybox-theme #body-wrap #post-info:not(:has(.pixel-article-sleeve-art)) { grid-template-columns: 1fr; }
-body.toybox-theme #body-wrap #post-info:not(:has(.pixel-article-sleeve-art)) > * { grid-column: 1; }
+body.toybox-theme #body-wrap #post-info.is-coverless { grid-template-columns: minmax(0, 1fr); }
+/* The #post-meta selector outranks the grid-column: 2 rule above, which the > * selector cannot. */
+body.toybox-theme #body-wrap #post-info.is-coverless > *, body.toybox-theme #body-wrap #post-info.is-coverless > #post-meta { grid-column: 1 / -1; }
 body.toybox-post #content-inner.layout { max-width: 1048px; padding-top: 0; transition: none; }
 body.toybox-post #body-wrap.post #content-inner > #post { box-shadow: none; transition: none; }
 .toybox-reader-toolbar { position: sticky; top: var(--reader-nav-height); z-index: 20; display: flex; align-items: center; gap: 16px; min-height: 64px; margin-bottom: 32px; border-bottom: 1px solid var(--color-border); background: var(--color-surface); }
@@ -246,7 +261,7 @@ body.toybox-post #card-toc .toc-number { display: none; }
 body.toybox-post #card-toc .toc-content { max-height: calc(100svh - 240px); overflow-y: auto; margin: 0; font-size: 13px; line-height: 1.6; }
 body.toybox-post #card-toc ol { margin: 0; padding-left: 12px; list-style: none; }
 body.toybox-post #card-toc .toc-link { display: flex; align-items: center; min-height: 44px; padding: 7px 8px; border-left: 2px solid transparent; color: var(--color-muted); }
-body.toybox-post #card-toc .toc-link.active { color: var(--accent-primary); background: var(--color-surface-soft); border-left-color: var(--accent-primary); }
+body.toybox-post #card-toc .toc-link.active { color: var(--accent-primary-ink); background: var(--color-surface-soft); border-left-color: var(--accent-primary); }
 body.toybox-post #article-container { min-width: 0; color: var(--color-ink); font-size: 17px; line-height: 1.95; overflow-wrap: anywhere; }
 body.toybox-post #article-container > :first-child { margin-top: 0; }
 body.toybox-post #article-container p { margin: 0 0 1.5em; }
@@ -266,13 +281,24 @@ body.toybox-post #article-container .highlight-tools .expand { left: 0; }
 body.toybox-post #article-container .highlight-tools .copy-button { right: 0; }
 body.toybox-post #article-container .highlight-tools .copy-notice { right: 48px; pointer-events: none; transition: opacity var(--motion-fast) var(--ease-out); }
 body.toybox-post #article-container .highlight-tools .expand + .code-lang { left: 44px; }
-body.toybox-post #article-container .highlight { --hl-color: var(--color-ink); --hl-bg: var(--color-surface-soft); --hlnumber-bg: var(--color-surface-soft); --hlnumber-color: var(--color-muted); --reader-code-keyword: #a32954; --reader-code-string: #256640; --reader-code-number: #825910; background: var(--hl-bg); color: var(--hl-color); }
-body.toybox-post #article-container .highlight :is(.comment,.quote,.token.comment) { color: var(--color-muted); }
-body.toybox-post #article-container .highlight :is(.keyword,.selector-tag,.literal,.token.keyword) { color: var(--reader-code-keyword); }
-body.toybox-post #article-container .highlight :is(.string,.addition,.token.string) { color: var(--reader-code-string); }
-body.toybox-post #article-container .highlight :is(.number,.attr,.attribute,.token.number) { color: var(--reader-code-number); }
-[data-theme='dark'] body.toybox-post #article-container .highlight { --reader-code-keyword: #ff95b0; --reader-code-string: #85daa4; --reader-code-number: #ffcf62; }
-body.toybox-post #article-container .highlight pre { border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 0; }
+body.toybox-post #article-container .highlight { --hl-color: var(--color-ink); --hl-bg: var(--color-surface-soft); --hlnumber-bg: var(--color-surface-soft); --hlnumber-color: var(--color-muted); --reader-code-keyword: #a32954; --reader-code-string: #256640; --reader-code-number: #825910; --reader-code-builtin: #0a6a7e; --reader-code-title: #3555b5; --reader-code-var: #ad3b14; --reader-code-meta: #6f42c1; background: var(--hl-bg); color: var(--hl-color); }
+/* Reader palette: each highlight.js class Butterfly paints, and the matching Prism tokens, get a colour with 4.5:1
+   or more on the code surface in both modes. Parameter lists, the punctuation of whole tags and the remaining
+   Prism tokens keep the plain code colour instead of a Butterfly colour picked for a different background. */
+body.toybox-post #article-container .highlight :is(.params,.tag) { color: var(--hl-color); }
+body.toybox-post #article-container .highlight .token { color: inherit; }
+body.toybox-post #article-container .highlight :is(.comment,.quote,.token.comment,.token.cdata) { color: var(--color-muted); }
+body.toybox-post #article-container .highlight :is(.keyword,.selector-tag,.literal,.token.keyword,.token.boolean,.token.atrule) { color: var(--reader-code-keyword); }
+body.toybox-post #article-container .highlight :is(.string,.addition,.token.string,.token.char,.token.attr-value,.token.url,.token.inserted) { color: var(--reader-code-string); }
+body.toybox-post #article-container .highlight :is(.number,.attr,.attribute,.token.number,.token.property) { color: var(--reader-code-number); }
+body.toybox-post #article-container .highlight :is(.built_in,.type,.token.builtin,.token.class-name) { color: var(--reader-code-builtin); }
+body.toybox-post #article-container .highlight :is(.title,.function,.section,.token.selector) { color: var(--reader-code-title); }
+body.toybox-post #article-container .highlight :is(.variable,.regexp,.tag .name,.deletion,.token.regex,.token.tag,.token.deleted,.token.constant,.token.symbol) { color: var(--reader-code-var); }
+body.toybox-post #article-container .highlight :is(.meta,.tag .attr,.token.attr-name,.token.important,.token.prolog,.token.doctype) { color: var(--reader-code-meta); }
+[data-theme='dark'] body.toybox-post #article-container .highlight { --reader-code-keyword: #ff95b0; --reader-code-string: #85daa4; --reader-code-number: #ffcf62; --reader-code-builtin: #66d0e4; --reader-code-title: #9db8ff; --reader-code-var: #ffa07a; --reader-code-meta: #c9a2ff; }
+body.toybox-post #article-container .highlight pre:not([class*='language-']) { border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 0; }
+/* Prism keeps its own padding: pre.line-numbers reserves its left padding for the number column. */
+body.toybox-post #article-container .highlight pre[class*='language-'] { border: 0; border-radius: 0; box-shadow: none; margin: 0; }
 body.toybox-post #article-container .highlight table td { border: 0; padding: 12px 16px; }
 body.toybox-post #article-container .highlight .gutter { color: var(--color-muted); background: var(--color-surface-soft); }
 body.toybox-post #article-container .table-wrap { max-width: 100%; overflow: auto; }
@@ -280,6 +306,10 @@ body.toybox-post #article-container table th { background: var(--color-surface-s
 body.toybox-post #article-container .table-wrap table td, body.toybox-post #article-container .table-wrap table th { border-color: var(--color-border); padding: 10px 14px; }
 .pixel-media-frame { margin: 24px 0; max-width: 100%; overflow: hidden; }
 body.toybox-theme #article-container .pixel-media-frame img { height: auto; margin: 0 auto; }
+/* An image link is an inline box around a block image: its own ring only marks the empty line after the image,
+   so the image carries the ring instead. */
+body.toybox-theme .pixel-media-frame a:has(> img):focus-visible { outline: none; }
+body.toybox-theme .pixel-media-frame a:focus-visible > img { outline: 3px solid var(--accent-secondary-ink); outline-offset: -3px; }
 body.toybox-theme #article-container .pixel-media-frame iframe { width: 100%; aspect-ratio: 16/9; }
 /* A click held while Fancybox downloads (utils.js) shows at once that it was taken. */
 body.toybox-theme #article-container a.is-loading { cursor: progress; }
@@ -301,12 +331,15 @@ body.toybox-post #pagination .prev_info, body.toybox-post #pagination .next_info
 body.toybox-post .relatedPosts { margin-top: 36px; }
 body.toybox-post .relatedPosts .headline { font-size: 17px; }
 body.toybox-post .relatedPosts-list { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 0 24px; }
-body.toybox-post .relatedPosts-list > div { padding: 16px 0; border-bottom: 1px solid var(--color-border); overflow: hidden; }
+body.toybox-post .relatedPosts-list > div { padding: 16px 0; border-bottom: 1px solid var(--color-border); }
 body.toybox-post .relatedPosts-list a { display: flex; align-items: center; gap: 14px; }
 body.toybox-post .relatedPosts-list .cover { flex: 0 0 60px; width: 60px; height: 68px; position: relative; object-fit: cover; border-radius: 4px; }
 body.toybox-post .relatedPosts-list .content { min-width: 0; text-align: left; }
 body.toybox-post #post .relatedPosts-list .date { color: var(--color-muted); font-size: 11px; }
 body.toybox-post #post .relatedPosts-list .title { color: var(--color-ink); font-size: 14px; line-height: 1.6; }
+/* Pager and related covers stay still, so the title colour is the pointer cue and, on touch, the press look. */
+@media (hover: hover) { body.toybox-post #pagination.pagination-post a:hover .prev_info, body.toybox-post #pagination.pagination-post a:hover .next_info, body.toybox-post #post .relatedPosts-list a:hover .title { color: var(--accent-primary-ink); } }
+body.toybox-post #pagination.pagination-post a:active .prev_info, body.toybox-post #pagination.pagination-post a:active .next_info, body.toybox-post #post .relatedPosts-list a:active .title { color: var(--accent-primary-ink); }
 [data-theme='dark'] body.toybox-post #article-container a, [data-theme='dark'] body.toybox-post #body-wrap #post-info #post-meta a { color: var(--accent-secondary); }
 body.toybox-post.read-mode #page-header { display: none !important; }
 body.toybox-post.read-mode #content-inner { max-width: var(--reading-max); }
@@ -332,6 +365,7 @@ body.toybox-theme #footer-wrap { display: flex; justify-content: center; flex-wr
 body.toybox-theme #footer-wrap a { color: var(--color-muted); }
 body.toybox-theme #rightside { right: 16px; }
 body.toybox-theme #rightside > div > button { display: grid; place-items: center; width: 44px; height: 44px; margin: 8px 0; border-radius: 6px; background: var(--color-surface); box-shadow: var(--shadow-control); }
+body.toybox-theme #rightside > div > button:active { background: var(--color-surface-soft); box-shadow: var(--shadow-pressed); }
 /* The mask stays rendered and fades with opacity; at rest visibility keeps it unpainted, so its blur costs nothing, and clicks pass through while it fades out. */
 body.toybox-theme #search-mask { display: block; visibility: hidden; opacity: 0; pointer-events: none; background: #15253666; -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); transition: opacity var(--motion-fast) var(--ease-in), visibility 0s linear var(--motion-fast); }
 html.toybox-search-open body.toybox-theme #search-mask { visibility: visible; opacity: 1; pointer-events: auto; transition: opacity var(--motion-fast) var(--ease-out); }
@@ -349,7 +383,7 @@ body.toybox-theme #local-search .search-dialog { top: max(32px, 12vh); top: max(
 body.toybox-theme #local-search .search-nav { display: flex; align-items: center; gap: 12px; margin: 0 0 20px; font-size: 20px; font-weight: 700; }
 body.toybox-theme #local-search .search-close-button { margin-left: auto; width: 44px; height: 44px; padding: 0; color: var(--color-muted); }
 body.toybox-theme #local-search .local-search-box input { min-height: 52px; padding: 12px 16px; border: 1px solid var(--color-border-strong); border-radius: 6px; background: var(--color-desk); color: var(--color-ink); font: inherit; }
-body.toybox-theme #local-search .local-search-box input:focus { outline: 2px solid var(--accent-secondary); outline-offset: 2px; }
+body.toybox-theme #local-search .local-search-box input:focus { outline: 2px solid var(--accent-secondary-ink); outline-offset: 2px; }
 body.toybox-theme #local-search hr { border: 0; border-top: 1px solid var(--color-border); margin: 20px 0; }
 body.toybox-theme #local-search .search-wrap { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 body.toybox-theme #local-search #local-search-results { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -382,7 +416,7 @@ body.toybox-theme #local-search .search-result-stats, body.toybox-theme #loading
 body.toybox-theme .pixel-cover-fallback { min-height: 100%; background-size: cover !important; background-position: center !important; }
 body.toybox-theme #sidebar-menus { overscroll-behavior: contain; background: var(--color-surface); color: var(--color-ink); }
 body.toybox-theme #sidebar-menus .site-page { min-height: 44px; display: flex; align-items: center; gap: 12px; }
-body.toybox-theme #sidebar-menus .site-page.pixel-active { color: var(--accent-primary); }
+body.toybox-theme #sidebar-menus .site-page.pixel-active { color: var(--accent-primary-ink); }
 body.toybox-theme #error-wrap { max-width: 1040px; margin: 48px auto; }
 body.toybox-theme .error-content { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 8px; box-shadow: var(--shadow-card); }
 body.toybox-theme .error_title { color: var(--accent-primary); }

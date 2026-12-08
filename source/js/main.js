@@ -1,3 +1,7 @@
+// iOS Safari applies :active only while some touchstart listener exists; this empty one gives taps their
+// pressed look, which stands in for the hover looks that are gated to (hover: hover).
+document.addEventListener('touchstart', () => {}, { passive: true })
+
 document.addEventListener('DOMContentLoaded', function () {
   let headerContentWidth, $nav
   let mobileSidebarOpen = false
@@ -360,7 +364,10 @@ document.addEventListener('DOMContentLoaded', function () {
       detectItem = currentIndex
 
       if (isToc) {
-        $cardToc.querySelectorAll('.active').forEach(i => { i.classList.remove('active') })
+        $cardToc.querySelectorAll('.active').forEach(i => {
+          i.classList.remove('active')
+          i.removeAttribute('aria-current')
+        })
 
         if (currentId === '') {
           autoScrollToc(null)
@@ -370,6 +377,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const currentActive = Array.from($tocLink).find(link => link.getAttribute('href') === currentId)
         if (!currentActive) return
         currentActive.classList.add('active')
+        currentActive.setAttribute('aria-current', 'location')
 
         setTimeout(() => {
           autoScrollToc(currentActive)

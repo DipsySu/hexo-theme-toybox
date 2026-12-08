@@ -922,12 +922,17 @@
     var onHome = document.body.classList.contains('toybox-home')
     document.querySelectorAll('#nav .site-page, #sidebar-menus .site-page').forEach(function(a) {
       a.classList.remove('pixel-active')
+      a.removeAttribute('aria-current')
       // 跳过站外链接，避免外站路径误命中本站路径（如外链 /about 撞本站 /about）
       var lp = stripRoot(internalPathForLink(a))
       if (!lp) return
       // 首页项只认首页本身；其他项精确匹配或命中子路径（如 /archives/page/2 命中 /archives）
       var active = lp === '/' ? onHome || here === '/' : lp === here || here.indexOf(lp + '/') === 0
-      if (active) a.classList.add('pixel-active')
+      if (active) {
+        a.classList.add('pixel-active')
+        // Screen readers hear the exact page as the current page and a section above it as the current item.
+        a.setAttribute('aria-current', lp === here ? 'page' : 'true')
+      }
     })
   }
 

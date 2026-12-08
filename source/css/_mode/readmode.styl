@@ -23,9 +23,13 @@ if hexo-config('readmode')
     .exit-readmode
       border-radius: 8px
       font-size: 16px
-      transition: background .3s
+      transition: background var(--motion-fast) var(--ease-out)
 
-      &:hover
+      @media (hover: hover)
+        &:hover
+          background: var(--exit-btn-hover)
+
+      &:active
         background: var(--exit-btn-hover)
 
     & > canvas

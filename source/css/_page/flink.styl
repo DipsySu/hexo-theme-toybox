@@ -7,6 +7,8 @@
       padding: 10px 10px 0
       text-align: center
 
+      // Friend cards share the library's surface and border; hover and press tint the card in place,
+      // without the old icon collapse that animated width and margin.
       & > .flink-list-item
         position: relative
         float: left
@@ -14,9 +16,11 @@
         margin: 15px 7px
         width: calc(100% / 3 - 15px)
         height: 90px
+        border: 1px solid var(--color-border)
         border-radius: 8px
+        background: var(--color-surface)
         line-height: 17px
-        -webkit-transform: translateZ(0)
+        transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out)
 
         +maxWidth1024()
           width: calc(50% - 15px) !important
@@ -24,31 +28,26 @@
         +maxWidth600()
           width: calc(100% - 15px) !important
 
-        &:hover
-          .flink-item-icon
-            margin-left: -10px
-            width: 0
+        @media (hover: hover)
+          &:hover
+            border-color: var(--color-border-strong)
+            background: var(--color-surface-soft)
 
-        &:before
-          position: absolute
-          top: 0
-          right: 0
-          bottom: 0
-          left: 0
-          z-index: -1
-          background: var(--text-bg-hover)
-          content: ''
-          transition: transform .3s ease-out
-          transform: scale(0)
+        &:active
+          border-color: var(--color-border-strong)
+          background: var(--color-surface-soft)
 
-        &:hover:before,
-        &:focus:before,
-        &:active:before
-          transform: scale(1)
-
+        // The link fills the card so its focus ring outlines the whole card, drawn inside because the card
+        // clips its overflow.
         a
+          display: block
+          height: 100%
+          border-radius: 7px
           color: var(--font-color)
           text-decoration: none
+
+          &:focus-visible
+            outline-offset: -3px
 
           .flink-item-icon
             float: left
@@ -57,7 +56,6 @@
             width: 60px
             height: 60px
             border-radius: 35px
-            transition: width .3s ease-out
 
             img
               width: 100%

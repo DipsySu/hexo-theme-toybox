@@ -10,7 +10,9 @@
 
 // Pixel icon for a pseudo-element: currentColor seen through an SVG mask.
 // The box is 1em wide and one line tall, like the icon-font glyph it replaced.
-pixelIcon(icon)
+// Forced colours would paint the mask Canvas and hide it, so there the icon takes the system text colour
+// of where it sits (`forced`: LinkText inside links).
+pixelIcon(icon, forced = CanvasText)
   display: inline-block
   width: 1em
   background-color: currentColor
@@ -18,20 +20,26 @@ pixelIcon(icon)
   -webkit-mask: icon center / 1em 1em no-repeat
   mask: icon center / 1em 1em no-repeat
 
+  @media (forced-colors: active)
+    forced-color-adjust: none
+    background-color: forced
+
 // card hover
 .cardHover
   border-radius: 8px
   box-shadow: var(--card-box-shadow)
   transition: box-shadow var(--motion-fast) var(--ease-out)
 
-  &:hover
-    box-shadow: var(--card-hover-box-shadow)
+  @media (hover: hover)
+    &:hover
+      box-shadow: var(--card-hover-box-shadow)
 
 .postImgHover
-  &:hover
-    .cover
-      opacity: .8
-      transform: scale(1.1)
+  @media (hover: hover)
+    &:hover
+      .cover
+        opacity: .8
+        transform: scale(1.1)
 
   .cover
     transition: opacity var(--motion-slow) var(--ease-out), transform var(--motion-slow) var(--ease-out), filter 375ms ease-in .2s

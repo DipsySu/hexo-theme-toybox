@@ -6,8 +6,9 @@ beautify()
       margin-left: unit((-(fontsize + 6)), 'px')
       font-size: unit(fontsize, 'px')
 
-    &:hover
-      padding-left: unit(fontsize + 18, 'px')
+    @media (hover: hover)
+      &:hover
+        padding-left: unit(fontsize + 18, 'px')
 
   h1,
   h2,
@@ -26,9 +27,10 @@ beautify()
       transition: color var(--motion-fast) var(--ease-out)
       pixelIcon($pixel-icon-link)
 
-    &:hover
-      &:before
-        color: $light-blue
+    @media (hover: hover)
+      &:hover
+        &:before
+          color: var(--accent-secondary)
 
   h1
     headStyle(20)
@@ -59,9 +61,10 @@ beautify()
       font-weight: 600
       font-size: 1.05em
 
-    &:hover
-      &::marker
-        color: var(--pseudo-hover)
+    @media (hover: hover)
+      &:hover
+        &::marker
+          color: var(--pseudo-hover)
 
   ul > li
     list-style-type: circle
@@ -73,8 +76,9 @@ beautify()
   a
     color: $theme-link-color
 
-    &:hover
-      text-decoration: underline
+    @media (hover: hover)
+      &:hover
+        text-decoration: underline
 
   img
     display: block
@@ -105,15 +109,16 @@ beautify()
   if hexo-config('anchor.button.enable')
     a.headerlink
       &:after
-        pixelIcon($pixel-icon-link)
+        pixelIcon($pixel-icon-link, LinkText)
         float: right
         color: var(--headline-presudo)
         font-size: .95em
         transition: color var(--motion-fast) var(--ease-out), opacity var(--motion-fast) var(--ease-out)
 
-      &:hover
-        &:after
-          color: var(--pseudo-hover)
+      @media (hover: hover)
+        &:hover
+          &:after
+            color: var(--pseudo-hover)
 
     if !hexo-config('anchor.button.always_show')
       a.headerlink
@@ -167,10 +172,17 @@ beautify()
       content: ''
 
     .post-meta__tags
-      transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out), box-shadow var(--motion-fast) var(--ease-out), color var(--motion-fast) var(--ease-out)
+      transition: background-color var(--motion-fast) var(--ease-out), border-color var(--motion-fast) var(--ease-out)
 
-      &:hover
-        background: $light-blue
+      @media (hover: hover)
+        &:hover
+          border-color: var(--accent-secondary)
+          background: var(--toy-aqua-soft)
+
+      // A tap cannot hover, so the press shows the same chip look.
+      &:active
+        border-color: var(--accent-secondary)
+        background: var(--toy-aqua-soft)
 
   .post-copyright
     position: relative
@@ -195,5 +207,6 @@ beautify()
           text-decoration: underline
           word-break: break-word
 
-          &:hover
-            text-decoration: none
+          @media (hover: hover)
+            &:hover
+              text-decoration: none

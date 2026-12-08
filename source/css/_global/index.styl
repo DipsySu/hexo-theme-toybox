@@ -83,9 +83,14 @@ table
     border: 1px solid var(--light-grey)
     vertical-align: middle
 
+// Selected text keeps 4.5:1 or more in both colour modes.
 *::selection
-  background: $theme-text-selection-color
-  color: #F7F7F7
+  background: #bfe9f3
+  color: #202633
+
+[data-theme='dark'] *::selection
+  background: #146f86
+  color: #eef2f7
 
 button
   outline: 0

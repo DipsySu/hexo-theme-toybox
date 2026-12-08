@@ -59,8 +59,12 @@
         color: var(--font-color)
         font-size: 1.15em
 
-        &:hover
-          background: var(--text-bg-hover)
+        @media (hover: hover)
+          &:hover
+            background: var(--color-surface-soft)
+
+        &:active
+          background: var(--color-surface-soft)
 
         i:first-child
           width: 15%

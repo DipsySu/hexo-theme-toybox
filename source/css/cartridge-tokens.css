@@ -17,13 +17,16 @@ body.toybox-theme {
   --color-surface-soft: #edf2f6;
   --color-surface-muted: #e5ebf0;
   --color-ink: #202633;
-  --color-muted: #697586;
+  --color-muted: #5e6b7c; /* 4.5:1 or more on every light surface, code blocks and slot lights included */
   --color-border: #d9e0e7;
   --color-border-strong: #aab7c4;
   --accent-primary: #ef4b43;
   --accent-primary-depth: #b93130;
+  /* Accent text and selected labels: the bright accents stay below 4.5:1 on light surfaces. */
+  --accent-primary-ink: var(--accent-primary-depth);
   --accent-secondary: #16a6c8;
   --accent-secondary-depth: #08768f;
+  --accent-secondary-ink: var(--accent-secondary-depth);
   --accent-warning: #ffc643;
   --accent-warning-depth: #b48416;
   --accent-success: #51bd71;
@@ -54,8 +57,10 @@ body.toybox-theme {
   --color-border-strong: #697b8c;
   --accent-primary: #ff7069;
   --accent-primary-depth: #b33632;
+  --accent-primary-ink: var(--accent-primary);
   --accent-secondary: #45c1dd;
   --accent-secondary-depth: #146f86;
+  --accent-secondary-ink: var(--accent-secondary);
   --accent-warning: #ffcf62;
   --accent-success: #6ed08b;
   --toy-aqua-soft: #233f49;

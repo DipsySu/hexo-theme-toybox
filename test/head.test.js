@@ -172,7 +172,8 @@ test('head renders the bootstrap before one bundled stylesheet and gates home-on
   assert.doesNotMatch(head, /fusion-pixel-fonts\.css|fancybox_css|fontawesome/)
 
   const bundle = read('source/css/index.styl')
-  assert.match(bundle, /@import 'pixel-icons\.css'\n@import 'cartridge-tokens\.css'\n@import 'toybox-theme\.css'\n@import 'toybox-settings\.css'\n$/)
+  // The forced-colours overrides close the bundle, after every rule they replace.
+  assert.match(bundle, /@import 'pixel-icons\.css'\n@import 'cartridge-tokens\.css'\n@import 'toybox-theme\.css'\n@import 'toybox-settings\.css'\n(?:\/\/.*\n)?@import 'toybox-forced-colors\.css'\n$/)
   const homeBundle = read('source/css/toybox-home.styl')
   assert.match(homeBundle, /@import 'home-toybox\.css'\n@import 'cartridge-tilt\.css'\n@import 'sprite-lab\.css'\n$/)
 })

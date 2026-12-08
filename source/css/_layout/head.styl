@@ -44,8 +44,9 @@
           display: none
 
     a
-      &:hover
-        text-decoration: underline
+      @media (hover: hover)
+        &:hover
+          text-decoration: underline
 
 #nav
   z-index: 90
@@ -106,8 +107,12 @@
         li
           list-style: none
 
-          &:hover
-            background: var(--text-bg-hover)
+          @media (hover: hover)
+            &:hover
+              background: var(--color-surface-soft)
+
+          &:active
+            background: var(--color-surface-soft)
 
           &:first-child
             border-top-left-radius: 5px

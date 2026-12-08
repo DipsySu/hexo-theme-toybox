@@ -158,3 +158,12 @@
 .fa-times::before { -webkit-mask-image: var(--pi-close); mask-image: var(--pi-close); }
 .fa-envelope::before { -webkit-mask-image: var(--pi-mail); mask-image: var(--pi-mail); }
 .fa-github::before { -webkit-mask-image: var(--pi-github); mask-image: var(--pi-github); }
+
+/* 强制颜色模式（Windows 对比度主题）会把背景色换成系统的 Canvas，遮罩里的图标随之消失。
+   图标在这里退出强制配色，改用所在位置的系统文字色：普通文字 CanvasText，链接 LinkText，按钮 ButtonText，禁用按钮 GrayText。 */
+@media (forced-colors: active) {
+  [class*='fa-']::before { forced-color-adjust: none; background-color: CanvasText !important; }
+  a [class*='fa-']::before, a[class*='fa-']::before { background-color: LinkText !important; }
+  button [class*='fa-']::before, button[class*='fa-']::before { background-color: ButtonText !important; }
+  button:disabled [class*='fa-']::before, button[class*='fa-']:disabled::before { background-color: GrayText !important; }
+}
