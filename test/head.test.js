@@ -161,9 +161,17 @@ test('viewport-fit=cover comes with safe-area insets that are zero on screens wi
   assert.match(head, /meta\(name='viewport' content='[^']*viewport-fit=cover/)
   const rules = cssRules(read('source/css/toybox-theme.css'))
   const insets = rules.filter(rule => Object.values(rule.declarations).some(value => value.includes('safe-area-inset')))
-  // Bare env() values only, each on its own side: nothing moves where every inset is 0.
+  // Bare env() values only, each on its own side: nothing moves where every inset is 0. The one exception is the
+  // short-screen nav, which scrolls inside #body-wrap's inset padding and reaches back out to both screen edges;
+  // with every inset at 0 its calc() values are its plain 0 and 100% (test/safe-area-nav.test.js).
   for (const rule of insets) {
     for (const [property, value] of Object.entries(rule.declarations)) {
+      if (!value.includes('safe-area-inset')) continue
+      if (property === 'left' || property === 'width') {
+        assert.ok(rule.selectors.every(selector => / #nav$/.test(selector)), `${rule.selectors.join(', ')} { ${property}: ${value} }`)
+        assert.match(value, /^calc\(/)
+        continue
+      }
       const side = (value.match(/^env\(safe-area-inset-(top|right|bottom|left)\)$/) || [])[1]
       assert.equal(side, property.split('-')[1], `${rule.selectors.join(', ')} { ${property}: ${value} }`)
     }
