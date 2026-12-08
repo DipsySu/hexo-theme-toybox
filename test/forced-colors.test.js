@@ -54,8 +54,18 @@ test('the navigation tells assistive technology which item is current', () => {
       classList: { add: name => classes.add(name), remove: name => classes.delete(name) }
     }
   })
-  const context = { URL, location: { origin: 'https://example.com', pathname: '/archives/' }, document: { querySelectorAll: () => links } }
-  const code = section(ANIM, '  function internalPathForLink(link)', '  function isClearedPath(') + section(ANIM, '  function normPath(p)', '  function enhancePixelUi()')
+  const bodyClasses = new Set()
+  const context = {
+    URL,
+    location: { origin: 'https://example.com', pathname: '/archives/' },
+    window: { GLOBAL_CONFIG: { root: '/' } },
+    document: { body: { classList: { contains: name => bodyClasses.has(name) } }, querySelectorAll: () => links }
+  }
+  const code = [
+    section(ANIM, '  function rootPath(path) {', '  // toybox-settings.js loads first'),
+    section(ANIM, '  function internalPathForLink(link)', '  function isClearedPath('),
+    section(ANIM, '  // 把路径归一化', '  function enhancePixelUi()')
+  ].join('\n')
   const markActiveNav = evaluate(code, context, 'markActiveNav')
   const states = () => links.map(link => link.attributes['aria-current'] || '')
 
@@ -65,7 +75,9 @@ test('the navigation tells assistive technology which item is current', () => {
   context.location.pathname = '/archives/2026/12/'
   markActiveNav()
   assert.deepEqual(states(), ['', 'true', '', ''])
+  // is_home() marks every home page, paginated ones included.
   context.location.pathname = '/page/2/'
+  bodyClasses.add('toybox-home')
   markActiveNav()
   assert.deepEqual(states(), ['true', '', '', ''])
   assert.equal(links[1].classes.has('pixel-active'), false)

@@ -341,7 +341,8 @@ test('the theme pins the navigation from the first frame and keeps Butterfly nav
   assert.match(css, /\.toybox-collection-view :where\(#page-header:not\(\.fixed\) ~ #content-inner\) \.toybox-collection-rail \{ top: 24px; max-height: calc\(100svh - 48px\); \}/)
   // Fragment jumps (heading links, the skip link) and focus scrolling land below the pinned bar on non-article pages.
   const padding = value => `html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) { scroll-padding-top: ${value}; }`
-  assert.ok(css.slice(0, css.indexOf('@media')).includes(padding('144px')), '128px bar')
+  // Top-level rules start the line; one-line @media (hover: hover) wrappers sit before it, so it is no longer before every @media.
+  assert.ok(css.split('\n').includes(padding('144px')), '128px bar')
   assert.ok(block('(max-width: 900px)').includes(padding('104px')), '88px bar')
   assert.ok(block('(max-height: 500px)').includes(padding('auto')), 'the bar scrolls away on short screens')
 })
@@ -781,7 +782,8 @@ test('print styles drop the page furniture, wrap code and print dark mode in the
   const declarations = (source, selector) => {
     const start = source.indexOf(selector + ' {')
     assert.ok(start >= 0, selector)
-    const body = source.slice(source.indexOf('{', start) + 1, source.indexOf('}', start))
+    // Comments may sit between declarations (the token blocks explain their contrast choices).
+    const body = source.slice(source.indexOf('{', start) + 1, source.indexOf('}', start)).replace(/\/\*[\s\S]*?\*\//g, '')
     return Object.fromEntries(body.split(';').map(item => item.trim()).filter(Boolean).map(item => [item.slice(0, item.indexOf(':')).trim(), item.slice(item.indexOf(':') + 1).trim()]))
   }
   const tokens = read('source/css/cartridge-tokens.css')

@@ -179,7 +179,17 @@ test('the sprite lab names what holds its preview still', () => {
 })
 
 function activeNav(pathname, root, links, bodyClasses) {
-  const anchors = links.map(href => ({ href, classList: classList(), getAttribute: () => href }))
+  const anchors = links.map(href => {
+    const attributes = {}
+    return {
+      href,
+      attributes,
+      classList: classList(),
+      getAttribute: name => name === 'href' ? href : attributes[name],
+      setAttribute: (name, value) => { attributes[name] = String(value) },
+      removeAttribute: name => { delete attributes[name] }
+    }
+  })
   const context = {
     URL,
     location: { pathname, origin: 'https://example.com' },
