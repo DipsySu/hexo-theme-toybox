@@ -646,6 +646,17 @@ test('print styles drop the page furniture, wrap code and print dark mode in the
   const printedCode = declarations(print, "[data-theme='dark'] body.toybox-post #article-container .highlight")
   for (const name of Object.keys(printedCode)) assert.equal(printedCode[name], lightCode[name], name)
   assert.match(print, /\[data-theme='dark'\] body\.toybox-post #article-container a, [^{]*\{ color: var\(--accent-secondary-depth\); \}/)
+
+  // paper-stage.css loads after index.css, so its dark block outranks the reset above: the paper appearance (the
+  // theme default) resets its own tokens, plus the paper ones that reset overrides (the shadows), in its print block.
+  const paper = read('source/css/paper-stage.css')
+  const paperPrint = paper.slice(paper.indexOf('@media print {'))
+  const paperLight = declarations(paper, '\nbody.toybox-paper')
+  const paperDark = declarations(paper, "[data-theme='dark'] body.toybox-paper")
+  const paperPrinted = declarations(paperPrint, "[data-theme='dark'] body.toybox-paper")
+  const paperNames = [...new Set([...Object.keys(paperDark), ...Object.keys(dark).filter(name => name in paperLight)])]
+  assert.deepEqual(Object.keys(paperPrinted).sort(), paperNames.sort(), 'every dark paper token is reset for paper')
+  for (const name of paperNames) assert.equal(paperPrinted[name], paperLight[name] || light[name], name + ' must mirror its light value')
 })
 
 test('inline GLOBAL_CONFIG survives quotes, backslashes and closing script tags', () => {
