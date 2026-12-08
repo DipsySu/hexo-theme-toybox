@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const test = require('node:test')
 const vm = require('node:vm')
 const yaml = require('js-yaml')
-const { classList, clock, compile, evaluate, loadHexo, read, section, settingsRuntime } = require('./helpers')
+const { classList, clock, compile, evaluate, loadHexo, read, section, settingsRuntime, walk } = require('./helpers')
 
 const utilsSource = read('source/js/utils.js')
 
@@ -740,21 +740,14 @@ test('back-to-top and contents jumps skip the glide under reduced motion; infini
   }
 })
 
-test('printing loads every lazy image first and restores lazy loading afterwards', () => {
-  const listeners = {}
-  const image = (name, loading) => ({ name, attributes: { loading }, setAttribute (key, value) { this.attributes[key] = value } })
-  const images = [image('below the fold', 'lazy'), image('cover', 'eager'), image('far below', 'lazy')]
-  const context = {
-    window: { addEventListener: (type, listener) => { listeners[type] = listener } },
-    document: { querySelectorAll: selector => selector === 'img[loading="lazy"]' ? images.filter(img => img.attributes.loading === 'lazy') : [] }
+test('printing leaves lazy images to the browser: nothing switches them to eager on beforeprint', () => {
+  // Chrome loads the lazy images it deferred when printing starts and waits for them before it lays the pages out.
+  // Images a beforeprint handler had switched to eager were no longer deferred, so it laid the pages out at once, and
+  // those still loading, with no size yet, dropped out of the printout.
+  for (const relative of [...walk('source/js', /\.js$/), ...walk('layout', /\.pug$/)]) {
+    assert.doesNotMatch(read(relative), /beforeprint|afterprint|matchMedia\(\s*['"]print/, relative)
   }
-  evaluate(section('source/js/main.js', '  // Printing or saving a PDF', '  adjustMenu(true)'), context, '0')
-  listeners.beforeprint()
-  assert.deepEqual(images.map(img => img.attributes.loading), ['eager', 'eager', 'eager'])
-  listeners.afterprint()
-  assert.deepEqual(images.map(img => img.attributes.loading), ['lazy', 'eager', 'lazy'])
-  listeners.afterprint()
-  assert.deepEqual(images.map(img => img.attributes.loading), ['lazy', 'eager', 'lazy'], 'a second afterprint changes nothing')
+  assert.doesNotMatch(read('source/css/toybox-theme.css'), /beforeprint/, 'no comment promises a print handler')
 })
 
 test('print styles drop the page furniture, wrap code and print dark mode in the light palette', () => {

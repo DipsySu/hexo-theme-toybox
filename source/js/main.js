@@ -559,19 +559,6 @@ document.addEventListener('DOMContentLoaded', function () {
     })
   }
 
-  // Printing or saving a PDF lays the whole article out at once, so lazy images
-  // that were never scrolled to would print empty: they load eagerly until
-  // printing ends.
-  let printEager = []
-  window.addEventListener('beforeprint', () => {
-    printEager = Array.from(document.querySelectorAll('img[loading="lazy"]'))
-    printEager.forEach(img => { img.setAttribute('loading', 'eager') })
-  })
-  window.addEventListener('afterprint', () => {
-    printEager.forEach(img => { img.setAttribute('loading', 'lazy') })
-    printEager = []
-  })
-
   adjustMenu(true)
   $nav.classList.add('show')
 

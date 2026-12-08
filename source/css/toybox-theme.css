@@ -511,7 +511,7 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
    their resting frame instead of freezing mid-turn (an upside-down avatar), and no delay holds a change back. */
 @media (prefers-reduced-motion: reduce) { body.toybox-theme *, body.toybox-theme *::before, body.toybox-theme *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; animation-delay: 0s !important; transition-duration: .01ms !important; transition-delay: 0s !important; scroll-behavior: auto !important; } }
 /* Print and PDF: the article and its copyright notice on white paper, without the page furniture.
-   main.js switches lazy images to eager loading on beforeprint. */
+   Lazy images are left to the browser: Chrome loads them and waits for them before it lays the pages out. */
 @media print {
   #nav, #rightside, #sidebar, #footer, #local-search, #toybox-preferences-panel, #pixel-particles-canvas, .pixel-sprite-test-panel, .pixel-manual-index, .toybox-reader-toolbar, .toybox-post-back, .exit-readmode, .tag_share .social-share, #pagination, .relatedPosts { display: none !important; }
   body.toybox-theme #page-header { min-height: 0 !important; padding-top: 0 !important; }
