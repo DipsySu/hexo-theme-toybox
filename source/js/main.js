@@ -315,7 +315,7 @@ document.addEventListener('DOMContentLoaded', function () {
         const heading = document.getElementById(decodeURIComponent($target.getAttribute('href').slice(1)))
         if (!heading) return
         e.preventDefault()
-        const offset = parseFloat(window.getComputedStyle(heading).scrollMarginTop) || 80
+        const offset = parseFloat(window.getComputedStyle(heading).scrollMarginTop) || 180
         window.scrollTo({ top: Math.max(0, btf.getEleTop(heading) - offset), behavior: btf.scrollBehavior() })
         if (window.innerWidth <= 900) {
           window.mobileToc.close()
@@ -350,7 +350,7 @@ document.addEventListener('DOMContentLoaded', function () {
       let currentIndex = ''
 
       list.forEach(function (ele, index) {
-        if (top >= btf.getEleTop(ele) - (parseFloat(window.getComputedStyle(ele).scrollMarginTop) || 80) - 4) {
+        if (top >= btf.getEleTop(ele) - (parseFloat(window.getComputedStyle(ele).scrollMarginTop) || 180) - 4) {
           const id = ele.id
           currentId = id ? '#' + encodeURI(id) : ''
           currentIndex = index

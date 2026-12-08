@@ -338,7 +338,7 @@ test('the theme pins the navigation from the first frame and keeps Butterfly nav
   const block = query => css.slice(css.lastIndexOf(`@media ${query} {`), css.indexOf('\n}', css.lastIndexOf(`@media ${query} {`)))
   // The rail's 152px offset clears the pinned bar; with nav.fixed: false the header scrolls away. :where() keeps
   // the rule as weak as the base one, so the narrow-screen static rail and the short-screen offset still win.
-  assert.match(css, /\.toybox-collection-view :where\(#page-header:not\(\.fixed\) ~ #content-inner\) \.toybox-collection-rail \{ top: 24px; max-height: calc\(100svh - 48px\); \}/)
+  assert.match(css, /\.toybox-collection-view :where\(#page-header:not\(\.fixed\) ~ #content-inner\) \.toybox-collection-rail \{ top: 24px; max-height: calc\(100vh - 48px\); max-height: calc\(100svh - 48px\); \}/)
   // Fragment jumps (heading links, the skip link) and focus scrolling land below the pinned bar on non-article pages.
   const padding = value => `html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) { scroll-padding-top: ${value}; }`
   // Top-level rules start the line; one-line @media (hover: hover) wrappers sit before it, so it is no longer before every @media.
@@ -474,7 +474,7 @@ test('the drawer is a named toggle that Escape closes and closed links cannot be
   assert.match(closed('#menu-mask'), /pointer-events: none/)
   // The global `a { transition: all }` would also transition the inherited visibility, keeping the links
   // hidden (and refusing focus) for the first frames after the panel opens.
-  const reset = read('source/css/toybox-theme.css').match(/:is\(#sidebar-menus, #card-toc\) a \{ transition-property: ([^;]+);/)
+  const reset = read('source/css/toybox-theme.css').match(/#sidebar-menus a, body\.toybox-theme #card-toc a \{ transition-property: ([^;]+);/)
   assert.ok(reset, 'drawer and contents links have their own transition list')
   assert.doesNotMatch(reset[1], /all|visibility/)
   assert.match(read('source/css/_global/function.styl'), /animation: sidebarItem var\(--motion-base\) var\(--ease-out\) both/)

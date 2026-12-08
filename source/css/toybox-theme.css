@@ -17,7 +17,7 @@ body button:not([class^='f-']) { min-height: 44px; border: 1px solid var(--color
 body button:not([class^='f-']):active { border-color: var(--color-border-strong); background: var(--color-surface-soft); box-shadow: var(--shadow-pressed); }
 body button:not([class^='f-']):disabled { opacity: .4; cursor: default; }
 body.toybox-theme .f-button { box-sizing: content-box; }
-body.toybox-theme #body-wrap { min-height: 100svh; position: relative; z-index: 1; }
+body.toybox-theme #body-wrap { min-height: 100vh; min-height: 100svh; position: relative; z-index: 1; }
 body.toybox-theme #page-header { min-height: 128px; background: var(--color-surface); background-image: none !important; margin: 0; border-bottom: 1px solid var(--color-border); }
 body.toybox-theme #page-header #nav { position: relative; top: 0; left: 0; display: flex; gap: 24px; justify-content: space-between; width: 100%; height: 128px; padding: 0 max(40px, calc((100% - 1440px) / 2)); background: var(--color-surface); transition: none; }
 /* nav.fixed pins the bar from the first frame; without it the bar stays in the flow. nav-fixed
@@ -54,7 +54,7 @@ body.toybox-theme #toggle-menu button { display: grid; place-items: center; widt
 @media (hover: hover) { body.toybox-theme #toggle-menu button:hover { color: var(--accent-primary); } }
 /* The drawer and the mobile contents open by switching visibility. Their links fade colours and slide, but must
    never transition visibility, or they stay hidden, and refuse focus, for the first frames after opening. */
-body.toybox-theme :is(#sidebar-menus, #card-toc) a { transition-property: color, background-color, border-color, opacity, transform; }
+body.toybox-theme #sidebar-menus a, body.toybox-theme #card-toc a { transition-property: color, background-color, border-color, opacity, transform; }
 
 /* Secondary pages use the same title rhythm, without an extra decorative frame. */
 body.toybox-theme #page-header #page-site-info { position: relative; width: calc(100% - 80px); max-width: 1120px; padding: 36px 0 32px; margin: 0 auto; text-align: left; }
@@ -87,9 +87,9 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 @media (hover: hover) { .toybox-collection-view .toybox-collection-nav-link:hover { color: var(--color-ink); border-bottom-color: var(--color-border-strong); } }
 .toybox-collection-view .toybox-collection-nav-link.is-active { color: var(--accent-primary-ink); border-bottom-color: var(--accent-primary); }
 .toybox-collection-view .toybox-ledger { display: grid; grid-template-columns: 192px minmax(0, 1fr); gap: 32px; align-items: start; }
-.toybox-collection-view .toybox-collection-rail { position: sticky; top: 152px; min-width: 0; max-height: calc(100svh - 176px); overflow-y: auto; }
+.toybox-collection-view .toybox-collection-rail { position: sticky; top: 152px; min-width: 0; max-height: calc(100vh - 176px); max-height: calc(100svh - 176px); overflow-y: auto; }
 /* Without the pinned bar (nav.fixed: false) the header scrolls away, so the rail sticks near the top instead. */
-.toybox-collection-view :where(#page-header:not(.fixed) ~ #content-inner) .toybox-collection-rail { top: 24px; max-height: calc(100svh - 48px); }
+.toybox-collection-view :where(#page-header:not(.fixed) ~ #content-inner) .toybox-collection-rail { top: 24px; max-height: calc(100vh - 48px); max-height: calc(100svh - 48px); }
 .toybox-collection-view .toybox-rail-back { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-bottom: 8px; color: var(--color-muted); font-size: 13px; }
 .toybox-collection-view .toybox-rail-list { margin: 0; padding: 0; list-style: none; border-left: 1px solid var(--color-border); }
 .toybox-collection-view .toybox-rail-link { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin-left: -1px; padding: 8px 10px 8px calc(14px + var(--rail-depth, 0) * 14px); border-left: 3px solid transparent; color: var(--color-ink); font-size: 14px; transition: background-color 150ms, color 150ms; }
@@ -113,7 +113,7 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 .toybox-collection-view .toybox-ledger-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
 .toybox-collection-view .toybox-ledger-body { min-width: 0; }
 .toybox-collection-view .toybox-ledger-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--color-ink); font-size: 17px; font-weight: 650; line-height: 1.5; overflow-wrap: anywhere; }
-.toybox-collection-view .toybox-ledger-title::after { content: ''; position: absolute; inset: 0; }
+.toybox-collection-view .toybox-ledger-title::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 @media (hover: hover) { .toybox-collection-view .toybox-ledger-row:hover .toybox-ledger-title { color: var(--accent-primary); } }
 @supports selector(:has(a)) {
   .toybox-collection-view .toybox-ledger-title:focus-visible { outline: none; }
@@ -254,11 +254,11 @@ body.toybox-post .toybox-reader-focus { background: var(--toy-yellow-soft); }
 .pixel-manual-body { display: grid; grid-template-columns: 220px minmax(0,1fr); align-items: start; gap: 48px; }
 .pixel-manual-body.is-single-page, html.hide-aside body.toybox-post .pixel-manual-body { grid-template-columns: minmax(0, var(--reading-max)); justify-content: center; }
 html.hide-aside body.toybox-post .pixel-manual-index { display: none !important; }
-body.toybox-post #card-toc.pixel-manual-index { display: block; position: sticky; top: var(--reader-top); min-width: 0; max-height: calc(100svh - 188px); padding: 0 20px 0 0; margin: 0; background: transparent; border: 0; border-right: 1px solid var(--color-border); box-shadow: none; border-radius: 0; }
+body.toybox-post #card-toc.pixel-manual-index { display: block; position: sticky; top: var(--reader-top); min-width: 0; max-height: calc(100vh - 188px); max-height: calc(100svh - 188px); padding: 0 20px 0 0; margin: 0; background: transparent; border: 0; border-right: 1px solid var(--color-border); box-shadow: none; border-radius: 0; }
 body.toybox-post #card-toc .item-headline { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; margin-bottom: 16px; }
 body.toybox-post #card-toc .toc-percentage { display: none; }
 body.toybox-post #card-toc .toc-number { display: none; }
-body.toybox-post #card-toc .toc-content { max-height: calc(100svh - 240px); overflow-y: auto; margin: 0; font-size: 13px; line-height: 1.6; }
+body.toybox-post #card-toc .toc-content { max-height: calc(100vh - 240px); max-height: calc(100svh - 240px); overflow-y: auto; margin: 0; font-size: 13px; line-height: 1.6; }
 body.toybox-post #card-toc ol { margin: 0; padding-left: 12px; list-style: none; }
 body.toybox-post #card-toc .toc-link { display: flex; align-items: center; min-height: 44px; padding: 7px 8px; border-left: 2px solid transparent; color: var(--color-muted); }
 body.toybox-post #card-toc .toc-link.active { color: var(--accent-primary-ink); background: var(--color-surface-soft); border-left-color: var(--accent-primary); }
@@ -266,7 +266,7 @@ body.toybox-post #article-container { min-width: 0; color: var(--color-ink); fon
 body.toybox-post #article-container > :first-child { margin-top: 0; }
 body.toybox-post #article-container p { margin: 0 0 1.5em; }
 body.toybox-post #article-container li > p { margin-bottom: .8em; }
-body.toybox-post #article-container :is(h1,h2,h3,h4,h5,h6) { padding-left: 0; color: var(--color-ink); line-height: 1.5; scroll-margin-top: 180px; }
+body.toybox-post #article-container h1, body.toybox-post #article-container h2, body.toybox-post #article-container h3, body.toybox-post #article-container h4, body.toybox-post #article-container h5, body.toybox-post #article-container h6 { padding-left: 0; color: var(--color-ink); line-height: 1.5; scroll-margin-top: 180px; }
 body.toybox-post #article-container h2 { margin: 40px 0 20px; padding-bottom: 10px; border-bottom: 1px solid var(--color-border); font-size: 25px; }
 body.toybox-post #article-container h3 { font-size: 20px; }
 body.toybox-post #article-container h1::before, body.toybox-post #article-container h2::before, body.toybox-post #article-container h3::before, body.toybox-post #article-container h4::before { content: none; }
@@ -285,16 +285,16 @@ body.toybox-post #article-container .highlight { --hl-color: var(--color-ink); -
 /* Reader palette: each highlight.js class Butterfly paints, and the matching Prism tokens, get a colour with 4.5:1
    or more on the code surface in both modes. Parameter lists, the punctuation of whole tags and the remaining
    Prism tokens keep the plain code colour instead of a Butterfly colour picked for a different background. */
-body.toybox-post #article-container .highlight :is(.params,.tag) { color: var(--hl-color); }
+body.toybox-post #article-container .highlight .params, body.toybox-post #article-container .highlight .tag { color: var(--hl-color); }
 body.toybox-post #article-container .highlight .token { color: inherit; }
-body.toybox-post #article-container .highlight :is(.comment,.quote,.token.comment,.token.cdata) { color: var(--color-muted); }
-body.toybox-post #article-container .highlight :is(.keyword,.selector-tag,.literal,.token.keyword,.token.boolean,.token.atrule) { color: var(--reader-code-keyword); }
-body.toybox-post #article-container .highlight :is(.string,.addition,.token.string,.token.char,.token.attr-value,.token.url,.token.inserted) { color: var(--reader-code-string); }
-body.toybox-post #article-container .highlight :is(.number,.attr,.attribute,.token.number,.token.property) { color: var(--reader-code-number); }
-body.toybox-post #article-container .highlight :is(.built_in,.type,.token.builtin,.token.class-name) { color: var(--reader-code-builtin); }
-body.toybox-post #article-container .highlight :is(.title,.function,.section,.token.selector) { color: var(--reader-code-title); }
-body.toybox-post #article-container .highlight :is(.variable,.regexp,.tag .name,.deletion,.token.regex,.token.tag,.token.deleted,.token.constant,.token.symbol) { color: var(--reader-code-var); }
-body.toybox-post #article-container .highlight :is(.meta,.tag .attr,.token.attr-name,.token.important,.token.prolog,.token.doctype) { color: var(--reader-code-meta); }
+body.toybox-post #article-container .highlight .comment, body.toybox-post #article-container .highlight .quote, body.toybox-post #article-container .highlight .token.comment, body.toybox-post #article-container .highlight .token.cdata { color: var(--color-muted); }
+body.toybox-post #article-container .highlight .keyword, body.toybox-post #article-container .highlight .selector-tag, body.toybox-post #article-container .highlight .literal, body.toybox-post #article-container .highlight .token.keyword, body.toybox-post #article-container .highlight .token.boolean, body.toybox-post #article-container .highlight .token.atrule { color: var(--reader-code-keyword); }
+body.toybox-post #article-container .highlight .string, body.toybox-post #article-container .highlight .addition, body.toybox-post #article-container .highlight .token.string, body.toybox-post #article-container .highlight .token.char, body.toybox-post #article-container .highlight .token.attr-value, body.toybox-post #article-container .highlight .token.url, body.toybox-post #article-container .highlight .token.inserted { color: var(--reader-code-string); }
+body.toybox-post #article-container .highlight .number, body.toybox-post #article-container .highlight .attr, body.toybox-post #article-container .highlight .attribute, body.toybox-post #article-container .highlight .token.number, body.toybox-post #article-container .highlight .token.property { color: var(--reader-code-number); }
+body.toybox-post #article-container .highlight .built_in, body.toybox-post #article-container .highlight .type, body.toybox-post #article-container .highlight .token.builtin, body.toybox-post #article-container .highlight .token.class-name { color: var(--reader-code-builtin); }
+body.toybox-post #article-container .highlight .title, body.toybox-post #article-container .highlight .function, body.toybox-post #article-container .highlight .section, body.toybox-post #article-container .highlight .token.selector { color: var(--reader-code-title); }
+body.toybox-post #article-container .highlight .variable, body.toybox-post #article-container .highlight .regexp, body.toybox-post #article-container .highlight .tag .name, body.toybox-post #article-container .highlight .deletion, body.toybox-post #article-container .highlight .token.regex, body.toybox-post #article-container .highlight .token.tag, body.toybox-post #article-container .highlight .token.deleted, body.toybox-post #article-container .highlight .token.constant, body.toybox-post #article-container .highlight .token.symbol { color: var(--reader-code-var); }
+body.toybox-post #article-container .highlight .meta, body.toybox-post #article-container .highlight .tag .attr, body.toybox-post #article-container .highlight .token.attr-name, body.toybox-post #article-container .highlight .token.important, body.toybox-post #article-container .highlight .token.prolog, body.toybox-post #article-container .highlight .token.doctype { color: var(--reader-code-meta); }
 [data-theme='dark'] body.toybox-post #article-container .highlight { --reader-code-keyword: #ff95b0; --reader-code-string: #85daa4; --reader-code-number: #ffcf62; --reader-code-builtin: #66d0e4; --reader-code-title: #9db8ff; --reader-code-var: #ffa07a; --reader-code-meta: #c9a2ff; }
 body.toybox-post #article-container .highlight pre:not([class*='language-']) { border: 0; border-radius: 0; box-shadow: none; margin: 0; padding: 0; }
 /* Prism keeps its own padding: pre.line-numbers reserves its left padding for the number column. */
@@ -346,7 +346,7 @@ body.toybox-post.read-mode #content-inner { max-width: var(--reading-max); }
 body.toybox-post.read-mode #post > .pixel-manual-body { display: grid !important; grid-template-columns: minmax(0,1fr); }
 body.toybox-post.read-mode .pixel-manual-index { display: none !important; }
 body.toybox-post.read-mode #post { padding: 24px 0 !important; }
-body.toybox-post.read-mode #article-container :is(h1,h2,h3,h4,h5,h6) { scroll-margin-top: 24px; }
+body.toybox-post.read-mode #article-container h1, body.toybox-post.read-mode #article-container h2, body.toybox-post.read-mode #article-container h3, body.toybox-post.read-mode #article-container h4, body.toybox-post.read-mode #article-container h5, body.toybox-post.read-mode #article-container h6 { scroll-margin-top: 24px; }
 body.toybox-post .exit-readmode { position: fixed; top: 20px; right: 20px; z-index: 100; width: 48px; height: 48px; }
 body.toybox-post #mobile-toc-button { display: none !important; }
 
@@ -412,7 +412,7 @@ body.toybox-theme #local-search .search-result-stats, body.toybox-theme #loading
 @media (any-pointer: coarse) {
   .toybox-collection-view .toybox-select select, .toybox-collection-view .toybox-rail-picker select, .toybox-collection-pager .toybox-page-picker select, .toybox-collection-view .toybox-filter-input input, body.toybox-theme #local-search .local-search-box input { font-size: 16px; }
 }
-#pixel-particles-canvas { position: fixed; inset: 0; z-index: 0; pointer-events: none; image-rendering: pixelated; }
+#pixel-particles-canvas { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; pointer-events: none; image-rendering: pixelated; }
 body.toybox-theme .pixel-cover-fallback { min-height: 100%; background-size: cover !important; background-position: center !important; }
 body.toybox-theme #sidebar-menus { overscroll-behavior: contain; background: var(--color-surface); color: var(--color-ink); }
 body.toybox-theme #sidebar-menus .site-page { min-height: 44px; display: flex; align-items: center; gap: 12px; }
@@ -494,16 +494,16 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
   html:has(> body.toybox-theme:not(.toybox-post) #page-header.fixed) { scroll-padding-top: auto; }
   body.toybox-post { --reader-top: 16px; }
   .toybox-reader-toolbar { position: static; }
-  body.toybox-post #article-container :is(h1,h2,h3,h4,h5,h6) { scroll-margin-top: 24px; }
+  body.toybox-post #article-container h1, body.toybox-post #article-container h2, body.toybox-post #article-container h3, body.toybox-post #article-container h4, body.toybox-post #article-container h5, body.toybox-post #article-container h6 { scroll-margin-top: 24px; }
 }
 @media (min-width: 901px) and (max-height: 500px) {
-  body.toybox-post #card-toc.pixel-manual-index { max-height: calc(100svh - 32px); }
-  body.toybox-post #card-toc .toc-content { max-height: calc(100svh - 84px); }
-  .toybox-collection-view .toybox-collection-rail { top: 16px; max-height: calc(100svh - 32px); }
+  body.toybox-post #card-toc.pixel-manual-index { max-height: calc(100vh - 32px); max-height: calc(100svh - 32px); }
+  body.toybox-post #card-toc .toc-content { max-height: calc(100vh - 84px); max-height: calc(100svh - 84px); }
+  .toybox-collection-view .toybox-collection-rail { top: 16px; max-height: calc(100vh - 32px); max-height: calc(100svh - 32px); }
 }
 @media (max-width: 900px) and (max-height: 500px) {
-  body.toybox-post #card-toc.pixel-manual-index { top: 8px; max-height: calc(100svh - 16px); }
-  body.toybox-post #card-toc .toc-content { max-height: calc(100svh - 100px); }
+  body.toybox-post #card-toc.pixel-manual-index { top: 8px; max-height: calc(100vh - 16px); max-height: calc(100svh - 16px); }
+  body.toybox-post #card-toc .toc-content { max-height: calc(100vh - 100px); max-height: calc(100svh - 100px); }
   /* The static toolbar takes its contents button away with it: the rightside one stands in once the page scrolls. */
   body.toybox-post #rightside #mobile-toc-button { display: grid !important; }
 }

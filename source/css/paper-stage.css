@@ -80,9 +80,13 @@ body.toybox-paper button { border-radius: 3px; }
 }
 [data-theme='dark'] .toybox-paper .toybox-card-row { background-blend-mode: multiply; }
 .toybox-paper .toybox-card-track {
-  --rack-height: clamp(410px, calc(100svh - 470px), 530px);
+  --rack-height: clamp(410px, calc(100vh - 470px), 530px);
   align-items: flex-end; gap: 22px; padding: 42px 24px 64px;
   min-height: calc(var(--rack-height) + 106px); perspective: 1200px;
+}
+/* A custom property accepts any value, so an svh height would reach engines that cannot use it and collapse the rack. */
+@supports (height: 1svh) {
+  .toybox-paper .toybox-card-track { --rack-height: clamp(410px, calc(100svh - 470px), 530px); }
 }
 body.toybox-paper.toybox-home #recent-posts .recent-post-item {
   --paper-lean: -1.3deg;
@@ -94,7 +98,7 @@ body.toybox-paper.toybox-home #recent-posts .recent-post-item {
 }
 body.toybox-paper.toybox-home #recent-posts .recent-post-item:nth-child(even) { --paper-lean: 1.2deg; }
 body.toybox-paper.toybox-home #recent-posts .recent-post-item::before {
-  inset: -18px auto auto 16px; display: grid; place-items: center;
+  top: -18px; right: auto; bottom: auto; left: 16px; display: grid; place-items: center;
   width: 38px; height: 29px; border: 1px solid var(--paper-outline); border-radius: 2px;
   background: var(--cartridge-color); color: #173c39; text-shadow: none;
   box-shadow: 2px 2px 0 var(--paper-stack); transform: rotate(-4deg); z-index: 3;
@@ -136,7 +140,7 @@ body.toybox-paper.toybox-home .toybox-featured .toybox-open-button {
 }
 body.toybox-paper.toybox-home .toybox-card-arrow { bottom: 4px; right: 2px; width: 44px; min-height: 44px; }
 body.toybox-paper.toybox-home .toybox-open-key { border-radius: 50%; box-shadow: none; }
-body.toybox-paper.toybox-home .toybox-selection-frame { inset: -7px; }
+body.toybox-paper.toybox-home .toybox-selection-frame { top: -7px; right: -7px; bottom: -7px; left: -7px; }
 body.toybox-paper.toybox-home .toybox-selection-frame::before { display: none; }
 body.toybox-paper.toybox-home .toybox-selection-frame::after { background: #d94239; top: -15px; filter: drop-shadow(0 2px 0 #fff); }
 body.toybox-paper.toybox-home .toybox-cleared-badge { top: -20px; right: 0; background: var(--color-surface); border-color: var(--color-border-strong); transform: rotate(3deg); }
