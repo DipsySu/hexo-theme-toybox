@@ -435,4 +435,6 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
   /* Headings stay with what follows; only short blocks refuse to split (a long code block must be allowed to). */
   body.toybox-theme #article-container :is(h1, h2, h3, h4, h5, h6) { break-after: avoid; page-break-after: avoid; }
   body.toybox-theme #article-container :is(img, tr, .pixel-media-frame), body.toybox-theme #post .post-copyright { break-inside: avoid; page-break-inside: avoid; }
+  /* Highlight.js puts a whole code block in one table row, so that row splits like the block. */
+  body.toybox-theme #article-container figure.highlight tr { break-inside: auto; page-break-inside: auto; }
 }

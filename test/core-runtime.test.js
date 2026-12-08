@@ -626,9 +626,16 @@ test('print styles drop the page furniture, wrap code and print dark mode in the
   assert.doesNotMatch(hidden, /post-copyright/, 'the copyright notice is kept')
   assert.ok(rules.some(rule => rule.selector === 'body.toybox-theme #page-header' && /padding-top: 0 !important/.test(rule.body)), 'no blank band where the fixed nav was')
   assert.ok(rules.some(rule => /white-space: pre-wrap !important; overflow-wrap: anywhere !important/.test(rule.body)), 'long code lines wrap')
-  for (const rule of rules.filter(rule => /break-inside: avoid/.test(rule.body))) {
-    assert.doesNotMatch(rule.selector, /highlight|pre/, 'a code block longer than a page must be allowed to split')
-  }
+  // A code block longer than a page must be allowed to split. Highlight.js renders the whole block as one
+  // table row (figure.highlight > table > tr > td.gutter + td.code), so a rule that keeps rows whole must be
+  // followed by one that lets that row split again.
+  const codeRow = rules.findIndex(rule => rule.selector === 'body.toybox-theme #article-container figure.highlight tr')
+  assert.ok(codeRow >= 0 && /break-inside: auto; page-break-inside: auto/.test(rules[codeRow].body), 'highlight.js rows split')
+  rules.forEach((rule, index) => {
+    if (!/break-inside: avoid/.test(rule.body)) return
+    assert.doesNotMatch(rule.selector, /highlight|pre/)
+    if (/\btr\b/.test(rule.selector)) assert.ok(index < codeRow, rule.selector + ' is overridden for code rows')
+  })
 
   const declarations = (source, selector) => {
     const start = source.indexOf(selector + ' {')
