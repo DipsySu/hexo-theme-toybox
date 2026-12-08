@@ -504,7 +504,7 @@ test('btf.relativeDate converts the stamps under a root, keeps old dates and rel
   const { btf } = createUtils({ Date: FixedDate, ToyboxSettings: settings, GLOBAL_CONFIG: { relativeDate: { post: true, homepage: false } } })
 
   btf.relativeDate(root)
-  assert.deepEqual(selectors, ['#post-meta time[datetime]'])
+  assert.deepEqual(selectors, ['time[datetime][title]', '#post-meta time[datetime]'], 'every labelled tooltip, relative text only where configured')
   assert.equal(fresh.textContent, '3 天前')
   assert.equal(old.textContent, '2018-10-21', 'the server-rendered local date is kept')
   assert.equal(old.attributes.title, '更新于 2018-10-21 00:30:00')
@@ -521,8 +521,23 @@ test('btf.relativeDate converts the stamps under a root, keeps old dates and rel
   both.context.document.querySelectorAll = selector => { selectors.push(selector); return [] }
   both.btf.relativeDate()
   assert.equal(selectors.at(-1), '#post-meta time[datetime], #recent-posts time[datetime]', 'the root defaults to the document')
+  selectors.length = 0
   createUtils({ GLOBAL_CONFIG: { relativeDate: { post: false, homepage: false } } }).btf.relativeDate(root)
-  assert.equal(selectors.length, 4, 'nothing is queried when relative dates are off')
+  assert.deepEqual(selectors, [], 'without relative dates or toybox-settings.js nothing is queried')
+
+  // Dates in the plain date format (the home cards by default) still relabel their tooltips, never their text.
+  settings.applyLocale('zh-CN', false)
+  const card = stamp(ago(3 * DAY), '2026-12-05', '发表于 2026-12-05 20:00:00', 'post.created')
+  const custom = stamp(ago(3 * DAY), '2026-12-05', 'Gepost 2026-12-05 20:00:00', 'post.created')
+  const plain = createUtils({ Date: FixedDate, ToyboxSettings: settings, GLOBAL_CONFIG: { relativeDate: { post: false, homepage: false } } })
+  const cards = { querySelectorAll: selector => { selectors.push(selector); return [card, custom] } }
+  plain.btf.relativeDate(cards)
+  settings.applyLocale('zh-TW', false)
+  plain.btf.relativeDate(cards)
+  assert.deepEqual(selectors, ['time[datetime][title]', 'time[datetime][title]'])
+  assert.equal(card.attributes.title, '發表於 2026-12-05 20:00:00')
+  assert.equal(card.textContent, '2026-12-05')
+  assert.equal(custom.attributes.title, 'Gepost 2026-12-05 20:00:00', 'a label no dictionary knows is left alone')
 
   const main = read('source/js/main.js')
   assert.match(main, /btf\.relativeDate\(\)\n\s+document\.addEventListener\('toybox:locale-change', \(\) => \{ btf\.relativeDate\(\) \}\)/)

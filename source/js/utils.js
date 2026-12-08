@@ -47,28 +47,36 @@ const btf = {
     return t ? t('date.justNow') : suffix.just
   },
 
-  // post_meta date_format 'relative': the <time datetime> stamps under root say how long ago they
-  // were, and their tooltips take the current language's label. Safe to call repeatedly: main.js
-  // runs it on load and on toybox:locale-change, the home page after swapping in a page of cards.
+  // The <time datetime> stamps under root follow the language picker: every labelled stamp's tooltip
+  // takes the current language's label, and with post_meta date_format 'relative' the text says how
+  // long ago it was. Safe to call repeatedly: main.js runs it on load and on toybox:locale-change, the
+  // home page after swapping in a page of cards.
   relativeDate: (root = document) => {
+    if (!root || !root.querySelectorAll) return
+    const settings = window.ToyboxSettings
+    if (settings) {
+      root.querySelectorAll('time[datetime][title]').forEach(item => {
+        const label = item.previousElementSibling
+        const key = label && label.dataset && label.dataset.toyboxI18n
+        if (!key) return
+        if (item.toyboxStamp === undefined) {
+          // First visit: the stamp after the label in the server-rendered title (null if no dictionary has that label).
+          const title = item.getAttribute('title')
+          const prefix = Object.values(settings.dictionaries || {}).map(dictionary => dictionary[key]).find(text => text && title.startsWith(text + ' '))
+          item.toyboxStamp = prefix ? title.slice(prefix.length + 1) : null
+        }
+        const next = item.toyboxStamp === null ? null : settings.t(key) + ' ' + item.toyboxStamp
+        if (next && item.getAttribute('title') !== next) item.setAttribute('title', next)
+      })
+    }
     const config = GLOBAL_CONFIG.relativeDate || {}
     const selector = [config.post && '#post-meta time[datetime]', config.homepage && '#recent-posts time[datetime]'].filter(Boolean).join(', ')
-    if (!selector || !root || !root.querySelectorAll) return
-    const settings = window.ToyboxSettings
+    if (!selector) return
     root.querySelectorAll(selector).forEach(item => {
-      const label = item.previousElementSibling
-      const key = label && label.dataset && label.dataset.toyboxI18n
-      if (item.toyboxDate === undefined) {
-        // First visit: remember the server text, and the stamp after the label in the server-rendered title.
-        item.toyboxDate = item.textContent
-        const title = item.getAttribute('title') || ''
-        const dictionaries = settings && settings.dictionaries ? Object.values(settings.dictionaries) : []
-        const prefix = key && dictionaries.map(dictionary => dictionary[key]).find(text => text && title.startsWith(text + ' '))
-        item.toyboxStamp = prefix ? title.slice(prefix.length + 1) : null
-      }
+      // diffDate gives up after a year: the server-rendered date then stays.
+      if (item.toyboxDate === undefined) item.toyboxDate = item.textContent
       const text = btf.diffDate(item.getAttribute('datetime')) || item.toyboxDate
       if (item.textContent !== text) item.textContent = text
-      if (item.toyboxStamp !== null && settings) item.setAttribute('title', settings.t(key) + ' ' + item.toyboxStamp)
     })
   },
 
