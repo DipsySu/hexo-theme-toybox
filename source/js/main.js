@@ -134,10 +134,10 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 
     const expandCode = function () {
-      this.classList.toggle('expand-done')
+      this.setAttribute('aria-expanded', String(this.classList.toggle('expand-done')))
     }
 
-    function createEle (lang, item, service) {
+    function createEle (lang, item, service, isTall) {
       const fragment = document.createDocumentFragment()
 
       if (isShowTool) {
@@ -148,10 +148,16 @@ document.addEventListener('DOMContentLoaded', function () {
         fragment.appendChild(hlTools)
       }
 
-      if (highlightHeightLimit && item.offsetHeight > highlightHeightLimit + 30) {
-        const ele = document.createElement('div')
+      if (isTall) {
+        const ele = document.createElement('button')
         ele.className = 'code-expand-btn'
-        ele.innerHTML = '<i class="fas fa-angle-double-down"></i>'
+        ele.setAttribute('type', 'button')
+        ele.setAttribute('aria-expanded', 'false')
+        ele.setAttribute('aria-label', '展开完整代码')
+        ele.setAttribute('title', '展开完整代码')
+        ele.setAttribute('data-toybox-i18n-aria', 'post.expandCode')
+        ele.setAttribute('data-toybox-i18n-title', 'post.expandCode')
+        ele.innerHTML = '<i class="fas fa-angle-double-down" aria-hidden="true"></i>'
         ele.addEventListener('click', expandCode)
         fragment.appendChild(ele)
       }
@@ -163,11 +169,14 @@ document.addEventListener('DOMContentLoaded', function () {
       }
     }
 
-    $figureHighlight.forEach(item => {
+    // Every height is read before the first insertion: alternating reads and
+    // writes forced a layout per code block.
+    const isTall = highlightHeightLimit ? Array.from($figureHighlight, item => item.offsetHeight > highlightHeightLimit + 30) : []
+    $figureHighlight.forEach((item, index) => {
       let langName = isPrismjs ? item.getAttribute('data-language') || 'Code' : item.getAttribute('class').split(' ')[1]
       if (!isPrismjs && (langName === 'plain' || langName === undefined)) langName = 'Code'
       if (isPrismjs) btf.wrap(item, 'figure', { class: 'highlight' })
-      createEle(highlightLang ? `<div class="code-lang">${langName}</div>` : '', item, isPrismjs ? undefined : 'hl')
+      createEle(highlightLang ? `<div class="code-lang">${langName}</div>` : '', item, isPrismjs ? undefined : 'hl', isTall[index])
     })
   }
 

@@ -174,12 +174,22 @@ $code-block
           left: 75px
 
   if hexo-config('highlight_height_limit')
+    // A <button> (main.js): reset the theme's button chrome; the arrow turns
+    // once it is expanded and never blinks.
     .code-expand-btn
       position: absolute
       bottom: 0
       z-index: 10
+      display: block
       width: 100%
+      min-height: 44px
+      margin: 0
+      padding: 0
+      border: 0
+      border-radius: 0
+      box-shadow: none
       background: var(--hlexpand-bg)
+      color: var(--hlnumber-color)
       text-align: center
       font-size: $code-font-size
       cursor: pointer
@@ -187,7 +197,7 @@ $code-block
       i
         padding: 6px 0
         color: var(--hlnumber-color)
-        animation: code-expand-key 1.2s infinite
+        transition: transform var(--motion-fast) var(--ease-out)
 
       &.expand-done
         & > i
@@ -202,14 +212,3 @@ $code-block
         & ~ pre
           overflow: hidden
           height: unit(hexo-config('highlight_height_limit'), px)
-
-if hexo-config('highlight_height_limit')
-  @keyframes code-expand-key
-    0%
-      opacity: .6
-
-    50%
-      opacity: .1
-
-    100%
-      opacity: .6

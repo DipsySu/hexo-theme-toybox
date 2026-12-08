@@ -520,6 +520,53 @@ test('code copy reports success only when the copy worked, in the picked languag
   assert.match(read('source/js/main.js'), /highlightCopyFn\(this, e\.target\)/)
 })
 
+test('tall code blocks are measured in one pass and get a keyboard expand button that never blinks', () => {
+  const log = []
+  const element = tagName => ({
+    tagName: tagName.toUpperCase(),
+    attributes: {},
+    listeners: {},
+    classList: classList(),
+    set className (value) { this.classList = classList(value.split(/\s+/).filter(Boolean)) },
+    setAttribute (key, value) { this.attributes[key] = value },
+    addEventListener (type, listener) { this.listeners[type] = listener }
+  })
+  const figure = height => ({
+    get offsetHeight () { log.push('read'); return height },
+    getAttribute: () => 'highlight js',
+    insertBefore (fragment) { log.push('write'); this.inserted = fragment.children }
+  })
+  const figures = [figure(900), figure(120), figure(700)]
+  const context = {
+    GLOBAL_CONFIG: { highlight: { plugin: 'highlightjs', highlightCopy: true, highlightLang: true, highlightHeightLimit: 200 } },
+    GLOBAL_CONFIG_SITE: {},
+    document: {
+      querySelectorAll: selector => selector === 'figure.highlight' ? figures : [],
+      createDocumentFragment: () => ({ children: [], appendChild (child) { this.children.push(child) } }),
+      createElement: element
+    }
+  }
+  evaluate(section('source/js/main.js', '  const addHighlightTool = function () {', '  /**\n   * PhotoFigcaption'), context, 'addHighlightTool()')
+  assert.deepEqual(log, ['read', 'read', 'read', 'write', 'write', 'write'], 'no layout is forced between insertions')
+  assert.deepEqual(figures.map(item => item.inserted.length), [2, 1, 2], 'only the tall blocks get the expand control')
+
+  const button = figures[0].inserted[1]
+  assert.equal(button.tagName, 'BUTTON')
+  assert.ok(button.classList.contains('code-expand-btn'))
+  assert.equal(button.attributes.type, 'button')
+  assert.equal(button.attributes['aria-expanded'], 'false')
+  assert.equal(button.attributes['data-toybox-i18n-aria'], 'post.expandCode')
+  button.listeners.click.call(button)
+  assert.equal(button.attributes['aria-expanded'], 'true')
+  assert.ok(button.classList.contains('expand-done'))
+  button.listeners.click.call(button)
+  assert.equal(button.attributes['aria-expanded'], 'false')
+
+  const css = read('source/css/_highlight/highlight.styl')
+  assert.doesNotMatch(css, /code-expand-key|infinite/)
+  assert.match(css, /\.code-expand-btn\n[\s\S]*?border: 0[\s\S]*?box-shadow: none/, 'the theme button chrome is reset')
+})
+
 test('back-to-top and contents jumps skip the glide under reduced motion; infinite animations come to rest', () => {
   const run = reduce => {
     const scrolls = []
