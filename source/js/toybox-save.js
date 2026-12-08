@@ -167,7 +167,7 @@
 
   // Position is stored as heading + fraction of that section so it survives
   // font, viewport and image layout changes better than a pixel offset; the
-  // finer block anchor below is preferred while the article is unchanged.
+  // block anchor below is preferred where it is finer (restoreTop).
   function sectionPosition(article) {
     var line = readingLine()
     var headings = headingsOf(article)
@@ -216,26 +216,40 @@
     return { blockIndex: current, blockRatio: Math.round(ratio * 10000) / 10000, blockCount: blocks.length }
   }
 
+  // The saved heading's section in viewport coordinates, while that heading
+  // is still in the article.
+  function savedSection(article, saved) {
+    if (!saved.anchorId) return null
+    var headings = headingsOf(article)
+    for (var index = 0; index < headings.length; index++) {
+      if (headings[index].id !== saved.anchorId) continue
+      var top = headings[index].getBoundingClientRect().top
+      var end = index + 1 < headings.length
+        ? headings[index + 1].getBoundingClientRect().top
+        : article.getBoundingClientRect().bottom
+      return { top: top, end: Math.max(top, end) }
+    }
+    return null
+  }
+
+  // With a pixel of slack for sub-pixel layout.
+  function within(box, section) {
+    return box.top >= section.top - 1 && box.top + box.height <= section.end + 1
+  }
+
   function restoreTop(article, saved) {
     var scrollY = window.pageYOffset || window.scrollY || 0
     var line = readingLine()
-    // The block anchor holds only while the article has the same blocks.
+    var section = savedSection(article, saved)
+    // The block anchor holds only while the article has the same blocks, and
+    // is the finer one only inside the saved section: a block that wraps
+    // headings (raw HTML, a tag plugin container) is coarser than the section.
     if (saved.blockIndex !== undefined) {
       var blocks = blocksOf(article)
       var box = blocks.length === saved.blockCount ? blocks[saved.blockIndex].getBoundingClientRect() : null
-      if (box && shown(box)) return scrollY + box.top + box.height * saved.blockRatio - line
+      if (box && shown(box) && (!section || within(box, section))) return scrollY + box.top + box.height * saved.blockRatio - line
     }
-    if (saved.anchorId) {
-      var headings = headingsOf(article)
-      for (var index = 0; index < headings.length; index++) {
-        if (headings[index].id !== saved.anchorId) continue
-        var top = headings[index].getBoundingClientRect().top
-        var end = index + 1 < headings.length
-          ? headings[index + 1].getBoundingClientRect().top
-          : article.getBoundingClientRect().bottom
-        return scrollY + top + Math.max(0, end - top) * saved.anchorRatio - line
-      }
-    }
+    if (section) return scrollY + section.top + (section.end - section.top) * saved.anchorRatio - line
 
     // Inverse of the reading meter formula in pixel-anim-toggle.js.
     var rect = article.getBoundingClientRect()

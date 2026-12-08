@@ -367,39 +367,51 @@ test('restores only explicit resume links on the matching article', async () => 
   assert.deepEqual(anchored.replaced, [])
 })
 
-// Third block (index 2) is under the reading line 32% of the way down; index 1 is hidden.
-const BLOCKS = () => [[0, 300], [300, 0, 0], [320, 500], [840, 400]]
+// Top-level blocks [offset, height, width] with the headings among them, as
+// Markdown renders them: index 1 is hidden, index 3 a figure, index 4 a paragraph.
+const ARTICLE = () => ({
+  blocks: [[0, 300], [300, 0, 0], [320, 40], [380, 200], [600, 500], [1120, 40], [1180, 400]],
+  headings: [['part-1', 320], ['part-2', 1120]]
+})
+
+// The block at `index` grows by `delta` (a late image) and pushes the rest down.
+function grow(layout, index, delta) {
+  const bottom = layout.blocks[index][0] + layout.blocks[index][1]
+  layout.blocks[index][1] += delta
+  for (const block of layout.blocks.slice(index + 1)) block[0] += delta
+  for (const heading of layout.headings) if (heading[1] >= bottom) heading[1] += delta
+}
 
 test('saves the reading line as a block and the fraction above it, next to the heading anchor', () => {
-  const runtime = createRuntime({ pathname: '/blog/posts/b/', headings: [['part-1', 400], ['part-2', 1000]], blocks: BLOCKS() })
-  runtime.setTop(-200)
+  const layout = ARTICLE()
+  const runtime = createRuntime({ pathname: '/blog/posts/b/', headings: layout.headings, blocks: layout.blocks })
+  runtime.setTop(-400)
   runtime.update(30)
   runtime.advance(1000)
   const saved = runtime.save()
-  assert.deepEqual([saved.blockIndex, saved.blockRatio, saved.blockCount], [2, 0.32, 4])
-  assert.deepEqual([saved.anchorId, saved.anchorRatio], ['part-1', 0.1333])
+  assert.deepEqual([saved.blockIndex, saved.blockRatio, saved.blockCount], [4, 0.16, 7])
+  assert.deepEqual([saved.anchorId, saved.anchorRatio], ['part-1', 0.45])
 })
 
 test('resume follows the saved block while late images resize the article, then lets go', async () => {
-  const storage = { [SAVE_KEY]: record({ anchorId: 'part-2', anchorRatio: 0.5, blockIndex: 2, blockRatio: 0.32, blockCount: 4 }) }
-  const headings = [['part-1', 400], ['part-2', 1000]]
-  const blocks = BLOCKS()
-  const resumed = createRuntime({ pathname: '/blog/posts/a/', hash: '#toybox-resume', storage, headings, blocks, resizeObserver: true })
+  const saved = { anchorId: 'part-1', anchorRatio: 0.45, blockIndex: 4, blockRatio: 0.16, blockCount: 7 }
+  const layout = ARTICLE()
+  const resumed = createRuntime({ pathname: '/blog/posts/a/', hash: '#toybox-resume', storage: { [SAVE_KEY]: record(saved) }, headings: layout.headings, blocks: layout.blocks, resizeObserver: true })
   resumed.update(0)
   await resumed.settle()
-  // Article top 500 + block 320 + 32% of 500 - reading line 280.
-  assert.deepEqual(resumed.scrolls, [700])
+  // Article top 500 + block 600 + 16% of 500 - reading line 280.
+  assert.deepEqual(resumed.scrolls, [900])
   // The marker leaves the address bar with the jump; a script rewriting the
   // hash afterwards (anchor.auto_update) does not end the restore.
   assert.deepEqual(resumed.replaced, ['/blog/posts/a/'])
   resumed.context.location.hash = '#part-2'
 
-  // An image in the first block loads 300px taller: the jump follows the block.
-  blocks[0][1] = 600
-  for (const block of blocks.slice(1)) block[0] += 300
+  // The figure above the saved paragraph, in the same section, loads 300px
+  // taller: the jump follows the paragraph (the section alone gives 1035).
+  grow(layout, 3, 300)
   resumed.resize()
   await resumed.settle()
-  assert.deepEqual(resumed.scrolls, [700, 1000])
+  assert.deepEqual(resumed.scrolls, [900, 1200])
   // Progress reported meanwhile comes from the restore's own scrolling.
   resumed.update(12)
   resumed.advance(999)
@@ -409,16 +421,44 @@ test('resume follows the saved block while late images resize the article, then 
   resumed.advance(1)
   resumed.resize()
   await resumed.settle()
-  assert.deepEqual(resumed.scrolls, [700, 1000])
+  assert.deepEqual(resumed.scrolls, [900, 1200])
   resumed.update(50)
   resumed.advance(1000)
   assert.equal(resumed.save().progress, 50)
 
   // Another block count means the article changed: the heading anchor takes over.
-  const edited = createRuntime({ pathname: '/blog/posts/a/', hash: '#toybox-resume', storage: { [SAVE_KEY]: record({ anchorId: 'part-2', anchorRatio: 0.5, blockIndex: 2, blockRatio: 0.32, blockCount: 5 }) }, headings, blocks: BLOCKS() })
+  const edited = createRuntime({ pathname: '/blog/posts/a/', hash: '#toybox-resume', storage: { [SAVE_KEY]: record({ ...saved, blockCount: 8 }) }, headings: layout.headings, blocks: layout.blocks })
   edited.update(0)
   await edited.settle()
-  assert.deepEqual(edited.scrolls, [2220])
+  assert.deepEqual(edited.scrolls, [1035])
+})
+
+test('a block that wraps headings yields to the finer heading anchor', async () => {
+  // The whole body is one wrapper (raw HTML, a tag plugin container).
+  const layout = { blocks: [[0, 3000]], headings: [['part-1', 400], ['part-2', 1000], ['part-3', 2900]] }
+  const reader = createRuntime({ pathname: '/blog/posts/a/', headings: layout.headings, blocks: layout.blocks })
+  // The reading line 100px into part-2.
+  reader.setTop(-820)
+  reader.update(30)
+  reader.advance(1000)
+  const saved = reader.save()
+  assert.deepEqual([saved.blockIndex, saved.blockCount, saved.anchorId], [0, 1, 'part-2'])
+
+  // An image in part-1 is 600px taller at the resume than at the save.
+  layout.blocks[0][1] += 600
+  for (const heading of layout.headings.slice(1)) heading[1] += 600
+  const resumed = createRuntime({ pathname: '/blog/posts/a/', hash: '#toybox-resume', storage: { [SAVE_KEY]: JSON.stringify(saved) }, headings: layout.headings, blocks: layout.blocks })
+  resumed.update(0)
+  await resumed.settle()
+  // Article top 500 + part-2 at 1600 + the same 100px - reading line 280; the
+  // wrapper's fraction would land at 1540, in part-1.
+  assert.deepEqual(resumed.scrolls, [1920])
+
+  // Without a heading anchor (read before the first heading) the block is used.
+  const intro = createRuntime({ pathname: '/blog/posts/a/', hash: '#toybox-resume', storage: { [SAVE_KEY]: record({ blockIndex: 0, blockRatio: 0.1, blockCount: 1 }) }, headings: layout.headings, blocks: layout.blocks })
+  intro.update(0)
+  await intro.settle()
+  assert.deepEqual(intro.scrolls, [580])
 })
 
 test('resume stops following at the time limit or when the reader presses, taps or tabs', async () => {
