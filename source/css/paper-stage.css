@@ -89,7 +89,7 @@ body.toybox-paper.toybox-home #recent-posts .recent-post-item {
   border: 1px solid var(--paper-outline); border-radius: 3px;
   background: var(--color-surface); transform: rotate(var(--paper-lean)); transform-origin: center bottom;
   box-shadow: 3px 3px 0 var(--paper-stack), 4px 4px 0 var(--paper-outline), 0 16px 14px -10px #1a554b70;
-  transition: flex-grow 320ms ease, height 320ms ease, transform 320ms ease, box-shadow 200ms;
+  transition: flex-grow var(--motion-slow) var(--ease-out), flex-basis var(--motion-slow) var(--ease-out), height var(--motion-slow) var(--ease-out), min-width var(--motion-slow) var(--ease-out), transform var(--motion-slow) var(--ease-out), box-shadow var(--motion-fast);
 }
 body.toybox-paper.toybox-home #recent-posts .recent-post-item:nth-child(even) { --paper-lean: 1.2deg; }
 body.toybox-paper.toybox-home #recent-posts .recent-post-item::before {
@@ -120,8 +120,8 @@ body.toybox-paper.toybox-home .recent-post-item .recent-post-info {
   overflow: hidden; padding: 12px 4px 0; margin: 0; border: 0; border-radius: 0;
   background: transparent; box-shadow: none;
 }
-body.toybox-paper.toybox-home #recent-posts .article-title { font-size: 17px; line-height: 1.4; margin-bottom: 10px; }
-body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-title { font-size: 23px; line-height: 1.35; margin-bottom: 6px; }
+body.toybox-paper.toybox-home #recent-posts .article-title { font-size: 17px; line-height: 1.4; margin-bottom: 10px; transition: color var(--motion-fast); }
+body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-title { font-size: 17px; line-height: 1.4; margin-bottom: 6px; }
 body.toybox-paper.toybox-home #recent-posts .article-meta-wrap { font-size: 11px; margin-right: 42px; }
 body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-meta-wrap { font-size: 12px; margin-right: 0; margin-bottom: 6px; }
 body.toybox-paper.toybox-home #recent-posts .toybox-featured .content { font-size: 13px; line-height: 1.6; margin-bottom: 8px; }
@@ -214,12 +214,50 @@ body.toybox-paper #local-search .search-dialog,
   .toybox-paper .toybox-card-track { --rack-height: 440px; padding: 40px 16px 44px; min-height: calc(var(--rack-height) + 84px); gap: 20px; }
   body.toybox-paper.toybox-home #recent-posts .recent-post-item { flex-basis: 196px; }
   body.toybox-paper.toybox-home #recent-posts .recent-post-item.toybox-featured { flex-basis: min(280px, calc(100vw - 76px)); }
-  body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-title { font-size: 21px; }
+  body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-title { font-size: 17px; }
   body.toybox-paper #nav-utilities { gap: 12px; padding-left: 0; }
   body.toybox-paper #nav-utilities .site-page { width: 44px; height: 44px; }
   .toybox-paper .toybox-collection-dock { justify-content: center; gap: 8px; }
   .toybox-paper .toybox-collection-dock a { min-width: 0; padding: 6px 10px; }
   .toybox-paper .toybox-bottom-console { gap: 18px; padding: 20px 0; }
+}
+/* Paper is the default skin. Its shorter rack has the same small-screen priorities as cartridges: the title and
+   open control remain intact, while cover, excerpt and date yield first. */
+@media (max-width: 1180px) and (max-height: 600px) {
+  body.toybox-paper.toybox-home #page-header { min-height: 64px; }
+  body.toybox-paper.toybox-home #page-header #nav { height: 64px; }
+  body.toybox-paper.toybox-home #page-header.fixed { padding-top: 64px; }
+  .toybox-paper .toybox-stage { padding-top: 8px; padding-bottom: 12px; }
+  .toybox-paper .toybox-deck-header { row-gap: 8px; margin-bottom: 0; }
+  .toybox-paper .toybox-card-track { --rack-height: clamp(250px, calc(100vh - 176px), 450px); min-height: calc(var(--rack-height) + 46px); padding-top: 26px; padding-bottom: 20px; }
+  @supports (height: 1svh) {
+    .toybox-paper .toybox-card-track { --rack-height: clamp(250px, calc(100svh - 176px), 450px); }
+  }
+  body.toybox-paper.toybox-home #recent-posts .toybox-featured .content { display: none; }
+}
+/* Portrait phones around 600–740px tall still need room for the headline and the open control. */
+@media (max-width: 680px) and (min-height: 601px) and (max-height: 740px) {
+  .toybox-paper .toybox-card-track { --rack-height: clamp(360px, calc(100vh - 235px), 430px); }
+  @supports (height: 1svh) {
+    .toybox-paper .toybox-card-track { --rack-height: clamp(360px, calc(100svh - 235px), 430px); }
+  }
+  body.toybox-paper.toybox-home #recent-posts .toybox-featured .content { display: none; }
+}
+@media (max-width: 1180px) and (max-height: 520px) {
+  body.toybox-paper.toybox-home #recent-posts .toybox-featured .article-meta-wrap,
+  body.toybox-paper.toybox-home .toybox-card-arrow { display: none; }
+}
+@media (max-width: 1180px) and (max-height: 440px) {
+  .toybox-paper .toybox-card-track { --rack-height: clamp(180px, calc(100vh - 140px), 390px); }
+  @supports (height: 1svh) {
+    .toybox-paper .toybox-card-track { --rack-height: clamp(180px, calc(100svh - 140px), 390px); }
+  }
+  body.toybox-paper.toybox-home .recent-post-item .post_cover { display: none; }
+  body.toybox-paper.toybox-home .recent-post-item .recent-post-info { margin-top: 0; }
+}
+@media (max-width: 680px) and (max-height: 440px) {
+  .toybox-paper .toybox-deck-header { flex-wrap: nowrap; }
+  .toybox-paper .toybox-deck-controls { width: auto; min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .toybox-paper .is-toybox-selected .post_cover,

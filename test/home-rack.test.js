@@ -304,6 +304,7 @@ test('touch swipes scroll the rack natively, and cleanup removes every listener 
 
 test('short screens get a slimmer header and a rack sized to fit below it, leaving the desktop rack alone', () => {
   const css = read('source/css/home-toybox.css')
+  const paper = read('source/css/paper-stage.css')
   const short = css.slice(css.indexOf('@media (max-width: 1180px) and (max-height: 600px)'), css.indexOf('@media (max-width: 1180px) and (max-height: 440px)'))
   assert.match(short, /:not\(\.toybox-paper\) #page-header #nav \{ height: 64px; \}/)
   assert.match(short, /:not\(\.toybox-paper\) #page-header\.fixed \{ padding-top: 64px; \}/)
@@ -314,6 +315,12 @@ test('short screens get a slimmer header and a rack sized to fit below it, leavi
   assert.match(short, /padding-top: 26px;/)
   const landscape = css.slice(css.indexOf('@media (max-width: 1180px) and (max-height: 440px)'))
   assert.match(landscape, /\.toybox-featured \.content, [^{]*\.toybox-featured \.article-meta-wrap, [^{]*\.toybox-card-arrow \{ display: none; \}/)
+  assert.match(css, /@media \(max-width: 680px\) and \(min-height: 601px\) and \(max-height: 740px\) \{[\s\S]*--rack-height: clamp\(360px, calc\(100vh - 235px\), 430px\)/)
+  assert.match(paper, /#page-header\.fixed \{ padding-top: 64px; \}/)
+  assert.doesNotMatch(paper.slice(paper.indexOf('@media (max-width: 1180px) and (max-height: 600px)')), /#page-header\.nav-fixed/)
+  assert.match(paper, /transition: flex-grow var\(--motion-slow\) var\(--ease-out\), flex-basis var\(--motion-slow\) var\(--ease-out\), height var\(--motion-slow\) var\(--ease-out\), min-width var\(--motion-slow\) var\(--ease-out\)/)
+  assert.match(paper, /\.toybox-featured \.article-title \{ font-size: 17px; line-height: 1\.4;/)
+  assert.doesNotMatch(paper, /font-size var\(--motion-slow\)|line-height var\(--motion-slow\)/)
   assert.match(css, /\.toybox-card-track \{ --rack-height: clamp\(480px, calc\(100svh - 400px\), 580px\);/)
 })
 
