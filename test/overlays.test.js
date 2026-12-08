@@ -378,6 +378,72 @@ test('Esc in search closes only the search: page handlers see it handled', () =>
   assert.equal(dialog.getAttribute('aria-hidden'), 'false')
 })
 
+// The contents overlay main.js builds (scrollFnToDo), over a fake page.
+function contentsRuntime () {
+  const timers = clock()
+  const link = { focus () {} }
+  const content = { classList: classList(), querySelector: () => link, querySelectorAll: () => [], addEventListener () {} }
+  const toc = { classList: classList(), querySelector: selector => selector === '.toc-content' ? content : null }
+  const article = { querySelectorAll: () => [] }
+  // As toybox-theme.css declares them: only is-open and is-closing carry transitions.
+  const transitions = {
+    'is-open': { transitionDuration: '0.16s, 0.16s', transitionDelay: '0s, 0s' },
+    'is-closing': { transitionDuration: '0.16s, 0.16s, 0s', transitionDelay: '0s, 0s, 0.16s' }
+  }
+  const context = Object.assign({
+    GLOBAL_CONFIG: { isAnchor: false, percent: { toc: false } },
+    GLOBAL_CONFIG_SITE: { isToc: true },
+    document: { getElementById: id => ({ 'article-container': article, 'card-toc': toc })[id] || null, querySelectorAll: () => [] },
+    btf: { throttle: fn => fn },
+    scrollY: 0,
+    addEventListener () {},
+    getComputedStyle: el => transitions[['is-closing', 'is-open'].find(name => el.classList.contains(name))] || { transitionDuration: '0s', transitionDelay: '0s' }
+  }, timers.globals)
+  context.window = context
+  vm.runInNewContext(section('source/js/main.js', '  const scrollFnToDo = function () {', '  const rightSideFn = {') + '\nscrollFnToDo()', context)
+  return { toc, timers, contents: context.mobileToc }
+}
+
+test('the contents overlay carries its fade-out class only while closing, so breakpoints never animate it', () => {
+  const { toc, timers, contents } = contentsRuntime()
+  const has = name => toc.classList.contains(name)
+  contents.close()
+  assert.equal(has('is-closing'), false, 'closing a closed overlay plays nothing')
+  assert.equal(timers.timers.size, 0)
+
+  contents.open()
+  assert.equal(has('is-open'), true)
+  contents.close()
+  assert.equal(has('is-open'), false)
+  assert.equal(has('is-closing'), true)
+  // Held for the longest transition, the delayed visibility change, plus a frame or so.
+  assert.deepEqual([...timers.timers.values()].map(timer => timer.delay), [210])
+  timers.advance(210)
+  assert.equal(has('is-closing'), false)
+
+  // Reopening halfway through drops the fade-out at once and cancels its timer.
+  contents.open()
+  contents.close()
+  timers.advance(60)
+  contents.open()
+  assert.equal(has('is-closing'), false)
+  assert.equal(has('is-open'), true)
+  assert.equal(timers.timers.size, 0)
+})
+
+test('the contents overlay styles keep every transition off its closed state', () => {
+  const css = read('source/css/toybox-theme.css')
+  const rule = selector => {
+    const start = css.indexOf(selector + ' {')
+    assert.ok(start >= 0, selector)
+    return css.slice(start, css.indexOf('}', start))
+  }
+  // Crossing 900px swaps the sidebar card for this state; a transition here would play then.
+  assert.doesNotMatch(rule('  body.toybox-post #card-toc.pixel-manual-index'), /transition/)
+  assert.match(rule('  body.toybox-post #card-toc.pixel-manual-index.is-open'), /transition: opacity var\(--motion-fast\) var\(--ease-out\)/)
+  assert.match(rule('  body.toybox-post #card-toc.pixel-manual-index.is-closing'), /visibility 0s linear var\(--motion-fast\)/)
+})
+
 // The Esc listener main.js registers first, over a fake page.
 function mainEscape ({ readMode = false, toc = false, panelOpen = false, lightbox = false } = {}) {
   const calls = []

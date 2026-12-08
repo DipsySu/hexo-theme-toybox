@@ -256,8 +256,24 @@ document.addEventListener('DOMContentLoaded', function () {
       $tocPercentage = $cardTocLayout.querySelector('.toc-percentage')
       isExpand = $cardToc.classList.contains('is-expand')
 
+      // The overlay's fades are declared on is-open and is-closing (toybox-theme.css), not on
+      // the closed state, so crossing the 900px breakpoint plays neither. is-closing is
+      // dropped once the fade out is over.
+      let closingTimer = 0
+      const endClosing = () => {
+        clearTimeout(closingTimer)
+        $cardTocLayout.classList.remove('is-closing')
+      }
+      // The longest transition including its delay, in ms (computed times are in seconds).
+      const transitionMs = () => {
+        const style = window.getComputedStyle($cardTocLayout)
+        const delays = style.transitionDelay.split(',')
+        return Math.max(0, ...style.transitionDuration.split(',').map((time, i) => (parseFloat(time) + parseFloat(delays[i % delays.length])) * 1000))
+      }
+
       window.mobileToc = {
         open: (trigger) => {
+          endClosing()
           $cardTocLayout.classList.add('is-open')
           window.mobileToc.trigger = trigger
           document.querySelectorAll('[data-reader-action="toc"]').forEach(button => button.setAttribute('aria-expanded', 'true'))
@@ -265,7 +281,13 @@ document.addEventListener('DOMContentLoaded', function () {
           firstLink && firstLink.focus({ preventScroll: true })
         },
         close: (restoreFocus = false) => {
+          const wasOpen = $cardTocLayout.classList.contains('is-open')
           $cardTocLayout.classList.remove('is-open')
+          if (wasOpen) {
+            $cardTocLayout.classList.add('is-closing')
+            clearTimeout(closingTimer)
+            closingTimer = setTimeout(endClosing, transitionMs() + 50)
+          }
           document.querySelectorAll('[data-reader-action="toc"]').forEach(button => button.setAttribute('aria-expanded', 'false'))
           if (restoreFocus && window.mobileToc.trigger) window.mobileToc.trigger.focus({ preventScroll: true })
         }
