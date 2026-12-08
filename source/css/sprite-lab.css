@@ -125,7 +125,8 @@
   line-height: 1.4;
 }
 
-/* A four-frame hop on whole art pixels; the motion toggle drops .is-moving. */
+/* A four-frame hop on whole art pixels. The script drops .is-moving when the motion toggle is off or the system
+   reduces motion, since the hop only exists here. */
 @media (prefers-reduced-motion: no-preference) {
   .pixel-sprite-test-preview.is-moving .pixel-sprite-test-preview-sprite {
     animation: pixel-sprite-test-hop calc(var(--motion-base) * 4) var(--ease-pixel) infinite;

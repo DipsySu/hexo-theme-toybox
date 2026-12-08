@@ -66,9 +66,12 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 - The cartridge rack follows quick key presses and touch scrolling. Resizing
   keeps the selected cartridge visible. Both home appearances keep the open
-  button within reach on short screens and with enlarged text.
-- The current rack stays visible while pagination loads. Forward and backward
-  flips preserve direction, focus and the relative dates of newly loaded cards.
+  button within reach on short screens and with enlarged text, and cartridge
+  titles always show whole lines there: the cover gives way first.
+- The current rack stays visible while pagination loads, and leaving before the
+  next page arrives cancels the flip, so Back restores the page as it was left.
+  Forward and backward flips preserve direction, focus, and the language and
+  relative form of newly loaded cards' dates.
 - Listing routes or previewing the site preserves the published stylesheets.
   Incremental generation refreshes imported CSS and respects site overrides.
 - Search: hits stay aligned when lower-casing changes length, input waits for
@@ -80,8 +83,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 - Esc closes only the topmost layer, and the mobile contents, search results
   and drawer no longer scroll the page behind them. The mobile drawer is an
   accessible toggle.
-- Fragment jumps land below the pinned bar; on short viewports the bar and the
-  reading toolbar scroll away while the contents stay one tap away.
+- Fragment jumps, the skip link and keyboard focus land just below the pinned
+  bar, and on articles below the reading toolbar too; on short viewports the bar
+  and the reading toolbar scroll away while the contents stay one tap away.
 - The active contents entry stays inside the contents box, scroll anchoring
   works on articles, and the reading position survives the aside switch.
 - Contents jumps end on the chosen heading, with its entry highlighted, even
@@ -93,16 +97,26 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
   publish date.
 - Preferences follow other tabs and back/forward cache restores, the saved
   language applies before first paint, and `theme-color` and `color-scheme`
-  match the resolved theme.
+  match the resolved theme, also without script when `color_mode.default` is
+  `dark`.
 - Reading saves stay on the saved block while late images load, resume from the
   heading anchor, survive a glance at another article, and store relative
   sleeve art as site paths.
-- Content and edge controls stay clear of notches and the home indicator; the
-  settings panel and mobile contents stay inside the viewport; the mobile
-  collection rail swaps to its picker before first paint.
-- The motion toggle shows the effective state when the system reduces motion;
-  Sprite Lab previews and grid stay in view; the footer pac-man canvas matches
-  its box and screen density.
+- Content and edge controls stay clear of notches and the home indicator, and
+  on landscape phones the scrolling nav spans the screen with its title and
+  menus aligned to the content; the settings panel and mobile contents stay
+  inside the viewport; the mobile collection rail swaps to its picker before
+  first paint.
+- The motion toggle shows the effective state when the system reduces motion,
+  and its accessible name is its visible label; the theme's motion switch also
+  stops the home rack's selection fades; Sprite Lab previews and grid stay in
+  view, and the lab says why its preview is still; the footer pac-man canvas
+  matches its box and screen density.
+- Overflowing code blocks and their expand buttons show the whole focus ring
+  when they take keyboard focus.
+- Current items, search matches, the search error, the paper archive years and
+  the open button reach 4.5:1 contrast in both appearances, in light and dark
+  mode and in print.
 - Code tools follow Hexo 7+ `syntax_highlighter`, and code copy reports its
   real result in the picked language.
 - avif and post asset covers resolve on `.html` permalinks, home pages are
