@@ -328,9 +328,12 @@
     }
   }
 
-  // A and B are single-character shortcuts (WCAG 2.1.4), so the quick controls
-  // can turn them off. They stay on unless 'off' is stored.
+  // A and B are single-character shortcuts (WCAG 2.1.4), so they only work
+  // while their off switch is on the page. It lives in the preferences panel,
+  // which `toybox.settings.enable: false` leaves out; the keys are off there.
+  // With the switch they stay on unless 'off' is stored.
   function gamepadKeysEnabled() {
+    if (!document.getElementById('toybox-gamepad-keys-btn')) return false
     if (gamepadKeysPreference !== null) return gamepadKeysPreference !== 'off'
     try {
       return window.localStorage.getItem(GAMEPAD_KEYS_KEY) !== 'off'

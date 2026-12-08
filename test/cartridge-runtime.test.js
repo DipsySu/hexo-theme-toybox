@@ -213,7 +213,8 @@ test('the navigation marks only the current section under a project root', () =>
 })
 
 // The page-wide shortcut code: the overlay guard, the carousel, the A/B toggle and the B handler.
-function shortcuts({ referrer = '', historyLength = 2, classes = [], stored = {}, panels = [], local } = {}) {
+// `settings: false` renders no preferences panel, so the page has no A/B switch.
+function shortcuts({ referrer = '', historyLength = 2, classes = [], stored = {}, panels = [], local, settings = true } = {}) {
   const calls = { back: 0, exit: 0, open: 0, lookups: [] }
   const keydown = []
   const storageListeners = []
@@ -246,7 +247,7 @@ function shortcuts({ referrer = '', historyLength = 2, classes = [], stored = {}
     document: {
       referrer,
       body: { classList: classList(classes) },
-      getElementById: id => id === 'toybox-gamepad-keys-btn' ? toggle : null,
+      getElementById: id => settings && id === 'toybox-gamepad-keys-btn' ? toggle : null,
       querySelector: selector => selector === '.exit-readmode' ? { click: () => { calls.exit += 1 } } : null,
       querySelectorAll: selector => { calls.lookups.push(selector); return panels },
       addEventListener: (type, fn) => { if (type === 'keydown') keydown.push(fn) },
@@ -327,6 +328,27 @@ test('A and B stay quiet when turned off, inside the mobile contents and for oth
   typing.rack()
   for (const key of ['x', 'Enter', ' ', 'Tab']) typing.press(key)
   assert.deepEqual(typing.calls.lookups, [])
+})
+
+test('A and B stay off where the page has no switch for them', () => {
+  // `toybox.settings.enable: false` drops the preferences panel and the switch in it.
+  const sameSite = 'https://example.com/archives/'
+  const bare = shortcuts({ referrer: sameSite, settings: false })
+  assert.equal(bare.press('b').defaultPrevented, false)
+  bare.rack()
+  assert.equal(bare.press('a').defaultPrevented, false)
+  assert.equal(bare.calls.back, 0)
+  assert.equal(bare.calls.open, 0)
+  assert.equal(bare.press('ArrowRight').defaultPrevented, true)
+
+  const reading = shortcuts({ referrer: sameSite, classes: ['read-mode'], settings: false })
+  reading.press('b')
+  assert.equal(reading.calls.exit, 0)
+
+  // A choice stored before the panel was turned off does not bring them back.
+  const stale = shortcuts({ referrer: sameSite, stored: { 'toybox-gamepad-keys': 'on' }, settings: false })
+  stale.press('b')
+  assert.equal(stale.calls.back, 0)
 })
 
 test('the A/B toggle remembers its choice, across tabs and without storage', () => {
