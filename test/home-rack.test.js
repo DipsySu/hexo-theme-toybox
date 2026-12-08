@@ -257,3 +257,18 @@ test('touch swipes scroll the rack natively, and cleanup removes every listener 
   assert.equal(shelf.window.events.get('resize').length, 0)
   assert.equal(shelf.document.events.get('keydown').length, 0)
 })
+
+test('short screens get a slimmer header and a rack sized to fit below it, leaving the desktop rack alone', () => {
+  const css = read('source/css/home-toybox.css')
+  const short = css.slice(css.indexOf('@media (max-width: 1180px) and (max-height: 600px)'), css.indexOf('@media (max-width: 1180px) and (max-height: 440px)'))
+  assert.match(short, /:not\(\.toybox-paper\) #page-header #nav \{ height: 64px; \}/)
+  assert.match(short, /:not\(\.toybox-paper\) #page-header\.fixed \{ padding-top: 64px; \}/)
+  assert.doesNotMatch(short, /nav-fixed/)
+  assert.match(short, /--rack-height: clamp\(250px, calc\(100vh - 176px\), 520px\)/)
+  assert.match(short, /@supports \(height: 1svh\) \{\s*[^}]*--rack-height: clamp\(250px, calc\(100svh - 176px\), 520px\)/)
+  // The selection cursor sits 25px above a cartridge and must stay inside the scroller.
+  assert.match(short, /padding-top: 26px;/)
+  const landscape = css.slice(css.indexOf('@media (max-width: 1180px) and (max-height: 440px)'))
+  assert.match(landscape, /\.toybox-featured \.content, [^{]*\.toybox-featured \.article-meta-wrap, [^{]*\.toybox-card-arrow \{ display: none; \}/)
+  assert.match(css, /\.toybox-card-track \{ --rack-height: clamp\(480px, calc\(100svh - 400px\), 580px\);/)
+})

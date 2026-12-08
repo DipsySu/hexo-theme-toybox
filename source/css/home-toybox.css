@@ -177,6 +177,36 @@ body.toybox-home .toybox-resume-clear:hover { color: var(--accent-primary); back
   .toybox-library-summary { flex-direction: row; align-items: center; gap: 12px; }
   .toybox-collection-dock { justify-content: center; }
 }
+/* Short screens (landscape phones, in-app browsers): a slimmer header and a rack sized to what is left below it,
+   so the selected cartridge's title and Ⓐ button stay on the first screen. The cursor needs 26px above the rack. */
+@media (max-width: 1180px) and (max-height: 600px) {
+  body.toybox-home:not(.toybox-paper) #page-header { min-height: 64px; }
+  body.toybox-home:not(.toybox-paper) #page-header #nav { height: 64px; }
+  body.toybox-home:not(.toybox-paper) #page-header.fixed { padding-top: 64px; }
+  body.toybox-home:not(.toybox-paper) #nav #blog-info .site-icon { flex-basis: 40px; width: 40px; height: 44px; }
+  body.toybox-home:not(.toybox-paper) #nav .site-name { font-size: 20px; }
+  body.toybox-home:not(.toybox-paper) #nav .menus_item > .site-page { height: 56px; gap: 2px; padding: 4px 0; }
+  body.toybox-home:not(.toybox-paper) #nav-utilities .site-page { width: 44px; height: 44px; }
+  body.toybox-home:not(.toybox-paper) .toybox-stage { padding: 8px 0 12px; }
+  body.toybox-home:not(.toybox-paper) .toybox-deck-header { row-gap: 8px; margin-bottom: 0; }
+  body.toybox-home:not(.toybox-paper) .toybox-card-track { --rack-height: clamp(250px, calc(100vh - 176px), 520px); min-height: calc(var(--rack-height) + 46px); padding-top: 26px; padding-bottom: 20px; }
+  @supports (height: 1svh) {
+    body.toybox-home:not(.toybox-paper) .toybox-card-track { --rack-height: clamp(250px, calc(100svh - 176px), 520px); }
+  }
+  body.toybox-home:not(.toybox-paper) .recent-post-item.toybox-featured .post_cover { flex-basis: 36%; height: 36%; }
+  body.toybox-home:not(.toybox-paper) #recent-posts .toybox-featured .content { -webkit-line-clamp: 1; }
+}
+/* Landscape phones: the cover, excerpt and date give way to the title and the Ⓐ button. The other cartridges
+   keep their title link, without the arrow that would sit on its second line. */
+@media (max-width: 1180px) and (max-height: 440px) {
+  body.toybox-home:not(.toybox-paper) .recent-post-item .post_cover { flex-basis: 40%; height: 40%; }
+  body.toybox-home:not(.toybox-paper) .recent-post-item.toybox-featured .post_cover { flex-basis: 30%; height: 30%; }
+  body.toybox-home:not(.toybox-paper) #recent-posts .toybox-featured .content, body.toybox-home:not(.toybox-paper) #recent-posts .toybox-featured .article-meta-wrap, body.toybox-home:not(.toybox-paper) .toybox-card-arrow { display: none; }
+}
+@media (max-width: 680px) and (max-height: 440px) {
+  body.toybox-home:not(.toybox-paper) .toybox-deck-header { flex-wrap: nowrap; }
+  body.toybox-home:not(.toybox-paper) .toybox-deck-controls { width: auto; min-width: 0; }
+}
 @media (prefers-reduced-motion: reduce) {
   .toybox-card-track, body.toybox-home #recent-posts .recent-post-item, body.toybox-home .toybox-selection-frame::before, body.toybox-home .toybox-selection-frame::after, .toybox-slot-light { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
