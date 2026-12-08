@@ -5,12 +5,8 @@ const test = require('node:test')
 const { read, section, walk } = require('./helpers')
 
 test('theme styles name the properties they transition instead of `all`', () => {
-  // These three are rewritten by the navigation (#5), rightside (#13) and drawer
-  // (#29) fixes; the allowance can drop to zero once those land.
-  const pending = { 'source/css/_layout/head.styl': 1, 'source/css/_layout/rightside.styl': 1, 'source/css/_layout/sidebar.styl': 1 }
   walk('source/css', /\.(?:css|styl)$/).forEach(file => {
-    const count = (read(file).match(/transition:\s*all\b/g) || []).length
-    assert.ok(count <= (pending[file] || 0), `${file} transitions all`)
+    assert.doesNotMatch(read(file), /transition:\s*all\b/, `${file} transitions all`)
   })
 })
 
