@@ -793,7 +793,9 @@ test('print styles drop the page furniture, wrap code and print dark mode in the
   assert.deepEqual(Object.keys(printed).sort(), Object.keys(dark).sort(), 'every dark token is reset for paper')
   for (const name of Object.keys(dark)) assert.equal(printed[name], light[name], name + ' must mirror its light value')
   const lightCode = declarations(css, '\nbody.toybox-post #article-container .highlight')
+  const darkCode = declarations(css, "[data-theme='dark'] body.toybox-post #article-container .highlight")
   const printedCode = declarations(print, "[data-theme='dark'] body.toybox-post #article-container .highlight")
+  assert.deepEqual(Object.keys(printedCode).sort(), Object.keys(darkCode).sort(), 'print resets every dark syntax colour')
   for (const name of Object.keys(printedCode)) assert.equal(printedCode[name], lightCode[name], name)
   assert.match(print, /\[data-theme='dark'\] body\.toybox-post #article-container a, [^{]*\{ color: var\(--accent-secondary-depth\); \}/)
 
