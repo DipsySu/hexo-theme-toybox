@@ -115,16 +115,15 @@ aside:
   hide: false
   button: true
 
+# The article header's read count is the only busuanzi counter the theme renders, and
+# the script loads only on posts when it is on.
 busuanzi:
-  site_uv: false
-  site_pv: false
   page_pv: false
 
 local_search:
   enable: false
   preload: false
   top_n_per_article: 1
-  unescape: false
   CDN:
 
 sharejs:

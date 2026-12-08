@@ -812,7 +812,7 @@ const { helpers: runtimeHelpers } = loadHexo('scripts/helpers/runtime-config.js'
 
 function configTheme (extra) {
   return Object.assign({
-    local_search: { enable: true, preload: true, top_n_per_article: 1, unescape: false },
+    local_search: { enable: true, preload: true, top_n_per_article: 1 },
     toybox: { settings: { locale: { default: 'en' } } },
     fancybox: true,
     asset: { fancybox: 'https://cdn.example/fancybox.js', fancybox_css: 'https://cdn.example/fancybox.css' },
