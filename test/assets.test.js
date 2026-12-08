@@ -99,6 +99,13 @@ test('drives the cartridge library with console gamepad keys', () => {
   assert.match(anim, /event\.key !== 'b' && event\.key !== 'B'/)
   assert.match(anim, /\.exit-readmode/)
   assert.match(anim, /toybox-home'\)\) return/)
+  // Without a same-origin page to return to, B does nothing (no jump to the site root).
+  assert.match(anim, /if \(!cameFromThisSite \|\| window\.history\.length < 2\) return/)
+  assert.doesNotMatch(anim, /window\.location\.href = /)
+  // A and B are character keys (WCAG 2.1.4): one persistent switch next to the motion toggle turns both off.
+  assert.match(anim, /var GAMEPAD_KEYS_KEY = 'toybox-gamepad-keys'/)
+  assert.equal((anim.match(/gamepadKeysEnabled\(\)/g) || []).length >= 3, true)
+  assert.match(read('layout/includes/rightside.pug'), /button#pixel-anim-btn[^\n]*\n(?:\s+[^\n]*\n){2}\s+button#toybox-gamepad-keys-btn\([^)]*aria-pressed="true"/)
 })
 
 test('keeps cartridge fallbacks configurable and scoped to fallback covers', () => {

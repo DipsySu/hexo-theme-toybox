@@ -36,6 +36,9 @@ if toyboxSettings
           button#pixel-anim-btn(type="button" title="像素动效" aria-label="切换像素动效" aria-pressed="true")
             i.fas.fa-gamepad(aria-hidden="true")
             span.toybox-action-label(data-toybox-i18n="rightside.motionOn") 动效开启
+          button#toybox-gamepad-keys-btn(type="button" title="A 打开选中的卡带，B 返回本站的上一页" aria-pressed="true" data-toybox-i18n-title="rightside.gamepadKeysHint")
+            i.fas.fa-arrow-left(aria-hidden="true")
+            span.toybox-action-label(data-toybox-i18n="rightside.gamepadKeysOn") A/B 按键开启
           if is_home()
             button#pixel-sprite-test-btn(type="button" title="Sprite 测试台" aria-label="打开 Sprite 测试台" aria-expanded="false" data-toybox-i18n-aria="rightside.spriteLab" data-toybox-i18n-title="rightside.spriteLab")
               i.fas.fa-th(aria-hidden="true")

@@ -15,6 +15,9 @@
   var ANIMATION_KEY = 'pixelAnim'
   // Holds the motion choice only while browser storage refuses writes.
   var animationPreference = null
+  var GAMEPAD_KEYS_KEY = 'toybox-gamepad-keys'
+  // Holds the A/B key choice only while browser storage refuses writes.
+  var gamepadKeysPreference = null
 
   function rootPath(path) {
     var root = window.GLOBAL_CONFIG && window.GLOBAL_CONFIG.root || '/'
@@ -169,7 +172,7 @@
     var target = event.target
     var rackArrow = (event.key === 'ArrowLeft' || event.key === 'ArrowRight') && target && target.closest && target.closest('.toybox-deck-controls button')
     if (target && (target.isContentEditable || (!rackArrow && target.closest && target.closest('input, textarea, select, button, a, [role="dialog"], [contenteditable="true"]')))) return true
-    return Array.prototype.some.call(document.querySelectorAll('[role="dialog"], #sidebar-menus.open'), function(panel) {
+    return Array.prototype.some.call(document.querySelectorAll('[role="dialog"], #sidebar-menus.open, #card-toc.is-open'), function(panel) {
       return !panel.hidden && panel.getAttribute('aria-hidden') !== 'true' && panel.getClientRects().length > 0 && getComputedStyle(panel).visibility !== 'hidden'
     })
   }
@@ -253,14 +256,17 @@
     }
 
     function onKeydown(event) {
-      if (!deck.isConnected || toyboxShortcutsBlocked(event)) return
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      var arrow = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
+      var openKey = event.key === 'a' || event.key === 'A'
+      // Compare the key first: the overlay check reads layout on every press.
+      if ((!arrow && !openKey) || !deck.isConnected || toyboxShortcutsBlocked(event)) return
+      if (arrow) {
         event.preventDefault()
         select(event.key === 'ArrowLeft' ? -1 : 1)
         return
       }
       // Gamepad "A": open the selected cartridge, mirroring its Ⓐ button.
-      if ((event.key === 'a' || event.key === 'A') && !event.repeat) {
+      if (!event.repeat && gamepadKeysEnabled()) {
         var selected = cards[currentIndex]
         var link = selected && selected.querySelector('.toybox-open-button, a.article-title, .toybox-card-arrow')
         if (!link) return
@@ -322,13 +328,54 @@
     }
   }
 
+  // A and B are single-character shortcuts (WCAG 2.1.4), so the quick controls
+  // can turn them off. They stay on unless 'off' is stored.
+  function gamepadKeysEnabled() {
+    if (gamepadKeysPreference !== null) return gamepadKeysPreference !== 'off'
+    try {
+      return window.localStorage.getItem(GAMEPAD_KEYS_KEY) !== 'off'
+    } catch (error) {
+      return true
+    }
+  }
+
+  function writeGamepadKeysPreference(value) {
+    try {
+      window.localStorage.setItem(GAMEPAD_KEYS_KEY, value)
+      gamepadKeysPreference = null
+    } catch (error) {
+      gamepadKeysPreference = value
+    }
+  }
+
+  // The toggle's name stays its visible label; aria-pressed carries the state.
+  function syncGamepadKeysBtn() {
+    var b = document.getElementById('toybox-gamepad-keys-btn')
+    if (!b) return
+    var refresh = function() {
+      var enabled = gamepadKeysEnabled()
+      b.setAttribute('aria-pressed', String(enabled))
+      bindToyboxText(b.querySelector('.toybox-action-label'), enabled ? 'rightside.gamepadKeysOn' : 'rightside.gamepadKeysOff')
+    }
+    refresh()
+    if (b.dataset.gamepadKeysBound) return
+    b.dataset.gamepadKeysBound = 'true'
+    b.addEventListener('click', function() {
+      writeGamepadKeysPreference(gamepadKeysEnabled() ? 'off' : 'on')
+      refresh()
+    })
+    window.addEventListener('storage', function(event) {
+      if (event.key === GAMEPAD_KEYS_KEY || event.key === null) refresh()
+    })
+  }
+
   // Gamepad "B": back out one level, matching the console metaphor site-wide.
-  // In read mode it exits read mode; on any non-home page it returns to the
-  // previous same-origin page (falling back to the homepage); on the homepage
-  // it stays quiet so visitors are never yanked off the site.
+  // In read mode it exits read mode; on other non-home pages it returns to the
+  // previous page only when that page was on this site, and otherwise does
+  // nothing, so one stray press never leaves the article or the site.
   function onToyboxGamepadBack(event) {
-    if (event.repeat || toyboxShortcutsBlocked(event)) return
-    if (event.key !== 'b' && event.key !== 'B') return
+    if ((event.key !== 'b' && event.key !== 'B') || event.repeat) return
+    if (!gamepadKeysEnabled() || toyboxShortcutsBlocked(event)) return
     var target = event.target
     if (target && ((target.matches && target.matches('input, textarea, select')) || target.isContentEditable)) return
 
@@ -343,13 +390,13 @@
 
     if (document.body.classList.contains('toybox-home')) return
 
-    event.preventDefault()
     var cameFromThisSite = false
     try {
       cameFromThisSite = !!document.referrer && new URL(document.referrer).origin === window.location.origin
     } catch (error) {}
-    if (cameFromThisSite && window.history.length > 1) window.history.back()
-    else window.location.href = (window.GLOBAL_CONFIG && window.GLOBAL_CONFIG.root) || '/'
+    if (!cameFromThisSite || window.history.length < 2) return
+    event.preventDefault()
+    window.history.back()
   }
 
   document.addEventListener('keydown', onToyboxGamepadBack)
@@ -887,6 +934,7 @@
     applyClearedState()
     bindClearedStorage()
     syncBtn()
+    syncGamepadKeysBtn()
     setupSpriteTest()
     markActiveNav()
     if (window.ToyboxSave) window.ToyboxSave.refresh()

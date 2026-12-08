@@ -211,3 +211,150 @@ test('the navigation marks only the current section under a project root', () =>
   assert.deepEqual(activeNav('/about/', '/', rootMenu, ['toybox-page']), ['/about/'])
   assert.deepEqual(activeNav('/2026/12/08/hello/', '/', rootMenu, ['toybox-post']), [])
 })
+
+// The page-wide shortcut code: the overlay guard, the carousel, the A/B toggle and the B handler.
+function shortcuts({ referrer = '', historyLength = 2, classes = [], stored = {}, panels = [], local } = {}) {
+  const calls = { back: 0, exit: 0, open: 0, lookups: [] }
+  const keydown = []
+  const storageListeners = []
+  const toggle = { dataset: {}, attributes: {}, label: {}, clicks: [] }
+  Object.assign(toggle, {
+    setAttribute: (key, value) => { toggle.attributes[key] = value },
+    querySelector: () => toggle.label,
+    addEventListener: (type, fn) => { if (type === 'click') toggle.clicks.push(fn) }
+  })
+  const location = { origin: 'https://example.com', href: 'https://example.com/posts/a/' }
+  const context = {
+    URL,
+    GAMEPAD_KEYS_KEY: 'toybox-gamepad-keys',
+    gamepadKeysPreference: null,
+    toyboxCarouselCleanup: null,
+    setCartridgeCardMode: () => {},
+    bindToyboxText: (el, key) => { if (el) el.key = key },
+    getComputedStyle: () => ({ visibility: 'visible' }),
+    window: {
+      localStorage: local || storage(stored),
+      location,
+      history: { length: historyLength, back: () => { calls.back += 1 } },
+      matchMedia: () => ({ matches: true }),
+      addEventListener: (type, fn) => { if (type === 'storage') storageListeners.push(fn) },
+      removeEventListener() {},
+      requestAnimationFrame() {},
+      setTimeout() {},
+      clearTimeout() {}
+    },
+    document: {
+      referrer,
+      body: { classList: classList(classes) },
+      getElementById: id => id === 'toybox-gamepad-keys-btn' ? toggle : null,
+      querySelector: selector => selector === '.exit-readmode' ? { click: () => { calls.exit += 1 } } : null,
+      querySelectorAll: selector => { calls.lookups.push(selector); return panels },
+      addEventListener: (type, fn) => { if (type === 'keydown') keydown.push(fn) },
+      removeEventListener() {}
+    }
+  }
+  const code = section(ANIM, '  function toyboxShortcutsBlocked', '  function setupToyboxPageMotion')
+  evaluate(code, context, 'undefined')
+  const press = (key, extra = {}) => {
+    const event = { key, defaultPrevented: false, target: null, preventDefault() { this.defaultPrevented = true }, ...extra }
+    keydown.forEach(fn => fn(event))
+    return event
+  }
+  // Two cartridges whose Ⓐ links count clicks.
+  const rack = () => {
+    const card = () => ({
+      classList: classList(),
+      querySelector: selector => selector.includes('.toybox-open-button') ? { click: () => { calls.open += 1 } } : { textContent: 'Post' }
+    })
+    const deck = { isConnected: true, querySelector: () => null, querySelectorAll: () => [] }
+    context.setupToyboxCarousel({}, deck, { addEventListener() {} }, { children: [] }, [card(), card()])
+  }
+  return { calls, context, location, press, rack, storageListeners, toggle }
+}
+
+test('B goes back only to a page on this site and never jumps to the site root', () => {
+  const sameSite = 'https://example.com/archives/'
+  const lone = shortcuts()
+  const event = lone.press('b')
+  assert.equal(lone.calls.back, 0)
+  assert.equal(lone.location.href, 'https://example.com/posts/a/')
+  assert.equal(event.defaultPrevented, false)
+
+  assert.equal(shortcuts({ referrer: 'https://elsewhere.example/' }).press('b').defaultPrevented, false)
+  assert.equal(shortcuts({ referrer: sameSite, historyLength: 1 }).press('b').defaultPrevented, false)
+
+  const back = shortcuts({ referrer: sameSite })
+  assert.equal(back.press('B').defaultPrevented, true)
+  assert.equal(back.calls.back, 1)
+  back.press('b', { repeat: true })
+  assert.equal(back.calls.back, 1)
+
+  const reading = shortcuts({ referrer: sameSite, classes: ['read-mode'] })
+  reading.press('b')
+  assert.equal(reading.calls.exit, 1)
+  assert.equal(reading.calls.back, 0)
+
+  const home = shortcuts({ referrer: sameSite, classes: ['toybox-home'] })
+  home.press('b')
+  assert.equal(home.calls.back, 0)
+})
+
+test('A and B stay quiet when turned off, inside the mobile contents and for other keys', () => {
+  const sameSite = 'https://example.com/archives/'
+  const off = shortcuts({ referrer: sameSite, stored: { 'toybox-gamepad-keys': 'off' } })
+  off.press('b')
+  off.rack()
+  off.press('a')
+  assert.equal(off.calls.back, 0)
+  assert.equal(off.calls.open, 0)
+  // The arrows are not character keys, so the rack keeps them.
+  assert.equal(off.press('ArrowRight').defaultPrevented, true)
+
+  const on = shortcuts()
+  on.rack()
+  on.press('a')
+  assert.equal(on.calls.open, 1)
+
+  // An open mobile table of contents counts as an overlay.
+  const panel = { hidden: false, getAttribute: () => null, getClientRects: () => [{}] }
+  const toc = shortcuts({ referrer: sameSite, panels: [panel] })
+  toc.press('b')
+  assert.equal(toc.calls.back, 0)
+  assert.match(toc.calls.lookups[0], /#card-toc\.is-open/)
+
+  // Other keys never reach the overlay check, which reads layout.
+  const typing = shortcuts({ referrer: sameSite })
+  typing.rack()
+  for (const key of ['x', 'Enter', ' ', 'Tab']) typing.press(key)
+  assert.deepEqual(typing.calls.lookups, [])
+})
+
+test('the A/B toggle remembers its choice, across tabs and without storage', () => {
+  const local = storage()
+  const page = shortcuts({ local })
+  page.context.syncGamepadKeysBtn()
+  assert.equal(page.toggle.attributes['aria-pressed'], 'true')
+  assert.equal(page.toggle.label.key, 'rightside.gamepadKeysOn')
+
+  page.toggle.clicks[0]()
+  assert.equal(local.values.get('toybox-gamepad-keys'), 'off')
+  assert.equal(page.toggle.attributes['aria-pressed'], 'false')
+  assert.equal(page.toggle.label.key, 'rightside.gamepadKeysOff')
+
+  // A second sync (AJAX pagination) binds no second click handler.
+  page.context.syncGamepadKeysBtn()
+  assert.equal(page.toggle.clicks.length, 1)
+
+  // Another tab turns the keys back on.
+  local.setItem('toybox-gamepad-keys', 'on')
+  page.storageListeners.forEach(fn => fn({ key: 'toybox-gamepad-keys' }))
+  assert.equal(page.toggle.attributes['aria-pressed'], 'true')
+
+  // Blocked storage keeps the choice in memory for this page.
+  const blocked = shortcuts({ local: storage({}, true), referrer: 'https://example.com/archives/' })
+  blocked.context.syncGamepadKeysBtn()
+  blocked.toggle.clicks[0]()
+  assert.equal(blocked.toggle.attributes['aria-pressed'], 'false')
+  blocked.press('b')
+  assert.equal(blocked.calls.back, 0)
+})
