@@ -2,7 +2,9 @@ include ./post-meta.pug
 
 mixin postUI(posts)
   each article , index in posts
-    .recent-post-item(class=index === 0 ? 'toybox-featured' : 'toybox-cartridge-card' data-toybox-slot=index data-toybox-number=index + 1 data-toybox-tone=['coral', 'aqua', 'yellow', 'green', 'aqua'][index % 5] role='listitem')
+    //- Render the initial hand with the first card in front, also before enhancement or without JavaScript.
+    - const hand = is_home() ? { '--hand-side': index ? 1 : 0, '--hand-depth': Math.min(index, 3), '--hand-layer': posts.length - index } : null
+    .recent-post-item(style=hand class=index === 0 ? 'toybox-featured' : 'toybox-cartridge-card' data-toybox-slot=index data-toybox-number=index + 1 data-toybox-tone=['coral', 'aqua', 'yellow', 'green', 'aqua'][index % 5] role='listitem')
       -
         let link = article.link || article.path
         let title = article.title || _p('no_title')

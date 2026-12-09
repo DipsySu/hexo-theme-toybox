@@ -29,6 +29,9 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Desktop cartridges overlap in a hand. Selecting a card brings it to the front
+  while the neighboring covers remain visible and respond to pointer tilt.
+
 - Font Awesome is no longer loaded; every icon is a pixel mask inlined in the
   stylesheet. Only the icon names drawn in `source/css/pixel-icons.css` render.
 - Shared stylesheets are bundled into `index.css` (one render-blocking request);

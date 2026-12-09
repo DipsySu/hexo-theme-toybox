@@ -38,6 +38,20 @@ test('cartridge decoration is present in SSR and does not replace article links'
   assert.equal((html.match(/class="toybox-card-glare" aria-hidden="true"/g) || []).length, 2)
 })
 
+test('the initial rendered hand ranks all cartridges around the first card and keeps the article links', () => {
+  for (const n of [1, 2, 7]) {
+    const html = numbered(n)
+    const cards = [...html.matchAll(/<div class="recent-post-item[^"]*"[^>]*>/g)]
+    assert.equal(cards.length, n)
+    for (const [index, [tag]] of cards.entries()) {
+      const style = tag.match(/style="([^"]+)"/)[1]
+      const variables = Object.fromEntries([...style.matchAll(/(--hand-[a-z]+):\s*(\d+)/g)].map(match => [match[1], Number(match[2])]))
+      assert.deepEqual(variables, { '--hand-side': index ? 1 : 0, '--hand-depth': Math.min(index, 3), '--hand-layer': n - index })
+      assert.ok(html.includes(`class="article-title" href="p${index}/"`))
+    }
+  }
+})
+
 test('cartridges retain usable text and links when all covers are disabled', () => {
   const html = cartridges({ covers: false })
   assert.doesNotMatch(html, /class="post_cover/)

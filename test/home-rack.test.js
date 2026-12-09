@@ -28,12 +28,14 @@ const selectors = rule => rule.selector.split(',').map(selector => selector.trim
 
 // A rack of `count` cartridges laid out like home-toybox.css at <=1180px: 12px track padding, 18px gaps,
 // 200px cartridges and one 290px selection. Layout follows the classes, without transitions.
-function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () => 0, scrollend = false, lightsWidth = 0, motionOff = false, systemReduced = false } = {}) {
+function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () => 0, scrollend = false, lightsWidth = 0, motionOff = false, systemReduced = false, desktopHand = false, paper = false } = {}) {
   const time = clock()
   const scrolls = []
   const cards = Array.from({ length: count }, (_, index) => {
     const card = {
       index,
+      hand: {},
+      style: { setProperty: (name, value) => { card.hand[name] = Number(value) } },
       classList: classList(index === 0 ? ['toybox-featured'] : ['toybox-cartridge-card']),
       dataset: { toyboxNumber: String(index + 1) },
       attributes: {},
@@ -67,10 +69,10 @@ function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () =
     querySelector: selector => ({ '[data-toybox-direction="previous"]': previous, '[data-toybox-direction="next"]': next, '.toybox-selector-lights': lights })[selector] || null,
     querySelectorAll: () => buttons
   }
-  const document = eventTarget({ querySelectorAll: () => [] })
+  const document = eventTarget({ body: { classList: classList(paper ? ['toybox-paper'] : []) }, querySelectorAll: () => [] })
   const window = eventTarget({
     innerWidth: 1000,
-    matchMedia: () => ({ matches: false }),
+    matchMedia: query => ({ matches: desktopHand && query === '(min-width: 1024px) and (hover: hover) and (pointer: fine)' }),
     getComputedStyle: () => ({ transitionDuration: transition, transitionDelay: '0s' }),
     ...(scrollend ? { onscrollend: null } : {}),
     ...time.globals
@@ -86,6 +88,74 @@ function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () =
   const key = (key, extra = {}) => document.emit('keydown', { key, preventDefault () {}, ...extra })
   return { cards, buttons, lights, viewport, scrolls, time, document, window, previous, next, featured, key, context, midway, stage, setMotion: value => { off = value } }
 }
+
+// The clicked surface may be nested inside an article link or an independent metadata link.
+function handTarget(card, selector, linkOptions = {}) {
+  const anchor = selector && {
+    matches: group => group.split(', ').includes(selector),
+    hasAttribute: name => name === 'download' && linkOptions.download,
+    target: linkOptions.target || ''
+  }
+  return { closest: query => query === '.recent-post-item' ? card : anchor }
+}
+
+function handClick(shelf, card, selector, modifiers, options) {
+  const target = handTarget(card, selector, options)
+  const event = { target, button: 0, detail: 1, pointerType: 'mouse', preventDefault() { this.defaultPrevented = true }, ...modifiers }
+  shelf.viewport.emit('click', event)
+  return Boolean(event.defaultPrevented)
+}
+
+test('a plain pointer click brings an idle desktop cartridge forward before following its article link', () => {
+  const shelf = rack({ desktopHand: true, count: 6 })
+  for (const [index, target] of [[4, '.post_cover a'], [1, '.article-title'], [2, '.toybox-card-arrow'], [3, null]]) {
+    assert.equal(handClick(shelf, shelf.cards[index], target), true)
+    assert.equal(shelf.featured(), index)
+    for (const [slot, card] of shelf.cards.entries()) {
+      const distance = Math.abs(slot - index)
+      assert.deepEqual(card.hand, { '--hand-side': Math.sign(slot - index), '--hand-depth': Math.min(distance, 3), '--hand-layer': 6 - distance })
+    }
+    assert.equal(handClick(shelf, shelf.cards[index], '.article-title'), false)
+    assert.equal(shelf.buttons[index].classList.contains('is-current'), true)
+  }
+  shelf.key('ArrowRight')
+  assert.equal(shelf.cards[4].hand['--hand-depth'], 0)
+  assert.equal(shelf.cards[0].hand['--hand-depth'], 3)
+  shelf.context.toyboxCarouselCleanup()
+  assert.equal(handClick(shelf, shelf.cards[0], '.article-title'), false)
+  assert.equal(shelf.viewport.events.get('focusin').length, 0)
+})
+
+test('the desktop hand leaves alternate link actions, metadata, touch, paper and small viewports alone', () => {
+  const shelf = rack({ desktopHand: true })
+  for (const modifiers of [{ button: 1 }, { detail: 0 }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { pointerType: 'touch' }]) {
+    assert.equal(handClick(shelf, shelf.cards[1], '.article-title', modifiers), false)
+    assert.equal(shelf.featured(), 0)
+  }
+  for (const [selector, options] of [['.article-meta__tags', {}], ['.article-meta__categories', {}], ['.article-title', { target: '_blank' }], ['.article-title', { download: true }]]) {
+    assert.equal(handClick(shelf, shelf.cards[1], selector, {}, options), false)
+    assert.equal(shelf.featured(), 0)
+  }
+  for (const options of [{ desktopHand: false }, { desktopHand: true, paper: true }]) {
+    const other = rack(options)
+    assert.equal(handClick(other, other.cards[1], '.article-title'), false)
+    assert.equal(other.featured(), 0)
+  }
+})
+
+test('keyboard focus reveals an overlapped card and stays on its read control when entering backwards', () => {
+  const shelf = rack({ desktopHand: true })
+  const card = shelf.cards[2]
+  const arrow = { closest: () => card, matches: query => query === ':focus-visible' || query === '.toybox-card-arrow' }
+  shelf.document.activeElement = arrow
+  shelf.viewport.contains = node => node === arrow
+  let focused = false
+  const get = card.querySelector
+  card.querySelector = selector => selector === '.toybox-open-button' ? { focus: () => { focused = true } } : get(selector)
+  shelf.viewport.emit('focusin', { target: arrow })
+  assert.equal(shelf.featured(), 2)
+  assert.equal(focused, true)
+})
 
 test('rapid rack input is never dropped while a switch is still settling', () => {
   const shelf = rack()

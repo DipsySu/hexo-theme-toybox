@@ -206,6 +206,34 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
   .toybox-library-summary { flex-direction: row; align-items: center; gap: 12px; }
   .toybox-collection-dock { justify-content: center; }
 }
+/* Desktop hand: equal card footprints keep the scroll positions stable as the selection moves. */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  body.toybox-home:not(.toybox-paper) .toybox-card-track {
+    --hand-width: clamp(280px, 21vw, 300px);
+    /* A tighter hand at 1024px keeps the outer titles visible; spread it gradually as the rack widens. */
+    --hand-overlap: max(min(4.4vw, 64px), calc(100px - (100vw - 1024px) / 5));
+    --hand-height: min(var(--rack-height), 430px);
+    width: max-content; justify-content: center; gap: 0; isolation: isolate;
+    min-height: calc(var(--hand-height) + 66px); padding-inline: 26px;
+  }
+  body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item {
+    --cartridge-layer: var(--hand-layer, 1);
+    flex: 0 0 var(--hand-width); width: var(--hand-width); min-width: 0; height: var(--hand-height);
+    z-index: var(--cartridge-layer);
+    translate: calc(var(--hand-side, 0) * 9px) calc(var(--hand-depth, 0) * 4px);
+    rotate: calc(var(--hand-side, 0) * var(--hand-depth, 0) * .9deg);
+    scale: calc(1 - var(--hand-depth, 0) * .016);
+  }
+  body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item + .recent-post-item { margin-left: calc(0px - var(--hand-overlap)); }
+  body.toybox-home:not(.toybox-paper) #recent-posts[data-toybox-ready] .recent-post-item:not(.toybox-featured) { cursor: pointer; }
+  /* Keep the title, date and arrow in the portion facing out of the hand. */
+  body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item:not(.toybox-featured) .recent-post-info {
+    --covered-left: max(0px, calc(var(--hand-side, 0) * var(--hand-overlap)));
+    --covered-right: max(0px, calc(var(--hand-side, 0) * -1 * var(--hand-overlap)));
+    padding-left: calc(14px + var(--covered-left)); padding-right: calc(14px + var(--covered-right));
+  }
+  body.toybox-home:not(.toybox-paper) .toybox-card-arrow { right: calc(12px + var(--covered-right, 0px)); }
+}
 /* Short screens (landscape phones, in-app browsers): a slimmer header and a rack sized to what is left below it,
    so the selected cartridge's title and Ⓐ button stay on the first screen. The cursor needs 26px above the rack. */
 @media (max-width: 1180px) and (max-height: 600px) {

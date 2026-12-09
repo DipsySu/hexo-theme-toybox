@@ -142,9 +142,8 @@
 
   function move(event) {
     if (event.pointerType !== 'mouse' || !allowed()) { reset(true); return }
-    // Over its resting footprint the active card keeps the pointer, even where its tilted edge has turned
-    // away from under it.
-    var card = active && inside(event.clientX, event.clientY) ? active : cardFor(event.target)
+    // The exposed card wins in an overlap. Keep the old card only over a gap left by its tilted edge.
+    var card = cardFor(event.target) || (active && inside(event.clientX, event.clientY) ? active : null)
     if (!card) { reset(); return }
     if (card !== active) {
       reset()
@@ -161,7 +160,7 @@
 
   function leave(event) {
     if (!active || active.contains(event.relatedTarget)) return
-    if (event.relatedTarget && inside(event.clientX, event.clientY)) return
+    if (event.relatedTarget && !cardFor(event.relatedTarget) && inside(event.clientX, event.clientY)) return
     reset()
   }
 

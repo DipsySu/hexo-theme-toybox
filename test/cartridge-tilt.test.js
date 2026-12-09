@@ -95,6 +95,19 @@ test('pointer movement is batched once per frame and does not run an idle loop',
   assert.equal(card.styles.get('--foil-x'), '9.50%')
 })
 
+test('tilt follows the visible cartridge in an overlap even inside the old footprint', () => {
+  const env = setup()
+  const back = cartridge()
+  const front = cartridge()
+  env.move(back)
+  env.tick()
+  env.document.emit('pointerout', { relatedTarget: front.child, clientX: 130, clientY: 330 })
+  env.move(front.child)
+  env.tick()
+  assert.equal(back.classList.contains('is-tilting'), false)
+  assert.equal(front.classList.contains('is-tilting'), true)
+})
+
 test('moving between children keeps tilt; leaving cancels queued work and returns to rest', () => {
   const env = setup()
   const card = cartridge()

@@ -6,8 +6,9 @@ Existing raster artwork is reused without altering the original assets.
 
 ## Page Hierarchy
 
-- Home: one chronological rack. Selection grows in place; slot indicator lights,
-  arrows and keyboard arrows select the cartridge. When a visitor scrolls most of the
+- Home: one chronological rack. On desktop, the cartridges overlap like a hand
+  of cards. Click an exposed cover or title to bring it forward, then click
+  again to read. Slot lights and arrow keys also select a cartridge. When a visitor scrolls most of the
   selection out of view, the cartridge nearest the middle becomes current and
   stays where the visitor left it as it grows. A opens the current article.
   Browsers with cross-document view transitions can carry the cover into its sleeve.
@@ -54,10 +55,10 @@ subset of Fusion Pixel is used for slot numbers, page digits, and numeric
 console counters. Text sizes are fixed at
 breakpoints, not scaled continuously with width.
 Controls use visible focus rings, fixed dimensions, and reduced-motion support.
-The main card track scrolls horizontally below 1180px; it does not compress
-five cartridges into illegible phone-width columns. Wider racks share their width
-down to 150px a cartridge (210px for the selection) and scroll past that, so longer
-pages stay legible too.
+At 1024px and up, a hover-capable fine pointer gets overlapping cartridges
+280–300px wide. The selected card stays on top as its neighbors fan out.
+The rack scrolls horizontally when the hand outgrows its viewport. Touch devices
+and smaller screens keep the swipeable rack.
 
 ## Rendering Contract
 

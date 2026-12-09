@@ -225,6 +225,8 @@
     var scrollEndEvent = 'onscrollend' in window
     var scrollBehavior = 'smooth'
     var motionQuery = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)')
+    var handQuery = !document.body.classList.contains('toybox-paper') && window.matchMedia &&
+      window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)')
 
     // The rack remains available when the preferences control is hidden. Keep its effective motion preference
     // in sync with the shared toggle, system setting and the in-memory fallback for blocked storage.
@@ -324,6 +326,14 @@
       selectedCard.classList.add('is-toybox-selected')
       setCartridgeCardMode(previousCard, false, cards.length)
       setCartridgeCardMode(selectedCard, true, cards.length)
+      // Keep the next desktop layout ready even if this selection was made at a narrower width.
+      if (handQuery) cards.forEach(function(card, index) {
+        var offset = index - currentIndex
+        var distance = Math.abs(offset)
+        card.style.setProperty('--hand-side', Math.sign(offset))
+        card.style.setProperty('--hand-depth', Math.min(distance, 3))
+        card.style.setProperty('--hand-layer', cards.length - distance)
+      })
       updateCounter()
       if (!lightFrame) lightFrame = window.requestAnimationFrame(revealLight)
       bindToyboxText(stage, 'home.currentArticle', { title: ((selectedCard.querySelector('.article-title') || {}).textContent || '').trim() }, 'aria-label')
@@ -377,6 +387,30 @@
         rest = null
         centerSelected(selectedCard, scrollBehavior)
       }, settleDelay)
+    }
+
+    function onHandClick(event) {
+      if (!handQuery || !handQuery.matches || event.defaultPrevented || event.button !== 0 || event.detail === 0 ||
+          event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || (event.pointerType && event.pointerType !== 'mouse')) return
+      var target = event.target
+      var card = target.closest('.recent-post-item')
+      var index = cards.indexOf(card)
+      if (index < 0 || index === currentIndex) return
+      var link = target.closest('a[href]')
+      if (link && (!link.matches('.post_cover a, .article-title, .toybox-card-arrow, .toybox-open-button') ||
+          link.hasAttribute('download') || (link.target && link.target !== '_self'))) return
+      event.preventDefault()
+      selectIndex(index)
+    }
+
+    function onHandFocus(event) {
+      if (!handQuery || !handQuery.matches || !keyboardFocusInRack()) return
+      var card = event.target.closest('.recent-post-item')
+      var index = cards.indexOf(card)
+      if (index < 0 || index === currentIndex) return
+      selectIndex(index)
+      // When tabbing backwards into an idle card, its arrow becomes the selected card's read link.
+      if (event.target.matches('.toybox-card-arrow')) card.querySelector('.toybox-open-button').focus({ preventScroll: true })
     }
 
     function select(direction) {
@@ -529,6 +563,8 @@
     window.addEventListener('storage', onCarouselStorage)
     if (motionQuery && motionQuery.addEventListener) motionQuery.addEventListener('change', refreshCarouselMotion)
     else if (motionQuery && motionQuery.addListener) motionQuery.addListener(refreshCarouselMotion)
+    viewport.addEventListener('click', onHandClick)
+    viewport.addEventListener('focusin', onHandFocus)
     viewport.addEventListener('pointerdown', onRackInput, { passive: true })
     viewport.addEventListener('wheel', onRackWheel, { passive: true })
     if (scrollEndEvent) {
@@ -552,6 +588,8 @@
       window.removeEventListener('storage', onCarouselStorage)
       if (motionQuery && motionQuery.removeEventListener) motionQuery.removeEventListener('change', refreshCarouselMotion)
       else if (motionQuery && motionQuery.removeListener) motionQuery.removeListener(refreshCarouselMotion)
+      viewport.removeEventListener('click', onHandClick)
+      viewport.removeEventListener('focusin', onHandFocus)
       viewport.removeEventListener('pointerdown', onRackInput)
       viewport.removeEventListener('wheel', onRackWheel)
       viewport.removeEventListener('scrollend', onScrollSettled)

@@ -570,6 +570,7 @@ function shortcuts({ referrer = '', historyLength = 2, classes = [], stored = {}
   const rack = () => {
     const card = () => ({
       classList: classList(),
+      style: { setProperty() {} },
       querySelector: selector => selector.includes('.toybox-open-button') ? { click: () => { calls.open += 1 } } : { textContent: 'Post' }
     })
     const deck = { isConnected: true, querySelector: () => null, querySelectorAll: () => [] }
