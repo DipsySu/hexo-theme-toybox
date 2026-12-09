@@ -301,7 +301,7 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
   body.toybox-home:not(.toybox-paper) #recent-posts .toybox-stage:not(.toybox-motion-off) .recent-post-item .toybox-hand-date { transition: opacity var(--motion-fast) var(--ease-out); }
 }
 @media (min-width: 1024px) and (max-width: 1180px) and (max-height: 520px) and (hover: hover) and (pointer: fine) {
-  body.toybox-home:not(.toybox-paper) #recent-posts .toybox-hand-date { display: none; }
+  body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item .toybox-hand-date { display: none; }
 }
 @property --hand-cut-left { syntax: "<length>"; inherits: false; initial-value: -20px; }
 @property --hand-cut-right { syntax: "<length>"; inherits: false; initial-value: -20px; }
