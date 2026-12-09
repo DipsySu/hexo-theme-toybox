@@ -2,7 +2,10 @@
 
 const assert = require('node:assert/strict')
 const test = require('node:test')
-const { read } = require('./helpers')
+const { parse } = require('@adobe/css-tools')
+const stylus = require('stylus')
+const yaml = require('js-yaml')
+const { file, read } = require('./helpers')
 
 // WCAG 2 contrast ratio of two #rrggbb colours.
 function contrast (a, b) {
@@ -132,5 +135,47 @@ test('the open button on the selected cartridge reaches 4.5:1 in both skins', ()
     const { color, background } = rule(file, selector)
     const ratio = contrast(hex(color), hex(background))
     assert.ok(ratio >= 4.5, `${selector}: ${color} on ${background} is ${ratio.toFixed(2)}:1`)
+  }
+})
+
+test('light hover text contrasts with the surface beneath it in each skin', () => {
+  const config = yaml.load(read('_config.yml'))
+  config.beautify.enable = true
+  config.local_search.enable = true
+  const base = stylus(read('source/css/index.styl'))
+    .set('filename', file('source/css/index.styl'))
+    .define('hexo-config', key => key.val.split('.').reduce((value, part) => value?.[part], config))
+    .define('$highlight_enable', true).define('$highlight_line_number', true)
+    .define('$prismjs_enable', false).define('$prismjs_line_number', false)
+    .render()
+  const hoverRules = [base, read(THEME), read('source/css/home-toybox.css')].flatMap(css =>
+    parse(css).stylesheet.rules.filter(node => node.type === 'media' && node.media === '(hover: hover)').flatMap(node => node.rules))
+
+  const cases = [
+    ['body.toybox-theme a:hover', '--color-desk'],
+    ['body.toybox-theme #nav .menus_item > .site-page:hover', '--color-surface'],
+    ['.toybox-collection-view .toybox-breadcrumb a:hover', '--color-surface'],
+    ['.toybox-collection-view .toybox-ledger-row:hover .toybox-ledger-title', '--color-surface-soft'],
+    ['.toybox-collection-view a.toybox-category-child:hover', '--color-surface-soft'],
+    ['body.toybox-theme #body-wrap #post-info .toybox-post-back:hover', '--color-surface'],
+    ['#local-search .search-dialog .local-search-hit-item a:hover', '--color-surface'],
+    ['.site-data > a:hover div', '--color-surface'],
+    ['.toybox-resume-link:hover .toybox-resume-title', '--color-desk'],
+    ['body.toybox-home .toybox-resume-clear:hover', '--color-surface-soft'],
+    ['#article-container .highlight-tools .copy-button:hover', '--color-surface-soft'],
+    ["html:not([data-theme='dark']) body.toybox-page #article-container a:hover", '--color-surface'],
+    ["html:not([data-theme='dark']) #article-container.post-content ol > li:hover::marker", '--color-surface']
+  ]
+  for (const skin of ['cartridge', 'paper']) {
+    const resolve = resolver(skin, 'light')
+    for (const [selector, surface] of cases) {
+      const matched = hoverRules.find(rule => rule.selectors?.includes(selector))
+      const foreground = matched?.declarations.find(property => property.property === 'color')?.value.replace(/\s*!important$/, '')
+      assert.ok(foreground, `missing hover text colour for ${selector}`)
+      const ratio = contrast(resolve(foreground), resolve(`var(${surface})`))
+      assert.ok(ratio > 4.5, `${skin} ${selector} on ${surface}: ${ratio.toFixed(2)}:1`)
+    }
+    const dark = resolver(skin, 'dark')
+    assert.equal(dark('var(--accent-hover-ink)'), dark('var(--accent-primary)'), `${skin} dark hover`)
   }
 })

@@ -66,6 +66,11 @@ beautify()
         &::marker
           color: var(--pseudo-hover)
 
+  // The ordered marker is part of the text, including in the light theme's hover state.
+  @media (hover: hover)
+    html:not([data-theme='dark']) & ol > li:hover::marker
+      color: var(--accent-hover-ink)
+
   ul > li
     list-style-type: circle
 

@@ -4,7 +4,7 @@ body.toybox-theme * { box-sizing: border-box; letter-spacing: 0; }
 body.toybox-theme a { color: inherit; text-decoration: none; }
 /* Hover looks are gated to pointers that can hover: on touch they would stick after a tap. Keys and chips get
    an :active look instead, which is the only feedback a tap can show. */
-@media (hover: hover) { body.toybox-theme a:hover { color: var(--accent-primary); } }
+@media (hover: hover) { body.toybox-theme a:hover { color: var(--accent-hover-ink); } }
 /* The ring uses the secondary ink: the bright accent is under 3:1 on the light surfaces it is drawn over. */
 body.toybox-theme :focus-visible { outline: 3px solid var(--accent-secondary-ink); outline-offset: 4px; }
 /* Scrolling and clipping boxes cut off anything drawn outside them, so their rings sit inside the control.
@@ -53,7 +53,7 @@ body.toybox-theme #nav .menus_item > .site-page { display: flex; flex-direction:
 body.toybox-theme #nav .menus_item > .site-page i { font-size: 19px; }
 body.toybox-theme #nav .menus_item > .site-page::after, body.toybox-theme #toggle-menu .site-page::after { content: none; }
 body.toybox-theme #nav .menus_item > .site-page.pixel-active { color: var(--accent-primary-ink); border-bottom-color: var(--accent-primary); }
-@media (hover: hover) { body.toybox-theme #nav .menus_item > .site-page:hover { color: var(--accent-primary); } }
+@media (hover: hover) { body.toybox-theme #nav .menus_item > .site-page:hover { color: var(--accent-hover-ink); } }
 body.toybox-theme #nav .menus_item:focus-within .menus_item_child { display: block; }
 body.toybox-theme #nav-utilities { display: flex; align-items: center; gap: 16px; padding-left: 24px; border-left: 1px solid var(--color-border); }
 body.toybox-theme #nav-utilities .site-page { display: grid; place-items: center; width: 56px; height: 56px; padding: 0; border: 1px solid var(--color-border); border-radius: 8px; background: var(--toy-aqua-soft); box-shadow: var(--shadow-control); color: var(--color-ink); text-shadow: none; font-size: 21px; }
@@ -63,7 +63,7 @@ body.toybox-theme #nav-utilities .site-page::after { content: none; }
 body.toybox-theme #nav-utilities .site-page span { display: none; }
 body.toybox-theme #nav #toggle-menu { display: none; }
 body.toybox-theme #toggle-menu button { display: grid; place-items: center; width: 44px; height: 44px; min-height: 44px; padding: 0; border: 0; background: transparent; box-shadow: none; color: var(--color-ink); font-size: 20px; }
-@media (hover: hover) { body.toybox-theme #toggle-menu button:hover { color: var(--accent-primary); } }
+@media (hover: hover) { body.toybox-theme #toggle-menu button:hover { color: var(--accent-hover-ink); } }
 /* The drawer and the mobile contents open by switching visibility. Their links fade colours and slide, but must
    never transition visibility, or they stay hidden, and refuse focus, for the first frames after opening. */
 body.toybox-theme #sidebar-menus a, body.toybox-theme #card-toc a { transition-property: color, background-color, border-color, opacity, transform; }
@@ -76,6 +76,9 @@ body.toybox-theme #page-site-info #site-title { font-size: 36px; font-weight: 75
 body.toybox-theme #content-inner { width: calc(100% - 80px); max-width: 1120px; margin: 0 auto; padding: 36px 0 56px; }
 body.toybox-page #page { box-shadow: none; border-radius: 0; }
 body.toybox-theme #post .post-meta__tags { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 8px 16px; border: 1px solid var(--color-border); border-radius: 6px; background: var(--color-surface); color: var(--color-ink); box-shadow: var(--shadow-control); }
+
+/* Plain page content otherwise inherits Butterfly's bright link colour even on hover. */
+@media (hover: hover) { html:not([data-theme='dark']) body.toybox-page #article-container a:hover { color: var(--accent-hover-ink); } }
 
 /* Collection views: compact heading, tag labels, category boxes, and one result ledger. */
 body.toybox-collection-view #pacman-canvas { display: none !important; }
@@ -90,7 +93,7 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 .toybox-collection-view .toybox-breadcrumb li + li::before { content: '/'; margin: 0 8px; color: var(--color-border-strong); }
 .toybox-collection-view .toybox-breadcrumb a, .toybox-collection-view .toybox-breadcrumb span { display: inline-flex; align-items: center; min-height: 44px; overflow-wrap: anywhere; }
 .toybox-collection-view .toybox-breadcrumb a { color: var(--color-muted); text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; transition: color 150ms, text-decoration-color 150ms; }
-@media (hover: hover) { .toybox-collection-view .toybox-breadcrumb a:hover { color: var(--accent-primary); text-decoration-color: currentColor; } }
+@media (hover: hover) { .toybox-collection-view .toybox-breadcrumb a:hover { color: var(--accent-hover-ink); text-decoration-color: currentColor; } }
 .toybox-collection-view .toybox-breadcrumb [aria-current] { color: var(--color-ink); font-weight: 600; }
 .toybox-collection-view .toybox-collection-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 0 0 8px; }
 .toybox-collection-view .toybox-collection-count { color: var(--color-muted); font: 13px/1.5 ui-monospace, monospace; }
@@ -126,7 +129,7 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 .toybox-collection-view .toybox-ledger-body { min-width: 0; }
 .toybox-collection-view .toybox-ledger-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; color: var(--color-ink); font-size: 17px; font-weight: 650; line-height: 1.5; overflow-wrap: anywhere; }
 .toybox-collection-view .toybox-ledger-title::after { content: ''; position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
-@media (hover: hover) { .toybox-collection-view .toybox-ledger-row:hover .toybox-ledger-title { color: var(--accent-primary); } }
+@media (hover: hover) { .toybox-collection-view .toybox-ledger-row:hover .toybox-ledger-title { color: var(--accent-hover-ink); } }
 @supports selector(:has(a)) {
   .toybox-collection-view .toybox-ledger-title:focus-visible { outline: none; }
   .toybox-collection-view .toybox-ledger-row:has(.toybox-ledger-title:focus-visible) { outline: 3px solid var(--accent-secondary-ink); outline-offset: -3px; }
@@ -185,7 +188,7 @@ html:not(.toybox-js) .toybox-collection-toolbar, html:not(.toybox-js) .toybox-ra
 @media (hover: hover) { .toybox-collection-view a.toybox-category-main:hover .toybox-category-arrow { color: var(--tone); } }
 .toybox-collection-view .toybox-category-children { margin: 0; padding: 0; list-style: none; }
 .toybox-collection-view .toybox-category-child { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; padding: 8px 16px 8px calc(16px + var(--depth, 1) * 16px); border-top: 1px solid var(--color-border); color: var(--color-ink); font-size: 14px; transition: background-color 150ms, color 150ms; }
-@media (hover: hover) { .toybox-collection-view a.toybox-category-child:hover { background: var(--color-surface-soft); color: var(--accent-primary); } }
+@media (hover: hover) { .toybox-collection-view a.toybox-category-child:hover { background: var(--color-surface-soft); color: var(--accent-hover-ink); } }
 .toybox-collection-view a.toybox-category-main:active, .toybox-collection-view a.toybox-category-child:active { background: var(--color-surface-soft); }
 .toybox-collection-view .toybox-category-child-name { min-width: 0; overflow-wrap: anywhere; }
 .toybox-collection-view .toybox-collection-empty { display: grid; justify-items: center; gap: 12px; padding: 56px 16px; color: var(--color-muted); text-align: center; }
@@ -239,7 +242,7 @@ body.toybox-post #nav .site-name { font-size: 26px; }
 body.toybox-post #nav .menus_item > .site-page { height: 60px; }
 body.toybox-theme #body-wrap #post-info { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 0 28px; align-content: center; position: relative; width: calc(100% - 80px); max-width: 1048px; margin: 0 auto; padding: 16px 0 36px; text-align: left; }
 body.toybox-theme #body-wrap #post-info .toybox-post-back { grid-column: 1 / -1; display: inline-flex; justify-self: start; align-items: center; gap: 10px; min-height: 44px; margin-bottom: 20px; color: var(--color-muted); font-size: 13px; }
-@media (hover: hover) { body.toybox-theme #body-wrap #post-info .toybox-post-back:hover { color: var(--accent-primary); } }
+@media (hover: hover) { body.toybox-theme #body-wrap #post-info .toybox-post-back:hover { color: var(--accent-hover-ink); } }
 body.toybox-theme #body-wrap #post-info .pixel-article-sleeve-art { grid-column: 1; grid-row: 2 / 4; align-self: center; display: block; width: 116px; height: 136px; object-fit: cover; padding: 8px; border: 1px solid #0b8caa; border-bottom-width: 6px; border-radius: 7px; background: #46bfce; box-shadow: inset 2px 2px 0 #fff7, 0 3px 0 #09667a; }
 body.toybox-theme #body-wrap #post-info .post-title { grid-column: 2; align-self: end; display: block; margin: 0 0 16px; font-size: 32px; line-height: 1.4; font-weight: 750; overflow-wrap: anywhere; }
 body.toybox-theme #body-wrap #post-info #post-meta { grid-column: 2; color: var(--color-muted); font-size: 12px; line-height: 2; }
@@ -541,7 +544,7 @@ body.toybox-theme .pixel-error-action { display: inline-flex; gap: 8px; align-it
   .pixel-manual-body { display: block; }
   .toybox-article-footer { margin-left: 0; }
   /* The dark palette would print light text on white paper: print it with the light values (they mirror cartridge-tokens.css). */
-  [data-theme='dark'] body.toybox-theme { --color-desk: #f4f7fa; --color-surface: #ffffff; --color-surface-soft: #edf2f6; --color-surface-muted: #e5ebf0; --color-ink: #202633; --color-muted: #5e6b7c; --color-border: #d9e0e7; --color-border-strong: #aab7c4; --accent-primary: #ef4b43; --accent-primary-depth: #b93130; --accent-primary-ink: var(--accent-primary-depth); --accent-secondary: #16a6c8; --accent-secondary-depth: #08768f; --accent-secondary-ink: var(--accent-secondary-depth); --accent-warning: #ffc643; --accent-success: #51bd71; --toy-aqua-soft: #e5f5f9; --toy-yellow-soft: #fff3d4; --shadow-control: 0 2px 0 #c9d2db, inset 0 1px 0 #fff; --shadow-card: 0 3px 0 #d9dfe4, 0 10px 24px #293b5114; --shadow-panel: 0 16px 48px #20344824; }
+  [data-theme='dark'] body.toybox-theme { --color-desk: #f4f7fa; --color-surface: #ffffff; --color-surface-soft: #edf2f6; --color-surface-muted: #e5ebf0; --color-ink: #202633; --color-muted: #5e6b7c; --color-border: #d9e0e7; --color-border-strong: #aab7c4; --accent-primary: #ef4b43; --accent-primary-depth: #b93130; --accent-primary-ink: var(--accent-primary-depth); --accent-hover-ink: var(--accent-primary-ink); --accent-secondary: #16a6c8; --accent-secondary-depth: #08768f; --accent-secondary-ink: var(--accent-secondary-depth); --accent-warning: #ffc643; --accent-success: #51bd71; --toy-aqua-soft: #e5f5f9; --toy-yellow-soft: #fff3d4; --shadow-control: 0 2px 0 #c9d2db, inset 0 1px 0 #fff; --shadow-card: 0 3px 0 #d9dfe4, 0 10px 24px #293b5114; --shadow-panel: 0 16px 48px #20344824; }
   [data-theme='dark'] body.toybox-post #article-container .highlight { --reader-code-keyword: #a32954; --reader-code-string: #256640; --reader-code-number: #825910; --reader-code-builtin: #0a6a7e; --reader-code-title: #3555b5; --reader-code-var: #ad3b14; --reader-code-meta: #6f42c1; }
   [data-theme='dark'] body.toybox-post #article-container a, [data-theme='dark'] body.toybox-post #body-wrap #post-info #post-meta a { color: var(--accent-secondary-depth); }
   /* The canvas follows color-scheme, and it fills the page margins when backgrounds are printed. This rule has the

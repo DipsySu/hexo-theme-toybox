@@ -71,6 +71,8 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Fixed
 
+- Hovered links and search results use a darker accent in light mode so their text
+  reaches 4.5:1 contrast in the cartridge and paper skins.
 - Up and Down move keyboard focus between the search field and its results.
 - Enabled heading permalinks have a 44-pixel pointer target and a visible keyboard focus ring.
 - Short-screen cards reserve two lines for the selected title so the cover stays steady
