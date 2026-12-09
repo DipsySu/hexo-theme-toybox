@@ -189,12 +189,12 @@
     })
   }
 
-  // Arrow keys also work while a rack selector is focused; A never activates a form control.
-  function toyboxShortcutsBlocked(event) {
+  // Arrow keys also work on rack selectors and desktop hand reading links.
+  function toyboxShortcutsBlocked(event, handReadingArrow) {
     if (event.defaultPrevented || event.isComposing || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return true
     var target = event.target
     var rackArrow = (event.key === 'ArrowLeft' || event.key === 'ArrowRight') && target && target.closest && target.closest('.toybox-deck-controls button')
-    if (target && (target.isContentEditable || (!rackArrow && target.closest && target.closest('input, textarea, select, button, a, [role="dialog"], [contenteditable="true"]')))) return true
+    if (target && (target.isContentEditable || (!rackArrow && !handReadingArrow && target.closest && target.closest('input, textarea, select, button, a, [role="dialog"], [contenteditable="true"]')))) return true
     return Array.prototype.some.call(document.querySelectorAll('[role="dialog"], #sidebar-menus.open, #card-toc.is-open'), function(panel) {
       return !panel.hidden && panel.getAttribute('aria-hidden') !== 'true' && panel.getClientRects().length > 0 && getComputedStyle(panel).visibility !== 'hidden'
     })
@@ -227,6 +227,7 @@
     var motionQuery = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)')
     var handQuery = !document.body.classList.contains('toybox-paper') && window.matchMedia &&
       window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)')
+    var handReadingLinks = '.post_cover a, .article-title, .toybox-card-arrow, .toybox-open-button'
 
     // The rack remains available when the preferences control is hidden. Keep its effective motion preference
     // in sync with the shared toggle, system setting and the in-memory fallback for blocked storage.
@@ -236,9 +237,11 @@
       scrollBehavior = off ? 'auto' : 'smooth'
       stage.classList.toggle('toybox-motion-off', off)
       if (off) {
+        var handInMotion = holdFrame && handQuery && handQuery.matches
         window.clearTimeout(switchTimer)
         switchTimer = 0
         stopHolding()
+        if (handInMotion) revealHandCard(cards[currentIndex], 'auto')
       }
     }
 
@@ -295,6 +298,34 @@
       if (card) scrollRack(clampLeft(card.offsetLeft - (view.width - card.offsetWidth) / 2, view), view, behavior)
     }
 
+    // Desktop hand cards keep the same layout box. Allow the rack to stand still unless an edge is clipped.
+    function revealHandCard(card, behavior) {
+      if (!card) return
+      var view = viewState()
+      var start = card.offsetLeft
+      var end = start + card.offsetWidth
+      var from = view.left
+      var to = clampLeft(Math.max(end - view.width, Math.min(from, start)), view)
+      if (Math.abs(to - from) < 1) return
+      var duration = behavior === 'smooth' ? motionTime(card, 'transition', 'translate') : 0
+      if (!duration) {
+        scrollRack(to, view, 'auto')
+        return
+      }
+      // Native smooth scrolling can keep travelling after an opposite keypress in Chromium.
+      // Share the cancellable frame with the compact rack's hold; no layout reads while moving.
+      var started
+      function step(now) {
+        if (started === undefined) started = now
+        var progress = Math.min(1, (now - started) / duration)
+        var left = Math.round(from + (to - from) * progress * (2 - progress))
+        scrollRack(left, view, 'auto')
+        view.left = left
+        holdFrame = progress < 1 ? window.requestAnimationFrame(step) : 0
+      }
+      holdFrame = window.requestAnimationFrame(step)
+    }
+
     // The rack at rest: the selection is `featured` wide and every other cartridge `regular`. Kept until a
     // switch settles, so quick switches aim at the layout they lead to, not at a frame of the transition.
     function restGeometry() {
@@ -315,9 +346,41 @@
       return clampLeft(geometry.start + index * (geometry.regular + geometry.gap) - (view.width - geometry.featured) / 2, view)
     }
 
+    var handEdgeFlags = { left: 'handRevealLeft', right: 'handRevealRight' }
+
+    function revealHandEdges(nextIndex) {
+      var step = nextIndex > currentIndex ? 1 : -1
+      var incoming = step > 0 ? 'left' : 'right'
+      var outgoing = step > 0 ? 'right' : 'left'
+      var offsets = []
+      // A quick reversal takes over the same seam from its other side. Sample every interrupted
+      // edge before changing layers, so jumps across several cards also keep their painted positions.
+      for (var i = currentIndex; i !== nextIndex; i += step) {
+        var covered = cards[i].dataset[handEdgeFlags[outgoing]] &&
+          parseFloat(window.getComputedStyle(cards[i]).getPropertyValue('--hand-cut-' + outgoing))
+        offsets.push(covered > 0 ? covered + 'px' : '')
+      }
+      offsets.forEach(function(offset, index) {
+        var owner = currentIndex + index * step
+        var card = cards[owner + step]
+        delete cards[owner].dataset[handEdgeFlags[outgoing]]
+        card.style.setProperty('--hand-reveal-offset-' + incoming, offset)
+        card.dataset[handEdgeFlags[incoming]] = '1'
+      })
+    }
+
+    function clearHandReveal(event) {
+      if (event.type === 'animationcancel' && handQuery && handQuery.matches && scrollBehavior === 'smooth') return
+      if (event.animationName === 'toybox-hand-reveal-left') delete event.target.dataset.handRevealLeft
+      if (event.animationName === 'toybox-hand-reveal-right') delete event.target.dataset.handRevealRight
+    }
+
     // Moves the selection without scrolling: the cartridges' modes, the counter, the lights and the labels.
     function setCurrent(nextIndex) {
       var previousCard = cards[currentIndex]
+      if (handQuery && handQuery.matches && scrollBehavior === 'smooth' && window.CSS && window.CSS.registerProperty) {
+        revealHandEdges(nextIndex)
+      }
       currentIndex = nextIndex
       var selectedCard = cards[currentIndex]
       // Marks a selection made on the rack (not the one rendered with the page). It only ever goes onto a
@@ -370,6 +433,11 @@
     function selectIndex(nextIndex) {
       nextIndex = (nextIndex + cards.length) % cards.length
       if (cards.length < 2 || nextIndex === currentIndex) return
+      if (handQuery && handQuery.matches) {
+        onRackInput()
+        revealHandCard(setCurrent(nextIndex), scrollBehavior)
+        return
+      }
 
       // Measure before any class changes, which would otherwise force a layout.
       var settleDelay = motionTime(cards[currentIndex], 'transition')
@@ -397,7 +465,7 @@
       var index = cards.indexOf(card)
       if (index < 0 || index === currentIndex) return
       var link = target.closest('a[href]')
-      if (link && (!link.matches('.post_cover a, .article-title, .toybox-card-arrow, .toybox-open-button') ||
+      if (link && (!link.matches(handReadingLinks) ||
           link.hasAttribute('download') || (link.target && link.target !== '_self'))) return
       event.preventDefault()
       selectIndex(index)
@@ -461,6 +529,10 @@
       if (shownPart(cards[currentIndex], view) >= 0.5) return
       var index = middleIndex(view)
       if (index === currentIndex) return
+      if (handQuery && handQuery.matches) {
+        setCurrent(index)
+        return
+      }
       var card = cards[index]
       var anchor = card.offsetLeft + card.offsetWidth / 2 - view.left
       var duration = motionTime(cards[currentIndex], 'transition')
@@ -513,9 +585,14 @@
       var resized = lastWidth > 0
       lastWidth = width
       rest = null
+      var card = cards[currentIndex]
+      if (handQuery && handQuery.matches) {
+        onRackInput()
+        revealHandCard(card, 'auto')
+        return
+      }
       window.clearTimeout(switchTimer)
       switchTimer = 0
-      var card = cards[currentIndex]
       centerSelected(card, 'auto')
       if (card && resized) hold(card, width / 2, motionTime(card, 'transition'))
     }
@@ -528,7 +605,10 @@
       var arrow = event.key === 'ArrowLeft' || event.key === 'ArrowRight'
       var openKey = event.key === 'a' || event.key === 'A'
       // Compare the key first: the overlay check reads layout on every press.
-      if ((!arrow && !openKey) || !deck.isConnected || toyboxShortcutsBlocked(event)) return
+      if ((!arrow && !openKey) || !deck.isConnected) return
+      var readingArrow = arrow && handQuery && handQuery.matches && event.target && event.target.matches &&
+        event.target.matches(handReadingLinks) && viewport.contains(event.target)
+      if (toyboxShortcutsBlocked(event, readingArrow)) return
       if (arrow) {
         event.preventDefault()
         // A held key steps at most every 120ms rather than at the keyboard's repeat rate.
@@ -536,6 +616,7 @@
         if (event.repeat && now - lastKeyStep < 120) return
         lastKeyStep = now
         select(event.key === 'ArrowLeft' ? -1 : 1)
+        if (readingArrow) cards[currentIndex].querySelector('.article-title').focus({ preventScroll: true })
         return
       }
       // Gamepad "A": open the selected cartridge, mirroring its Ⓐ button.
@@ -563,6 +644,8 @@
     window.addEventListener('storage', onCarouselStorage)
     if (motionQuery && motionQuery.addEventListener) motionQuery.addEventListener('change', refreshCarouselMotion)
     else if (motionQuery && motionQuery.addListener) motionQuery.addListener(refreshCarouselMotion)
+    viewport.addEventListener('animationend', clearHandReveal)
+    viewport.addEventListener('animationcancel', clearHandReveal)
     viewport.addEventListener('click', onHandClick)
     viewport.addEventListener('focusin', onHandFocus)
     viewport.addEventListener('pointerdown', onRackInput, { passive: true })
@@ -588,6 +671,8 @@
       window.removeEventListener('storage', onCarouselStorage)
       if (motionQuery && motionQuery.removeEventListener) motionQuery.removeEventListener('change', refreshCarouselMotion)
       else if (motionQuery && motionQuery.removeListener) motionQuery.removeListener(refreshCarouselMotion)
+      viewport.removeEventListener('animationend', clearHandReveal)
+      viewport.removeEventListener('animationcancel', clearHandReveal)
       viewport.removeEventListener('click', onHandClick)
       viewport.removeEventListener('focusin', onHandFocus)
       viewport.removeEventListener('pointerdown', onRackInput)

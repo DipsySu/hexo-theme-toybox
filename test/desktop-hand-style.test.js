@@ -34,3 +34,48 @@ test('a desktop hand uses equal card widths and retains its stacking order while
   assert.equal(shell['z-index'], 'var(--cartridge-layer)')
   assert.equal(active['z-index'], 'var(--cartridge-layer, 3)')
 })
+
+test('selecting a desktop cartridge preserves its cover, label and action slots', () => {
+  const desktop = '(min-width: 1024px) and (hover: hover) and (pointer: fine)'
+  const { rules } = parse(read('source/css/home-toybox.css')).stylesheet
+  const hand = rules.find(rule => rule.media === desktop)
+  const card = 'body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item'
+  const cover = declarations(hand.rules, card + ' .post_cover')
+  const sticker = declarations(hand.rules, card + ' .recent-post-info')
+  const title = declarations(hand.rules, card + ' .article-title')
+  const date = declarations(hand.rules, card + ' .article-meta-wrap')
+
+  assert.equal(cover.flex, '0 0 ' + cover.height)
+  assert.equal(sticker.display, 'grid')
+  assert.match(sticker['grid-template-rows'], /^auto auto minmax\(0, 1fr\) minmax\(44px, auto\)$/)
+  assert.equal(title.width, date.width)
+  assert.doesNotMatch(title.width, /--hand-side/)
+  assert.match(title.translate, /--hand-side/)
+  assert.equal(title.padding, '0')
+  assert.equal(declarations(hand.rules, card + ' .content')['grid-row'], '3')
+  assert.equal(declarations(hand.rules, card + ' .toybox-open-button')['grid-row'], '4')
+  assert.ok(!hand.rules.some(rule => rule.selectors?.some(s => s.includes('toybox-featured') && /\.(post_cover|recent-post-info|article-title|article-meta-wrap)$/.test(s))))
+})
+
+test('a desktop selection can reveal both overlapping edges independently while motion is enabled', () => {
+  const { rules } = parse(read('source/css/home-toybox.css')).stylesheet
+  const animated = rules.find(rule => rule.media?.includes('min-width: 1024px') && rule.media.includes('prefers-reduced-motion: no-preference'))
+  const card = 'body.toybox-home:not(.toybox-paper) #recent-posts .toybox-stage:not(.toybox-motion-off) .recent-post-item'
+  for (const edge of ['left', 'right']) {
+    const attribute = `[data-hand-reveal-${edge}]`
+    const reveal = declarations(animated.rules, card + attribute)
+    assert.equal(reveal['clip-path'], 'inset(-32px var(--hand-cut-right) -24px var(--hand-cut-left))')
+    assert.equal(reveal.animation, 'var(--hand-reveal-left, none) var(--motion-fast) ease-out, var(--hand-reveal-right, none) var(--motion-fast) ease-out')
+    const cut = `--hand-cut-${edge}`
+    assert.deepEqual(declarations(rules, '@property ' + cut), {
+      syntax: '"<length>"', inherits: 'false', 'initial-value': '-20px'
+    })
+    const name = `toybox-hand-reveal-${edge}`
+    assert.equal(declarations(animated.rules, '.recent-post-item' + attribute)[`--hand-reveal-${edge}`], name)
+    const [start, end] = rules.find(rule => rule.name === name).keyframes
+    assert.deepEqual(start.declarations.map(d => [d.property, d.value]), [
+      [cut, `max(0px, calc(var(--hand-overlap) - var(--hand-reveal-offset-${edge}, 0px)))`]
+    ])
+    assert.deepEqual(end.declarations.map(d => [d.property, d.value]), [[cut, '-20px']])
+  }
+})

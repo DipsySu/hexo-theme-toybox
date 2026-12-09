@@ -26,8 +26,7 @@ function cssRules (css) {
 }
 const selectors = rule => rule.selector.split(',').map(selector => selector.trim())
 
-// A rack of `count` cartridges laid out like home-toybox.css at <=1180px: 12px track padding, 18px gaps,
-// 200px cartridges and one 290px selection. Layout follows the classes, without transitions.
+// A compact rack with a wider selection, or an overlapping desktop hand with fixed-width cards.
 function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () => 0, scrollend = false, lightsWidth = 0, motionOff = false, systemReduced = false, desktopHand = false, paper = false } = {}) {
   const time = clock()
   const scrolls = []
@@ -35,7 +34,12 @@ function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () =
     const card = {
       index,
       hand: {},
-      style: { setProperty: (name, value) => { card.hand[name] = Number(value) } },
+      style: {
+        setProperty (name, value) {
+          if (value === '') delete card.hand[name]
+          else card.hand[name] = Number.isFinite(Number(value)) ? Number(value) : value
+        }
+      },
       classList: classList(index === 0 ? ['toybox-featured'] : ['toybox-cartridge-card']),
       dataset: { toyboxNumber: String(index + 1) },
       attributes: {},
@@ -48,17 +52,24 @@ function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () =
   })
   // `midway` stands in for a running size transition: those cards report the given widths instead.
   const midway = new Map()
-  const width = card => midway.has(card.index) ? midway.get(card.index) : card.classList.contains('toybox-featured') ? 290 : 200
+  const hand = desktopHand && !paper
+  const padding = hand ? 26 : 12
+  const gap = hand ? -100 : 18
+  function width(card) {
+    if (hand) return 280
+    if (midway.has(card.index)) return midway.get(card.index)
+    return card.classList.contains('toybox-featured') ? 290 : 200
+  }
   cards.forEach(card => {
     Object.defineProperty(card, 'offsetWidth', { get: () => width(card) })
-    Object.defineProperty(card, 'offsetLeft', { get: () => 12 + cards.slice(0, card.index).reduce((sum, other) => sum + width(other) + 18, 0) })
+    Object.defineProperty(card, 'offsetLeft', { get: () => padding + cards.slice(0, card.index).reduce((sum, other) => sum + width(other) + gap, 0) })
   })
   const viewport = eventTarget({
     clientWidth: viewportWidth,
     scrollLeft: 0,
     scrollTo ({ left, behavior }) { scrolls.push({ left, behavior }); this.scrollLeft = left }
   })
-  Object.defineProperty(viewport, 'scrollWidth', { get: () => Math.max(viewport.clientWidth, cards.reduce((sum, card) => sum + width(card) + 18, 24 - 18)) })
+  Object.defineProperty(viewport, 'scrollWidth', { get: () => Math.max(viewport.clientWidth, cards.reduce((sum, card) => sum + width(card) + gap, 2 * padding - gap)) })
   // Lights are 44px slots after 3px of padding; `lightsWidth` narrower than them all makes the lights scroll.
   const buttons = Array.from({ length: count }, (_, index) => eventTarget({ classList: classList(), setAttribute () {}, offsetLeft: 3 + index * 44, offsetWidth: 44 }))
   const lights = lightsWidth ? { clientWidth: lightsWidth, scrollWidth: 6 + count * 44, scrollLeft: 0 } : null
@@ -72,8 +83,9 @@ function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () =
   const document = eventTarget({ body: { classList: classList(paper ? ['toybox-paper'] : []) }, querySelectorAll: () => [] })
   const window = eventTarget({
     innerWidth: 1000,
+    CSS: { registerProperty () {} },
     matchMedia: query => ({ matches: desktopHand && query === '(min-width: 1024px) and (hover: hover) and (pointer: fine)' }),
-    getComputedStyle: () => ({ transitionDuration: transition, transitionDelay: '0s' }),
+    getComputedStyle: () => ({ transitionDuration: transition, transitionDelay: '0s', getPropertyValue: () => '-20px' }),
     ...(scrollend ? { onscrollend: null } : {}),
     ...time.globals
   })
@@ -126,6 +138,108 @@ test('a plain pointer click brings an idle desktop cartridge forward before foll
   assert.equal(shelf.viewport.events.get('focusin').length, 0)
 })
 
+test('each crossed hand edge reveals from its covered side and resets after the animation', () => {
+  const shelf = rack({ desktopHand: true })
+  const edges = () => shelf.cards.map(({ dataset }) => (dataset.handRevealLeft ? 'L' : '') + (dataset.handRevealRight ? 'R' : '') || '-').join(' ')
+  assert.equal(edges(), '- - - - -')
+  shelf.buttons[3].emit('click')
+  assert.equal(edges(), '- L L L -')
+  shelf.buttons[1].emit('click')
+  assert.equal(edges(), '- LR R - -') // The boundary between cards 0 and 1 keeps going.
+  shelf.viewport.emit('animationcancel', { type: 'animationcancel', target: shelf.cards[2], animationName: 'toybox-hand-reveal-left' })
+  assert.equal(edges(), '- LR R - -')
+  for (const index of [1, 2]) {
+    shelf.viewport.emit('animationend', { target: shelf.cards[index], animationName: 'toybox-hand-reveal-right' })
+  }
+  assert.equal(edges(), '- L - - -')
+  shelf.previous.emit('click')
+  assert.equal(edges(), 'R - - - -')
+  shelf.previous.emit('click') // Wrap back across the rack.
+  assert.equal(edges(), '- L L L L')
+  for (const options of [{ desktopHand: true, motionOff: true }, { desktopHand: true, systemReduced: true }, { desktopHand: true, paper: true }, {}]) {
+    const other = rack(options)
+    other.next.emit('click')
+    assert.ok(other.cards.every(card => !card.dataset.handRevealLeft && !card.dataset.handRevealRight))
+  }
+})
+
+test('a rapid reversal picks up each partially revealed edge at its painted position', () => {
+  const shelf = rack({ desktopHand: true })
+  shelf.buttons[2].emit('click')
+  const cuts = { '--hand-cut-left': [0, 47.2, 38], '--hand-cut-right': [14.5, 0, 0] }
+  shelf.window.getComputedStyle = card => ({ getPropertyValue: key => cuts[key][card.index] + 'px' })
+  shelf.buttons[0].emit('click')
+  assert.equal(shelf.cards[0].hand['--hand-reveal-offset-right'], '47.2px')
+  assert.equal(shelf.cards[1].hand['--hand-reveal-offset-right'], '38px')
+  shelf.next.emit('click')
+  assert.equal(shelf.cards[1].hand['--hand-reveal-offset-left'], '14.5px')
+  assert.ok(shelf.cards[1].dataset.handRevealRight && shelf.cards[1].dataset.handRevealLeft)
+})
+
+test('the desktop hand stays put for visible cards and only reveals a clipped edge', () => {
+  const shelf = rack({ desktopHand: true, viewportWidth: 780, motionOff: true })
+  shelf.next.emit('click')
+  shelf.key('ArrowRight')
+  assert.deepEqual(shelf.scrolls, [])
+  shelf.next.emit('click') // Card 3 spans 566–846.
+  shelf.buttons[4].emit('click') // Card 4 spans 746–1026.
+  shelf.buttons[2].emit('click')
+  handClick(shelf, shelf.cards[0], '.article-title')
+  shelf.time.advance(1000)
+  shelf.time.frame()
+  assert.equal(shelf.featured(), 0)
+  assert.deepEqual(shelf.scrolls, [66, 246, 26].map(left => ({ left, behavior: 'auto' })))
+})
+
+test('returning to a visible card stops an unfinished desktop scroll', () => {
+  const shelf = rack({ desktopHand: true, viewportWidth: 780, count: 12 })
+  // The distant switch is still travelling when the visitor picks visible card 1.
+  shelf.buttons[10].emit('click')
+  shelf.time.frame(1000)
+  shelf.time.frame(1005)
+  const midway = shelf.viewport.scrollLeft
+  assert.ok(midway > 0 && midway < shelf.cards[1].offsetLeft)
+  shelf.buttons[1].emit('click')
+  shelf.time.frame(1100)
+  shelf.viewport.emit('scroll')
+  shelf.time.advance(1000)
+  assert.equal(shelf.featured(), 1)
+  assert.deepEqual(shelf.scrolls, [{ left: midway, behavior: 'auto' }])
+})
+
+test('turning off motion during a desktop scroll immediately reveals the selected card', () => {
+  const shelf = rack({ desktopHand: true, viewportWidth: 780, count: 12 })
+  shelf.buttons[10].emit('click')
+  shelf.time.frame(1000)
+  shelf.time.frame(1040)
+  assert.ok(shelf.viewport.scrollLeft < 1326)
+  shelf.setMotion(true)
+  shelf.window.emit('pixel-animation-toggle')
+  assert.equal(shelf.viewport.scrollLeft, 1326)
+  assert.equal(shelf.time.frames.size, 0)
+})
+
+test('a desktop resize reveals a clipped card once and a manual scroll keeps its landing position', () => {
+  const shelf = rack({ desktopHand: true, viewportWidth: 780, count: 12, scrollend: true })
+  shelf.buttons[2].emit('click')
+  shelf.viewport.clientWidth = 720
+  shelf.window.emit('resize')
+  shelf.time.frame()
+  assert.deepEqual(shelf.scrolls, [])
+  shelf.viewport.clientWidth = 640
+  shelf.window.emit('resize')
+  shelf.time.frame()
+  assert.deepEqual(shelf.scrolls, [{ left: 26, behavior: 'auto' }])
+  shelf.viewport.emit('wheel', { deltaX: 40 })
+  shelf.viewport.scrollLeft = 900
+  shelf.viewport.emit('scrollend')
+  assert.equal(shelf.featured(), 6)
+  shelf.time.frame()
+  shelf.time.advance(1000)
+  assert.equal(shelf.viewport.scrollLeft, 900)
+  assert.equal(shelf.scrolls.length, 1)
+})
+
 test('the desktop hand leaves alternate link actions, metadata, touch, paper and small viewports alone', () => {
   const shelf = rack({ desktopHand: true })
   for (const modifiers of [{ button: 1 }, { detail: 0 }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { pointerType: 'touch' }]) {
@@ -141,6 +255,34 @@ test('the desktop hand leaves alternate link actions, metadata, touch, paper and
     assert.equal(handClick(other, other.cards[1], '.article-title'), false)
     assert.equal(other.featured(), 0)
   }
+})
+
+test('arrows on desktop card reading links select and focus the next title; Enter remains native', () => {
+  const shelf = rack({ desktopHand: true })
+  let focused = -1
+  for (const card of shelf.cards) {
+    const original = card.querySelector
+    card.querySelector = selector => selector === '.article-title'
+      ? { textContent: 'Post ' + card.index, focus(options) { assert.ok(options.preventScroll); focused = card.index } }
+      : original(selector)
+  }
+  const link = { matches: selector => selector.includes('.post_cover a'), closest: selector => selector.includes('textarea') ? link : null }
+  shelf.viewport.contains = element => element === link
+  let handled = false
+  const input = { target: link, preventDefault() { handled = true } }
+  for (const options of [{ ctrlKey: true }, { shiftKey: true }, { isComposing: true }]) {
+    shelf.key('ArrowRight', { ...input, ...options })
+    assert.equal(handled, false)
+  }
+  shelf.key('ArrowRight', input)
+  assert.equal(handled, true)
+  assert.equal(focused, 1)
+  assert.equal(shelf.featured(), 1)
+  handled = false
+  shelf.key('Enter', input)
+  shelf.key('ArrowRight', { ...input, target: { ...link, matches: () => false } })
+  assert.equal(handled, false)
+  assert.equal(shelf.featured(), 1)
 })
 
 test('keyboard focus reveals an overlapped card and stays on its read control when entering backwards', () => {
