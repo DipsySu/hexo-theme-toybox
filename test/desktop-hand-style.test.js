@@ -20,7 +20,15 @@ test('a desktop hand uses equal card widths and retains its stacking order while
   const track = declarations(media.rules, scope + ' .toybox-card-track')
   const shell = declarations(media.rules, card)
   const limits = /^clamp\((\d+)px, [^,]+, (\d+)px\)$/.exec(track['--hand-width'])
-  assert.ok(limits && +limits[1] >= 270 && +limits[2] <= 300)
+  assert.ok(limits && +limits[1] >= 240 && +limits[2] <= 300)
+  // The silhouette is set by an upright 0.63 card, wider-looking 0.72 neighbours,
+  // and a bottom pivot that lowers each successive pair without lifting the feet.
+  assert.match(track['--hand-height'], /var\(--hand-width\) \/ \.63/)
+  assert.equal(track['align-items'], 'flex-end')
+  assert.equal(shell['transform-origin'], 'center bottom')
+  assert.match(shell.height, /1 - \.125 \* var\(--hand-rest\)/)
+  assert.match(shell.rotate, /2\.1deg/)
+  assert.match(shell.translate, /--hand-spread/)
   assert.equal(shell.flex, '0 0 var(--hand-width)')
   assert.equal(track.gap, '0')
   assert.equal(declarations(media.rules, card + ' + .recent-post-item')['margin-left'], 'calc(0px - var(--hand-overlap))')
@@ -74,7 +82,7 @@ test('a desktop selection can reveal both overlapping edges independently while 
     assert.equal(declarations(animated.rules, '.recent-post-item' + attribute)[`--hand-reveal-${edge}`], name)
     const [start, end] = rules.find(rule => rule.name === name).keyframes
     assert.deepEqual(start.declarations.map(d => [d.property, d.value]), [
-      [cut, `max(0px, calc(var(--hand-overlap) - var(--hand-reveal-offset-${edge}, 0px)))`]
+      [cut, `var(--hand-reveal-start-${edge}, 0px)`]
     ])
     assert.deepEqual(end.declarations.map(d => [d.property, d.value]), [[cut, '-20px']])
   }

@@ -46,7 +46,12 @@ function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () =
       setAttribute (key, value) { this.attributes[key] = value },
       removeAttribute (key) { delete this.attributes[key] },
       querySelector: () => ({ textContent: 'Post ' + index }),
-      querySelectorAll: () => []
+      querySelectorAll: () => [],
+      getBoundingClientRect () {
+        const left = card.offsetLeft
+        const width = card.offsetWidth
+        return { left, right: left + width, top: 0, bottom: 420, width, height: 420 }
+      }
     }
     return card
   })
@@ -85,7 +90,7 @@ function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () =
     innerWidth: 1000,
     CSS: { registerProperty () {} },
     matchMedia: query => ({ matches: desktopHand && query === '(min-width: 1024px) and (hover: hover) and (pointer: fine)' }),
-    getComputedStyle: () => ({ transitionDuration: transition, transitionDelay: '0s', getPropertyValue: () => '-20px' }),
+    getComputedStyle: card => ({ transitionDuration: transition, transitionDelay: '0s', scale: card?.hand?.['--hand-depth'] ? '.98' : '1', rotate: '0deg', getPropertyValue: () => '-20px' }),
     ...(scrollend ? { onscrollend: null } : {}),
     ...time.globals
   })
@@ -125,7 +130,11 @@ test('a plain pointer click brings an idle desktop cartridge forward before foll
     assert.equal(shelf.featured(), index)
     for (const [slot, card] of shelf.cards.entries()) {
       const distance = Math.abs(slot - index)
-      assert.deepEqual(card.hand, { '--hand-side': Math.sign(slot - index), '--hand-depth': Math.min(distance, 3), '--hand-layer': 6 - distance })
+      assert.deepEqual({
+        '--hand-side': card.hand['--hand-side'],
+        '--hand-depth': card.hand['--hand-depth'],
+        '--hand-layer': card.hand['--hand-layer']
+      }, { '--hand-side': Math.sign(slot - index), '--hand-depth': Math.min(distance, 3), '--hand-layer': 6 - distance })
     }
     assert.equal(handClick(shelf, shelf.cards[index], '.article-title'), false)
     assert.equal(shelf.buttons[index].classList.contains('is-current'), true)
@@ -138,8 +147,34 @@ test('a plain pointer click brings an idle desktop cartridge forward before foll
   assert.equal(shelf.viewport.events.get('focusin').length, 0)
 })
 
+test('a desktop hand opens around the middle of its first five cards', () => {
+  for (const [count, selected] of [[1, 0], [2, 0], [3, 1], [4, 1], [5, 2], [12, 2]]) {
+    const shelf = rack({ desktopHand: true, count })
+    assert.equal(shelf.featured(), selected, count)
+    assert.equal(shelf.cards.filter(card => card.classList.contains('toybox-featured')).length, 1)
+    assert.equal(shelf.cards.some(card => card.classList.contains('is-toybox-selected')), false)
+    assert.equal(shelf.buttons[selected].classList.contains('is-current'), true)
+    for (const [index, card] of shelf.cards.entries()) {
+      assert.equal(card.attributes['aria-current'], index === selected ? 'true' : undefined)
+      assert.deepEqual(card.hand, {
+        '--hand-side': Math.sign(index - selected),
+        '--hand-depth': Math.min(Math.abs(index - selected), 3),
+        '--hand-layer': count - Math.abs(index - selected)
+      })
+    }
+  }
+  for (const options of [{ desktopHand: false }, { desktopHand: true, paper: true }]) {
+    const shelf = rack(options)
+    assert.equal(shelf.featured(), 0)
+    assert.equal(shelf.cards[0].attributes['aria-current'], 'true')
+    assert.equal(shelf.cards[1].attributes['aria-current'], undefined)
+  }
+})
+
 test('each crossed hand edge reveals from its covered side and resets after the animation', () => {
   const shelf = rack({ desktopHand: true })
+  shelf.buttons[0].emit('click')
+  shelf.cards.forEach(card => { delete card.dataset.handRevealLeft; delete card.dataset.handRevealRight })
   const edges = () => shelf.cards.map(({ dataset }) => (dataset.handRevealLeft ? 'L' : '') + (dataset.handRevealRight ? 'R' : '') || '-').join(' ')
   assert.equal(edges(), '- - - - -')
   shelf.buttons[3].emit('click')
@@ -165,19 +200,26 @@ test('each crossed hand edge reveals from its covered side and resets after the 
 
 test('a rapid reversal picks up each partially revealed edge at its painted position', () => {
   const shelf = rack({ desktopHand: true })
+  shelf.buttons[0].emit('click')
+  shelf.cards.forEach(card => { delete card.dataset.handRevealLeft; delete card.dataset.handRevealRight })
   shelf.buttons[2].emit('click')
   const cuts = { '--hand-cut-left': [0, 47.2, 38], '--hand-cut-right': [14.5, 0, 0] }
-  shelf.window.getComputedStyle = card => ({ getPropertyValue: key => cuts[key][card.index] + 'px' })
+  shelf.window.getComputedStyle = card => ({ scale: card.index === 1 ? '.98' : '1', rotate: '0deg', getPropertyValue: key => cuts[key][card.index] + 'px' })
   shelf.buttons[0].emit('click')
-  assert.equal(shelf.cards[0].hand['--hand-reveal-offset-right'], '47.2px')
-  assert.equal(shelf.cards[1].hand['--hand-reveal-offset-right'], '38px')
+  const firstReversal = [
+    parseFloat(shelf.cards[0].hand['--hand-reveal-start-right']),
+    parseFloat(shelf.cards[1].hand['--hand-reveal-start-right'])
+  ]
+  assert.ok(firstReversal.every(cut => cut > 0 && cut < shelf.cards[0].offsetWidth))
   shelf.next.emit('click')
-  assert.equal(shelf.cards[1].hand['--hand-reveal-offset-left'], '14.5px')
+  assert.ok(parseFloat(shelf.cards[1].hand['--hand-reveal-start-left']) > firstReversal[0])
   assert.ok(shelf.cards[1].dataset.handRevealRight && shelf.cards[1].dataset.handRevealLeft)
 })
 
 test('the desktop hand stays put for visible cards and only reveals a clipped edge', () => {
   const shelf = rack({ desktopHand: true, viewportWidth: 780, motionOff: true })
+  shelf.buttons[0].emit('click')
+  shelf.scrolls.length = 0
   shelf.next.emit('click')
   shelf.key('ArrowRight')
   assert.deepEqual(shelf.scrolls, [])
@@ -244,11 +286,11 @@ test('the desktop hand leaves alternate link actions, metadata, touch, paper and
   const shelf = rack({ desktopHand: true })
   for (const modifiers of [{ button: 1 }, { detail: 0 }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }, { altKey: true }, { pointerType: 'touch' }]) {
     assert.equal(handClick(shelf, shelf.cards[1], '.article-title', modifiers), false)
-    assert.equal(shelf.featured(), 0)
+    assert.equal(shelf.featured(), 2)
   }
   for (const [selector, options] of [['.article-meta__tags', {}], ['.article-meta__categories', {}], ['.article-title', { target: '_blank' }], ['.article-title', { download: true }]]) {
     assert.equal(handClick(shelf, shelf.cards[1], selector, {}, options), false)
-    assert.equal(shelf.featured(), 0)
+    assert.equal(shelf.featured(), 2)
   }
   for (const options of [{ desktopHand: false }, { desktopHand: true, paper: true }]) {
     const other = rack(options)
@@ -276,18 +318,18 @@ test('arrows on desktop card reading links select and focus the next title; Ente
   }
   shelf.key('ArrowRight', input)
   assert.equal(handled, true)
-  assert.equal(focused, 1)
-  assert.equal(shelf.featured(), 1)
+  assert.equal(focused, 3)
+  assert.equal(shelf.featured(), 3)
   handled = false
   shelf.key('Enter', input)
   shelf.key('ArrowRight', { ...input, target: { ...link, matches: () => false } })
   assert.equal(handled, false)
-  assert.equal(shelf.featured(), 1)
+  assert.equal(shelf.featured(), 3)
 })
 
 test('keyboard focus reveals an overlapped card and stays on its read control when entering backwards', () => {
   const shelf = rack({ desktopHand: true })
-  const card = shelf.cards[2]
+  const card = shelf.cards[1]
   const arrow = { closest: () => card, matches: query => query === ':focus-visible' || query === '.toybox-card-arrow' }
   shelf.document.activeElement = arrow
   shelf.viewport.contains = node => node === arrow
@@ -295,7 +337,7 @@ test('keyboard focus reveals an overlapped card and stays on its read control wh
   const get = card.querySelector
   card.querySelector = selector => selector === '.toybox-open-button' ? { focus: () => { focused = true } } : get(selector)
   shelf.viewport.emit('focusin', { target: arrow })
-  assert.equal(shelf.featured(), 2)
+  assert.equal(shelf.featured(), 1)
   assert.equal(focused, true)
 })
 

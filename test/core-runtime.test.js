@@ -566,6 +566,23 @@ test('btf.relativeDate converts the stamps under a root, keeps old dates and rel
   assert.doesNotMatch(read('source/css/_layout/head.styl') + read('layout/includes/head/noscript.pug'), /\btime\b/, 'dates are never hidden while waiting for scripts')
 })
 
+test('btf.relativeDate mirrors a refreshed card stamp into its aria-hidden hand date', () => {
+  const { FixedDate, ago } = relativeClock()
+  const { settings } = settingsRuntime()
+  settings.applyLocale('en', false)
+  const time = { textContent: '2026-12-05', getAttribute: key => key === 'datetime' ? ago(3 * DAY) : null }
+  const anchor = { textContent: '2026-12-05', parentElement: { querySelector: selector => selector === '.post-meta-date' ? stamp : null } }
+  const stamp = { querySelectorAll: selector => selector === 'time' ? [time] : [] }
+  const root = {
+    querySelector: () => null,
+    querySelectorAll: selector => selector === '#recent-posts time[datetime]' ? [time] : selector === '.toybox-hand-date' ? [anchor] : []
+  }
+  const { btf } = createUtils({ Date: FixedDate, ToyboxSettings: settings, GLOBAL_CONFIG: { relativeDate: { post: false, homepage: true } } })
+  btf.relativeDate(root)
+  assert.equal(time.textContent, '3 days ago')
+  assert.equal(anchor.textContent, '3 days ago')
+})
+
 function copyRuntime({ clipboard, exec = true } = {}) {
   const timers = clock()
   const { settings } = settingsRuntime()

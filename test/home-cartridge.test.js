@@ -8,14 +8,19 @@ const mixin = 'layout/includes/mixins/post-ui.pug'
 const render = pug.compile(read(mixin) + '\n+postUI(page.posts.data)\n', { filename: file(mixin) })
 
 // The home shelf (or another post list) for the given posts.
-function shelf(posts, { home = true, covers = true, excerpt = { method: false }, url_for = value => value } = {}) {
+function shelf(posts, { home = true, covers = true, excerpt = { method: false }, dateType = false, url_for = value => value } = {}) {
   return render({
     page: { posts: { data: posts.map(post => Object.assign({ categories: { data: [] }, tags: { data: [] } }, post)) } },
-    theme: { cover: { index_enable: covers, position: 'left' }, error_img: { post_page: '/fallback.png' }, post_meta: { page: {} }, index_post_content: excerpt },
+    theme: { cover: { index_enable: covers, position: 'left' }, error_img: { post_page: '/fallback.png' }, post_meta: { page: { date_type: dateType } }, index_post_content: excerpt },
     toybox_cover: article => article.cover,
     strip_html: html => html.replace(/<[^>]+>/g, ''),
     is_home: () => home,
     url_for,
+    config: { date_format: 'YYYY-MM-DD' },
+    date: value => value.toISOString().slice(0, 10),
+    date_xml: value => value.toISOString(),
+    full_date: value => value.toISOString(),
+    toybox_text: key => key,
     _p: key => key
   })
 }
@@ -25,6 +30,20 @@ const cartridges = options => shelf([
   { title: 'Second', path: 'second/', cover: false }
 ], Object.assign({ url_for: value => '/project/' + value.replace(/^\//, '') }, options))
 const numbered = (count, options) => shelf(Array.from({ length: count }, (_, index) => ({ title: 'Post ' + index, path: `p${index}/`, cover: `/c${index}.png`, cover_type: 'img', content: '<p>x</p>' })), options)
+
+test('the inline desktop hand bootstrap selects the middle before external scripts arrive', () => {
+  const home = read('layout/index.pug')
+  const track = home.indexOf(".toybox-card-track(role='list')")
+  const bootstrap = home.indexOf('Run while the parser still holds this row')
+  assert.ok(track >= 0 && bootstrap > track, 'the bootstrap follows the rendered cartridges')
+  assert.match(home, /document\.body\.classList\.contains\('toybox-paper'\)/)
+  assert.match(home, /window\.matchMedia\('\(min-width: 1024px\) and \(hover: hover\) and \(pointer: fine\)'\)\.matches/)
+  assert.match(home, /var count = Math\.min\(cards\.length, 5\)/)
+  assert.match(home, /var selected = Math\.floor\(\(count - 1\) \/ 2\)/)
+  assert.match(home, /card\.classList\.toggle\('toybox-featured', index === selected\)/)
+  assert.match(home, /slot\.setAttribute\('aria-pressed', current \? 'true' : 'false'\)/)
+  assert.doesNotMatch(read('source/js/pixel-anim-toggle.js'), /cards\.forEach\(function\(card, index\) \{\s*setCartridgeCardMode\(card, index === 0, cards\.length\)/)
+})
 
 test('cartridge decoration is present in SSR and does not replace article links', () => {
   const html = cartridges()
@@ -36,6 +55,16 @@ test('cartridge decoration is present in SSR and does not replace article links'
   assert.match(html, /aria-hidden="true">A<\/span>/)
   assert.equal((html.match(/class="toybox-card-foil" aria-hidden="true"/g) || []).length, 1)
   assert.equal((html.match(/class="toybox-card-glare" aria-hidden="true"/g) || []).length, 2)
+})
+
+test('desktop hand dates provide a visual idle anchor without a second timestamp', () => {
+  const created = new Date('2023-09-16T00:00:00Z')
+  const updated = new Date('2023-09-17T00:00:00Z')
+  const html = shelf([{ title: 'T', path: 't/', cover: false, date: created, updated }], { dateType: 'both' })
+  assert.match(html, /class="toybox-hand-date" aria-hidden="true">2023-09-16<span class="toybox-hand-date-separator">\|<\/span>2023-09-17<\/span>/)
+  assert.equal((html.match(/<time /g) || []).length, 2)
+  const noDate = shelf([{ title: 'T', path: 't/', cover: false, date: created }])
+  assert.doesNotMatch(noDate, /toybox-hand-date/)
 })
 
 test('the initial rendered hand ranks all cartridges around the first card and keeps the article links', () => {

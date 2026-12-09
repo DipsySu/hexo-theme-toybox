@@ -23,6 +23,36 @@ block content
         .toybox-card-row
           .toybox-card-track(role='list')
             +postUI(page.posts.data)
+          //- Run while the parser still holds this row, before an external runtime can paint the first card.
+          //- Touch, paper and script-disabled pages retain the server-rendered first-card arrangement.
+          script.
+            (function () {
+              var script = document.currentScript
+              var row = script && script.parentNode
+              var deck = row && row.parentNode
+              var track = row && row.querySelector('.toybox-card-track')
+              if (!track || !deck || document.body.classList.contains('toybox-paper') || !window.matchMedia ||
+                  !window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)').matches) return
+              var cards = Array.prototype.slice.call(track.querySelectorAll('.recent-post-item'))
+              var count = Math.min(cards.length, 5)
+              if (!count) return
+              var selected = Math.floor((count - 1) / 2)
+              cards.forEach(function (card, index) {
+                var distance = Math.abs(index - selected)
+                card.classList.toggle('toybox-featured', index === selected)
+                card.classList.toggle('toybox-cartridge-card', index !== selected)
+                if (index === selected) card.setAttribute('aria-current', 'true')
+                else card.removeAttribute('aria-current')
+                card.style.setProperty('--hand-side', Math.sign(index - selected))
+                card.style.setProperty('--hand-depth', Math.min(distance, 3))
+                card.style.setProperty('--hand-layer', cards.length - distance)
+              })
+              deck.querySelectorAll('[data-toybox-index]').forEach(function (slot, index) {
+                var current = index === selected
+                slot.classList.toggle('is-current', current)
+                slot.setAttribute('aria-pressed', current ? 'true' : 'false')
+              })
+            })()
         if !page.posts.length
           p.toybox-empty-slot(data-toybox-i18n='home.selectionEmpty') 没有可选择的文章
     section.toybox-bottom-console

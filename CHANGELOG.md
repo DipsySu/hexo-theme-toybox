@@ -29,9 +29,10 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
-- Desktop cartridges overlap in a hand. Selecting a card brings it to the front
-  while the neighboring covers remain visible and respond to pointer tilt.
-  Titles and dates keep their place as the overlapping edge changes hands.
+- Desktop cartridges fan out around the middle of the first five articles.
+  Selecting a card draws it upright above its lower, angled neighbours.
+  Exposed covers respond to pointer tilt. Titles keep their line breaks as the
+  overlapping edge changes hands.
   The rack scrolls just far enough to show the selected card.
 
 - Font Awesome is no longer loaded; every icon is a pixel mask inlined in the

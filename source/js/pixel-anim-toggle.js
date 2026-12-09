@@ -228,6 +228,10 @@
     var handQuery = !document.body.classList.contains('toybox-paper') && window.matchMedia &&
       window.matchMedia('(min-width: 1024px) and (hover: hover) and (pointer: fine)')
     var handReadingLinks = '.post_cover a, .article-title, .toybox-card-arrow, .toybox-open-button'
+    // Keep the newest articles at the leading edge, then open the desktop hand around
+    // the middle of the first five. A server-rendered or touch rack still starts at 1.
+    var handInitialCount = Math.min(cards.length, 5)
+    if (handQuery && handQuery.matches && handInitialCount) currentIndex = Math.floor((handInitialCount - 1) / 2)
 
     // The rack remains available when the preferences control is hidden. Keep its effective motion preference
     // in sync with the shared toggle, system setting and the in-memory fallback for blocked storage.
@@ -348,31 +352,70 @@
 
     var handEdgeFlags = { left: 'handRevealLeft', right: 'handRevealRight' }
 
+    // Measure once per crossed card, before changing any layers. At a fixed screen Y,
+    // one pixel across the rotated card face spans scale / cos(angle) screen pixels.
+    function handShape(card, outgoing) {
+      var rect = card.getBoundingClientRect()
+      var style = window.getComputedStyle(card)
+      var angle = (parseFloat(style.rotate) || 0) * Math.PI / 180
+      var projection = (parseFloat(style.scale) || 1) / Math.cos(angle)
+      var cut = card.dataset[handEdgeFlags[outgoing]] && parseFloat(style.getPropertyValue('--hand-cut-' + outgoing))
+      return {
+        top: rect.top, bottom: rect.bottom,
+        centerX: (rect.left + rect.right) / 2, centerY: (rect.top + rect.bottom) / 2,
+        slope: Math.tan(angle), halfWidth: card.offsetWidth * projection / 2,
+        projection: projection, covered: cut > 0 ? cut * projection : 0
+      }
+    }
+
+    function handEdgeAt(shape, y, side) {
+      return shape.centerX - shape.slope * (y - shape.centerY) + side * shape.halfWidth
+    }
+
     function revealHandEdges(nextIndex) {
       var step = nextIndex > currentIndex ? 1 : -1
       var incoming = step > 0 ? 'left' : 'right'
       var outgoing = step > 0 ? 'right' : 'left'
-      var offsets = []
-      // A quick reversal takes over the same seam from its other side. Sample every interrupted
-      // edge before changing layers, so jumps across several cards also keep their painted positions.
+      var cuts = []
+      var ownerShape = handShape(cards[currentIndex], outgoing)
       for (var i = currentIndex; i !== nextIndex; i += step) {
-        var covered = cards[i].dataset[handEdgeFlags[outgoing]] &&
-          parseFloat(window.getComputedStyle(cards[i]).getPropertyValue('--hand-cut-' + outgoing))
-        offsets.push(covered > 0 ? covered + 'px' : '')
+        var nextShape = handShape(cards[i + step], outgoing)
+        var y = (Math.max(ownerShape.top, nextShape.top) + Math.min(ownerShape.bottom, nextShape.bottom)) / 2
+        var overlap = step * (handEdgeAt(ownerShape, y, step) - handEdgeAt(nextShape, y, -step))
+        // A reversal starts at the previous painted seam, even halfway through a reveal.
+        cuts.push(Math.max(0, overlap - ownerShape.covered) / nextShape.projection + 'px')
+        ownerShape = nextShape
       }
-      offsets.forEach(function(offset, index) {
+      cuts.forEach(function(cut, index) {
         var owner = currentIndex + index * step
         var card = cards[owner + step]
         delete cards[owner].dataset[handEdgeFlags[outgoing]]
-        card.style.setProperty('--hand-reveal-offset-' + incoming, offset)
+        card.style.setProperty('--hand-reveal-start-' + incoming, cut)
         card.dataset[handEdgeFlags[incoming]] = '1'
       })
     }
 
     function clearHandReveal(event) {
       if (event.type === 'animationcancel' && handQuery && handQuery.matches && scrollBehavior === 'smooth') return
-      if (event.animationName === 'toybox-hand-reveal-left') delete event.target.dataset.handRevealLeft
-      if (event.animationName === 'toybox-hand-reveal-right') delete event.target.dataset.handRevealRight
+      if (event.animationName === 'toybox-hand-reveal-left') {
+        delete event.target.dataset.handRevealLeft
+        event.target.style.setProperty('--hand-reveal-start-left', '')
+      }
+      if (event.animationName === 'toybox-hand-reveal-right') {
+        delete event.target.dataset.handRevealRight
+        event.target.style.setProperty('--hand-reveal-start-right', '')
+      }
+    }
+
+    function positionHand() {
+      if (!handQuery) return
+      cards.forEach(function(card, index) {
+        var offset = index - currentIndex
+        var distance = Math.abs(offset)
+        card.style.setProperty('--hand-side', Math.sign(offset))
+        card.style.setProperty('--hand-depth', Math.min(distance, 3))
+        card.style.setProperty('--hand-layer', cards.length - distance)
+      })
     }
 
     // Moves the selection without scrolling: the cartridges' modes, the counter, the lights and the labels.
@@ -390,13 +433,7 @@
       setCartridgeCardMode(previousCard, false, cards.length)
       setCartridgeCardMode(selectedCard, true, cards.length)
       // Keep the next desktop layout ready even if this selection was made at a narrower width.
-      if (handQuery) cards.forEach(function(card, index) {
-        var offset = index - currentIndex
-        var distance = Math.abs(offset)
-        card.style.setProperty('--hand-side', Math.sign(offset))
-        card.style.setProperty('--hand-depth', Math.min(distance, 3))
-        card.style.setProperty('--hand-layer', cards.length - distance)
-      })
+      positionHand()
       updateCounter()
       if (!lightFrame) lightFrame = window.requestAnimationFrame(revealLight)
       bindToyboxText(stage, 'home.currentArticle', { title: ((selectedCard.querySelector('.article-title') || {}).textContent || '').trim() }, 'aria-label')
@@ -659,9 +696,15 @@
       viewport.addEventListener('touchcancel', onTouchEnd, { passive: true })
     }
     refreshCarouselMotion()
+    // The parser bootstrap only changes the desktop hand's geometry. Normalise every
+    // card here too, so touch and paper retain their labels and aria-current state.
+    cards.forEach(function(card, index) {
+      setCartridgeCardMode(card, index === currentIndex, cards.length)
+    })
+    positionHand()
     updateCounter()
     updateSlideState()
-    bindToyboxText(stage, 'home.currentArticle', { title: (((cards[0] && cards[0].querySelector('.article-title')) || {}).textContent || '').trim() }, 'aria-label')
+    bindToyboxText(stage, 'home.currentArticle', { title: (((cards[currentIndex] && cards[currentIndex].querySelector('.article-title')) || {}).textContent || '').trim() }, 'aria-label')
     frame = window.requestAnimationFrame(recentre)
 
     toyboxCarouselCleanup = function() {
@@ -948,9 +991,6 @@
     var pagination = posts.querySelector('#pagination')
     var currentPage = parseInt(pagination.dataset.currentPage, 10) || 1
     var totalPage = parseInt(pagination.dataset.totalPages, 10) || 1
-    cards.forEach(function(card, index) {
-      setCartridgeCardMode(card, index === 0, cards.length)
-    })
     deck.querySelectorAll('[data-toybox-index]').forEach(function(button, index) {
       bindToyboxText(button, 'home.selectIndex', { index: index + 1 }, 'aria-label')
     })

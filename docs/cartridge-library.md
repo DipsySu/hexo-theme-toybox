@@ -56,7 +56,9 @@ console counters. Text sizes are fixed at
 breakpoints, not scaled continuously with width.
 Controls use visible focus rings, fixed dimensions, and reduced-motion support.
 At 1024px and up, a hover-capable fine pointer gets overlapping cartridges
-280–300px wide. The selected card stays on top as its neighbors fan out.
+248–300px wide. The desktop hand opens around the middle of the first five
+articles. The selected cartridge stands upright, with its neighbours angled
+outward around their bottom edges by 2.1° per slot.
 The rack scrolls horizontally when the hand outgrows its viewport. Touch devices
 and smaller screens keep the swipeable rack.
 

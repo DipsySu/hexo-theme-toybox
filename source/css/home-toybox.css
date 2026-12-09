@@ -206,51 +206,60 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
   .toybox-library-summary { flex-direction: row; align-items: center; gap: 12px; }
   .toybox-collection-dock { justify-content: center; }
 }
-/* Desktop hand: equal card footprints keep the scroll positions stable as the selection moves. */
+/* Five desktop cartridges share a bottom edge. The middle card is drawn forward;
+   the four neighbours fan outward while keeping fixed horizontal layout slots. */
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  body.toybox-home:not(.toybox-paper) .toybox-card-row {
+    max-width: 1182px; margin-inline: auto; container-type: inline-size;
+  }
   body.toybox-home:not(.toybox-paper) .toybox-card-track {
-    --hand-width: clamp(280px, 21vw, 300px);
-    /* A tighter hand at 1024px keeps the outer titles visible; spread it gradually as the rack widens. */
-    --hand-overlap: max(min(4.4vw, 64px), calc(108px - (100vw - 1024px) / 4.8));
-    --hand-height: min(var(--rack-height), 430px);
-    width: max-content; justify-content: center; gap: 0; isolation: isolate;
-    min-height: calc(var(--hand-height) + 66px); padding-inline: 26px;
+    --hand-width: clamp(248px, 24vw, 300px);
+    --hand-overlap: calc(var(--hand-width) * .265 + 7px);
+    --hand-spread: calc(var(--hand-width) * .16 + 7px);
+    --hand-height: min(var(--rack-height), calc(var(--hand-width) / .63));
+    --hand-cover-height: calc(var(--hand-height) * .40);
+    width: max-content; justify-content: center; align-items: flex-end; gap: 0; isolation: isolate;
+    min-height: calc(var(--hand-height) + 80px); padding: 34px 14px 46px;
+  }
+  @supports (width: 1cqi) {
+    body.toybox-home:not(.toybox-paper) .toybox-card-track { --hand-width: clamp(248px, 25.4cqi, 300px); }
   }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item {
     --cartridge-layer: var(--hand-layer, 1);
-    flex: 0 0 var(--hand-width); width: var(--hand-width); min-width: 0; height: var(--hand-height); min-height: calc(120px + 4rem);
-    z-index: var(--cartridge-layer);
-    translate: 0 calc(var(--hand-depth, 0) * 3px);
-    rotate: calc(var(--hand-side, 0) * var(--hand-depth, 0) * .45deg);
-    scale: calc(1 - var(--hand-depth, 0) * .008);
+    --hand-rest: min(1, var(--hand-depth, 0));
+    flex: 0 0 var(--hand-width); width: var(--hand-width); min-width: 0;
+    height: calc(var(--hand-height) * (1 - .125 * var(--hand-rest))); min-height: calc(120px + 4rem);
+    z-index: var(--cartridge-layer); transform-origin: center bottom;
+    translate: calc(var(--hand-side, 0) * var(--hand-spread)) calc(var(--hand-depth, 0) * var(--hand-height) * .018);
+    rotate: calc(var(--hand-side, 0) * var(--hand-depth, 0) * 2.1deg);
+    scale: calc(1 - .02 * var(--hand-depth, 0) - .02 * max(0, var(--hand-depth, 0) - 1));
   }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item + .recent-post-item { margin-left: calc(0px - var(--hand-overlap)); }
   body.toybox-home:not(.toybox-paper) #recent-posts[data-toybox-ready] .recent-post-item:not(.toybox-featured) { cursor: pointer; }
   /* The window, label and action slot are printed in the same places on every card. */
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item .post_cover {
-    flex: 0 0 46%; height: 46%; max-height: max(0px, calc(100% - 76px - 7rem));
+    flex: 0 0 var(--hand-cover-height); height: var(--hand-cover-height); max-height: max(0px, calc(100% - 76px - 7rem));
   }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item .recent-post-info {
-    --hand-inset: max(0px, calc(var(--hand-overlap) - 14px));
-    --hand-label-min: clamp(144px, 14vw, 156px);
-    /* The shell and sticker use 46px of horizontal borders and padding. On a tight rack,
-       shift only the part of the minimum readable label that a neighbour would cover. */
-    --hand-label-shift: max(0px, calc(var(--hand-inset) - (var(--hand-width) - 46px - var(--hand-label-min)) / 2));
+    /* Only the nearest neighbour has moved aside. On the other cards keep text and
+       controls on the exposed side of the sticker while its line length stays fixed. */
+    --hand-near: clamp(0, 2 - var(--hand-depth, 0), 1);
+    --hand-obscured: max(0px, calc(var(--hand-overlap) - var(--hand-near) * var(--hand-spread)));
+    --hand-label-shift: max(0px, calc(var(--hand-obscured) - 22px));
     display: grid; grid-template-rows: auto auto minmax(0, 1fr) minmax(44px, auto);
     flex: 1 1 0%;
   }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item .article-title,
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item .article-meta-wrap {
-    width: max(var(--hand-label-min), calc(100% - 2 * var(--hand-inset))); max-width: 100%;
-    margin: 0 auto 6px; padding: 0;
-    translate: calc(var(--hand-side, 0) * var(--hand-label-shift)) 0;
+    width: 100%; margin: 0 0 6px; padding: 0;
+    translate: calc(max(0, var(--hand-side, 0)) * var(--hand-label-shift)) 0;
   }
   body.toybox-home:not(.toybox-paper) #recent-posts .toybox-card-track .recent-post-item .article-title { grid-row: 1; min-block-size: 0; }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item .article-meta-wrap { grid-row: 2; font-size: 13px; }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item .content { grid-row: 3; align-self: start; max-height: 100%; margin: 0; }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item .toybox-open-button { grid-row: 4; margin: 0; }
   body.toybox-home:not(.toybox-paper) .recent-post-item .toybox-card-arrow {
-    right: calc(12px + max(0px, calc(var(--hand-side, 0) * -1 * var(--hand-overlap))));
+    right: calc(12px + max(0px, calc(var(--hand-side, 0) * -1 * var(--hand-obscured))));
   }
   body.toybox-home:not(.toybox-paper) #recent-posts .is-toybox-selected .article-meta-wrap,
   body.toybox-home:not(.toybox-paper) #recent-posts .is-toybox-selected .toybox-open-button,
@@ -272,14 +281,36 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
   .recent-post-item[data-hand-reveal-left] { --hand-reveal-left: toybox-hand-reveal-left; }
   .recent-post-item[data-hand-reveal-right] { --hand-reveal-right: toybox-hand-reveal-right; }
 }
+/* The real date stays with the selected card. An aria-hidden copy marks the bottom
+   of idle cards, so selection cross-fades between two fixed anchors instead of
+   visibly moving one timestamp across the sticker. */
+.toybox-hand-date { display: none; }
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item .article-meta-wrap { opacity: 0; }
+  body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item .toybox-hand-date {
+    display: block; position: absolute;
+    right: calc(56px + max(0px, calc(var(--hand-side, 0) * -1 * var(--hand-obscured, 0px)))); bottom: 12px;
+    left: calc(14px + max(0, var(--hand-side, 0)) * var(--hand-label-shift, 0px));
+    overflow: hidden; color: var(--color-muted); font-size: 13px; line-height: 1.6; text-overflow: ellipsis; white-space: nowrap; pointer-events: none;
+  }
+  body.toybox-home:not(.toybox-paper) #recent-posts .toybox-featured .article-meta-wrap { opacity: 1; }
+  body.toybox-home:not(.toybox-paper) #recent-posts .toybox-featured .toybox-hand-date { opacity: 0; }
+}
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  body.toybox-home:not(.toybox-paper) #recent-posts .toybox-stage:not(.toybox-motion-off) .recent-post-item .article-meta-wrap,
+  body.toybox-home:not(.toybox-paper) #recent-posts .toybox-stage:not(.toybox-motion-off) .recent-post-item .toybox-hand-date { transition: opacity var(--motion-fast) var(--ease-out); }
+}
+@media (min-width: 1024px) and (max-width: 1180px) and (max-height: 520px) and (hover: hover) and (pointer: fine) {
+  body.toybox-home:not(.toybox-paper) #recent-posts .toybox-hand-date { display: none; }
+}
 @property --hand-cut-left { syntax: "<length>"; inherits: false; initial-value: -20px; }
 @property --hand-cut-right { syntax: "<length>"; inherits: false; initial-value: -20px; }
 @keyframes toybox-hand-reveal-left {
-  from { --hand-cut-left: max(0px, calc(var(--hand-overlap) - var(--hand-reveal-offset-left, 0px))); }
+  from { --hand-cut-left: var(--hand-reveal-start-left, 0px); }
   to { --hand-cut-left: -20px; }
 }
 @keyframes toybox-hand-reveal-right {
-  from { --hand-cut-right: max(0px, calc(var(--hand-overlap) - var(--hand-reveal-offset-right, 0px))); }
+  from { --hand-cut-right: var(--hand-reveal-start-right, 0px); }
   to { --hand-cut-right: -20px; }
 }
 /* Short screens (landscape phones, in-app browsers): a slimmer header and a rack sized to what is left below it,

@@ -78,6 +78,16 @@ const btf = {
       const text = btf.diffDate(item.getAttribute('datetime')) || item.toyboxDate
       if (item.textContent !== text) item.textContent = text
     })
+    // Idle desktop cartridges show an aria-hidden date at their lower edge. It mirrors
+    // the already-rendered stamp, so relative dates and locale changes stay identical
+    // without another date formatter or an observer.
+    if (!root.querySelector) return
+    root.querySelectorAll('.toybox-hand-date').forEach(anchor => {
+      const stamp = anchor.parentElement && anchor.parentElement.querySelector('.post-meta-date')
+      if (!stamp) return
+      const text = Array.prototype.map.call(stamp.querySelectorAll('time'), item => item.textContent).join(' | ')
+      if (anchor.textContent !== text) anchor.textContent = text
+    })
   },
 
   // Keeps the paragraph being read in place across a layout switch. Browser scroll

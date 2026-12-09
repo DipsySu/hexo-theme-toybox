@@ -1,13 +1,20 @@
 //- Created/updated stamps for the article header and the home cards.
-mixin metaDates(item, type, prefix, iconClass)
+mixin metaDates(item, type, prefix, iconClass, plainText)
   //- With updated_option: empty a post may have no updated date; Hexo's date
   //- helpers would print the build time, so show the publish date alone.
   - var kinds = !item.updated ? ['date'] : type === 'both' ? ['date', 'updated'] : [type === 'updated' ? 'updated' : 'date']
-  each kind, index in kinds
-    - var key = kind === 'updated' ? 'post.updated' : 'post.created'
-    - var label = toybox_text(key)
-    if index
-      span(class=prefix + '-separator') |
-    i(class=(kind === 'updated' ? 'fas fa-history' : 'far fa-calendar-alt') + iconClass)
-    span(class=prefix + '-label' data-toybox-i18n=key)= label
-    time(class=kinds.length > 1 ? (kind === 'updated' ? 'post-meta-date-updated' : 'post-meta-date-created') : false datetime=date_xml(item[kind]) title=label + ' ' + full_date(item[kind]))= date(item[kind], config.date_format)
+  if plainText
+    span.toybox-hand-date(aria-hidden='true')
+      each kind, index in kinds
+        if index
+          span.toybox-hand-date-separator |
+        = date(item[kind], config.date_format)
+  else
+    each kind, index in kinds
+      - var key = kind === 'updated' ? 'post.updated' : 'post.created'
+      - var label = toybox_text(key)
+      if index
+        span(class=prefix + '-separator') |
+      i(class=(kind === 'updated' ? 'fas fa-history' : 'far fa-calendar-alt') + iconClass)
+      span(class=prefix + '-label' data-toybox-i18n=key)= label
+      time(class=kinds.length > 1 ? (kind === 'updated' ? 'post-meta-date-updated' : 'post-meta-date-created') : false datetime=date_xml(item[kind]) title=label + ' ' + full_date(item[kind]))= date(item[kind], config.date_format)
