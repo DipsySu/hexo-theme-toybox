@@ -227,12 +227,35 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item {
     --cartridge-layer: var(--hand-layer, 1);
     --hand-rest: min(1, var(--hand-depth, 0));
+    --hand-rank: calc(var(--hand-side, 0) * var(--hand-depth, 0));
+    --hand-radius: var(--hand-depth, 0);
     flex: 0 0 var(--hand-width); width: var(--hand-width); min-width: 0;
     height: calc(var(--hand-height) * (1 - .125 * var(--hand-rest))); min-height: calc(120px + 4rem);
     z-index: var(--cartridge-layer); transform-origin: center bottom;
-    translate: calc(var(--hand-side, 0) * var(--hand-spread)) calc(var(--hand-depth, 0) * var(--hand-height) * .018);
-    rotate: calc(var(--hand-side, 0) * var(--hand-depth, 0) * 2.1deg);
-    scale: calc(1 - .02 * var(--hand-depth, 0) - .02 * max(0, var(--hand-depth, 0) - 1));
+    translate: calc(var(--hand-side, 0) * var(--hand-spread) + var(--hand-inset, 0px)) calc(var(--hand-radius) * var(--hand-height) * .018);
+    rotate: calc(var(--hand-rank) * 2.1deg);
+    scale: calc(1 - .02 * var(--hand-radius) - .02 * max(0, var(--hand-radius) - 1));
+  }
+  @supports selector(:has(*)) {
+    /* Each of the five slots has a resting angle. Draw only the chosen card upright.
+       As it approaches an end, tuck both wings inward by the same amount per slot. */
+    .toybox-card-track > :first-child { --fan-slot: -2; }
+    .toybox-card-track > :nth-child(2) { --fan-slot: -1; }
+    .toybox-card-track > :nth-child(4) { --fan-slot: 1; }
+    .toybox-card-track > :nth-child(5) { --fan-slot: 2; }
+    .toybox-card-track:has(> .toybox-featured:first-child),
+    .toybox-card-track:has(> .toybox-featured:last-child) { --fan-step: calc(var(--hand-spread) * .35); --fan-off-center: 1; }
+    .toybox-card-track:has(> .toybox-featured:nth-child(2)),
+    .toybox-card-track:has(> .toybox-featured:nth-child(4)) { --fan-step: calc(var(--hand-spread) * .175); --fan-off-center: 1; }
+    body.toybox-home:not(.toybox-paper) #recent-posts .toybox-card-track:has(> :nth-child(5):last-child) > .recent-post-item {
+      --hand-rank: calc(var(--fan-slot, 0) * var(--hand-rest));
+      --hand-radius: max(var(--hand-rank), calc(-1 * var(--hand-rank)));
+      --hand-inset: calc(-1 * var(--fan-slot, 0) * var(--fan-step, 0px));
+      /* Leave a text gutter beside the tilted edge. Wrap idle titles inside the
+         exposed sticker when a side card is drawn. */
+      --hand-title-gutter: calc(var(--fan-step, 0px) + min(16px, var(--fan-step, 0px)));
+      --hand-wrap-idle: calc(var(--fan-off-center, 0) * var(--hand-rest));
+    }
   }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item + .recent-post-item { margin-left: calc(0px - var(--hand-overlap)); }
   body.toybox-home:not(.toybox-paper) #recent-posts[data-toybox-ready] .recent-post-item:not(.toybox-featured) { cursor: pointer; }
@@ -245,7 +268,7 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
        controls on the exposed side of the sticker while its line length stays fixed. */
     --hand-near: clamp(0, 2 - var(--hand-depth, 0), 1);
     --hand-obscured: max(0px, calc(var(--hand-overlap) - var(--hand-near) * var(--hand-spread)));
-    --hand-label-shift: max(0px, calc(var(--hand-obscured) - 22px));
+    --hand-label-shift: max(0px, calc(var(--hand-obscured) + var(--hand-title-gutter, 0px) - 22px));
     display: grid; grid-template-rows: auto auto minmax(0, 1fr) minmax(44px, auto);
     flex: 1 1 0%;
   }
@@ -254,7 +277,9 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
     width: 100%; margin: 0 0 6px; padding: 0;
     translate: calc(max(0, var(--hand-side, 0)) * var(--hand-label-shift)) 0;
   }
-  body.toybox-home:not(.toybox-paper) #recent-posts .toybox-card-track .recent-post-item .article-title { grid-row: 1; min-block-size: 0; }
+  body.toybox-home:not(.toybox-paper) #recent-posts .toybox-card-track .recent-post-item .article-title {
+    grid-row: 1; min-block-size: 0; max-width: calc(100% - var(--hand-wrap-idle, 0) * var(--hand-label-shift));
+  }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item .article-meta-wrap { grid-row: 2; font-size: 13px; }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item .content { grid-row: 3; align-self: start; max-height: 100%; margin: 0; }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item .toybox-open-button { grid-row: 4; margin: 0; }

@@ -32,8 +32,10 @@ test('a desktop hand uses equal card widths and retains its stacking order while
   assert.equal(shell.flex, '0 0 var(--hand-width)')
   assert.equal(track.gap, '0')
   assert.equal(declarations(media.rules, card + ' + .recent-post-item')['margin-left'], 'calc(0px - var(--hand-overlap))')
-  assert.match(shell.rotate, /--hand-side/)
-  assert.match(shell.scale, /--hand-depth/)
+  assert.match(shell.rotate, /--hand-rank/)
+  assert.match(shell['--hand-rank'], /--hand-side.*--hand-depth/)
+  assert.match(shell.scale, /--hand-radius/)
+  assert.match(shell['--hand-radius'], /--hand-depth/)
 
   const tilt = parse(read('source/css/cartridge-tilt.css')).stylesheet.rules.find(rule => rule.media?.includes('prefers-reduced-motion: no-preference'))
   const active = declarations(tilt.rules, card + '.is-tilting')
@@ -41,6 +43,26 @@ test('a desktop hand uses equal card widths and retains its stacking order while
   assert.match(shell['--cartridge-layer'], /--hand-layer/)
   assert.equal(shell['z-index'], 'var(--cartridge-layer)')
   assert.equal(active['z-index'], 'var(--cartridge-layer, 3)')
+})
+
+test('a five-card hand draws the selected slot upright and keeps the other four fanned in place', () => {
+  const desktop = '(min-width: 1024px) and (hover: hover) and (pointer: fine)'
+  const media = parse(read('source/css/home-toybox.css')).stylesheet.rules.find(rule => rule.media === desktop)
+  const { rules } = media.rules.find(rule => rule.supports === 'selector(:has(*))')
+  const track = '.toybox-card-track'
+  for (const [selector, rank] of [[':first-child', -2], [':nth-child(2)', -1], [':nth-child(4)', 1], [':nth-child(5)', 2]]) {
+    assert.equal(Number(declarations(rules, track + ' > ' + selector)['--fan-slot']), rank)
+  }
+  const edge = declarations(rules, track + ':has(> .toybox-featured:last-child)')
+  const neighbour = declarations(rules, track + ':has(> .toybox-featured:nth-child(4))')
+  assert.equal(edge['--fan-step'], declarations(rules, track + ':has(> .toybox-featured:first-child)')['--fan-step'])
+  assert.equal(neighbour['--fan-step'], declarations(rules, track + ':has(> .toybox-featured:nth-child(2))')['--fan-step'])
+  assert.ok(!rules.some(rule => rule.selectors?.some(s => s.includes(':has(> .toybox-featured:nth-child(3))'))))
+  const five = declarations(rules, 'body.toybox-home:not(.toybox-paper) #recent-posts ' + track + ':has(> :nth-child(5):last-child) > .recent-post-item')
+  assert.equal(five['--hand-rank'], 'calc(var(--fan-slot, 0) * var(--hand-rest))')
+  assert.match(five['--hand-inset'], /-1 .*--fan-slot.*--fan-step/)
+  assert.match(five['--hand-title-gutter'], /--fan-step/)
+  assert.match(five['--hand-wrap-idle'], /--fan-off-center.*--hand-rest/)
 })
 
 test('selecting a desktop cartridge preserves its cover, label and action slots', () => {
