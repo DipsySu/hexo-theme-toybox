@@ -211,7 +211,7 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
   body.toybox-home:not(.toybox-paper) .toybox-card-track {
     --hand-width: clamp(280px, 21vw, 300px);
     /* A tighter hand at 1024px keeps the outer titles visible; spread it gradually as the rack widens. */
-    --hand-overlap: max(min(4.4vw, 64px), calc(100px - (100vw - 1024px) / 5));
+    --hand-overlap: max(min(4.4vw, 64px), calc(108px - (100vw - 1024px) / 4.8));
     --hand-height: min(var(--rack-height), 430px);
     width: max-content; justify-content: center; gap: 0; isolation: isolate;
     min-height: calc(var(--hand-height) + 66px); padding-inline: 26px;
