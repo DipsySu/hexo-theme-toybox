@@ -221,8 +221,13 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
     width: max-content; justify-content: center; align-items: flex-end; gap: 0; isolation: isolate;
     min-height: calc(var(--hand-height) + 80px); padding: 34px 14px 46px;
   }
+  /* The five-card fan paints beyond its flex slots. Fit the rotated corners and
+     their shadows in the row even when the middle cartridge spreads both wings. */
+  body.toybox-home:not(.toybox-paper) .toybox-card-row[data-toybox-count="5"] { max-width: 1360px; }
+  body.toybox-home:not(.toybox-paper) .toybox-card-row[data-toybox-count="5"] > .toybox-card-track { --hand-width: min(300px, 20.8vw); }
   @supports (width: 1cqi) {
     body.toybox-home:not(.toybox-paper) .toybox-card-track { --hand-width: clamp(248px, 25.4cqi, 300px); }
+    body.toybox-home:not(.toybox-paper) .toybox-card-row[data-toybox-count="5"] > .toybox-card-track { --hand-width: min(300px, 22.3cqi); }
   }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item {
     --cartridge-layer: var(--hand-layer, 1);
@@ -244,17 +249,16 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
     .toybox-card-track > :nth-child(4) { --fan-slot: 1; }
     .toybox-card-track > :nth-child(5) { --fan-slot: 2; }
     .toybox-card-track:has(> .toybox-featured:first-child),
-    .toybox-card-track:has(> .toybox-featured:last-child) { --fan-step: calc(var(--hand-spread) * .35); --fan-off-center: 1; }
+    .toybox-card-track:has(> .toybox-featured:last-child) { --fan-step: calc(var(--hand-spread) * .35); }
     .toybox-card-track:has(> .toybox-featured:nth-child(2)),
-    .toybox-card-track:has(> .toybox-featured:nth-child(4)) { --fan-step: calc(var(--hand-spread) * .175); --fan-off-center: 1; }
+    .toybox-card-track:has(> .toybox-featured:nth-child(4)) { --fan-step: calc(var(--hand-spread) * .175); }
     body.toybox-home:not(.toybox-paper) #recent-posts .toybox-card-track:has(> :nth-child(5):last-child) > .recent-post-item {
       --hand-rank: calc(var(--fan-slot, 0) * var(--hand-rest));
       --hand-radius: max(var(--hand-rank), calc(-1 * var(--hand-rank)));
       --hand-inset: calc(-1 * var(--fan-slot, 0) * var(--fan-step, 0px));
-      /* Leave a text gutter beside the tilted edge. Wrap idle titles inside the
-         exposed sticker when a side card is drawn. */
+      /* Wrap each idle title within the exposed part of its sticker. */
       --hand-title-gutter: calc(var(--fan-step, 0px) + min(16px, var(--fan-step, 0px)));
-      --hand-wrap-idle: calc(var(--fan-off-center, 0) * var(--hand-rest));
+      --hand-wrap-idle: var(--hand-rest);
     }
   }
   body.toybox-home:not(.toybox-paper) #recent-posts .recent-post-item + .recent-post-item { margin-left: calc(0px - var(--hand-overlap)); }
@@ -320,6 +324,12 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
   }
   body.toybox-home:not(.toybox-paper) #recent-posts .toybox-featured .article-meta-wrap { opacity: 1; }
   body.toybox-home:not(.toybox-paper) #recent-posts .toybox-featured .toybox-hand-date { opacity: 0; }
+  @container (max-width: 1120px) {
+    /* The narrowest stickers fit the full date above the 44px arrow. */
+    body.toybox-home:not(.toybox-paper) #recent-posts .toybox-card-row[data-toybox-count="5"] .toybox-hand-date {
+      right: 14px; bottom: 60px;
+    }
+  }
 }
 @media (min-width: 1024px) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
   body.toybox-home:not(.toybox-paper) #recent-posts .toybox-stage:not(.toybox-motion-off) .recent-post-item .article-meta-wrap,
@@ -394,6 +404,10 @@ body.toybox-home .toybox-resume-clear { flex: 0 0 44px; width: 44px; height: 44p
 @media (max-width: 680px) and (max-height: 440px) {
   body.toybox-home:not(.toybox-paper) .toybox-deck-header { flex-wrap: nowrap; }
   body.toybox-home:not(.toybox-paper) .toybox-deck-controls { width: auto; min-width: 0; }
+}
+/* Without a cover, let enlarged text set the minimum height when the action wraps. */
+@media (min-width: 1024px) and (max-width: 1180px) and (max-height: 440px) and (hover: hover) and (pointer: fine) {
+  body.toybox-home:not(.toybox-paper) #recent-posts .toybox-card-row[data-toybox-count="5"] .recent-post-item.toybox-featured { min-height: min-content; }
 }
 /* The short hand already reserves separate title and action rows for every card. */
 @media (min-width: 1024px) and (max-width: 1180px) and (max-height: 520px) and (hover: hover) and (pointer: fine) {

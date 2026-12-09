@@ -62,7 +62,36 @@ test('a five-card hand draws the selected slot upright and keeps the other four 
   assert.equal(five['--hand-rank'], 'calc(var(--fan-slot, 0) * var(--hand-rest))')
   assert.match(five['--hand-inset'], /-1 .*--fan-slot.*--fan-step/)
   assert.match(five['--hand-title-gutter'], /--fan-step/)
-  assert.match(five['--hand-wrap-idle'], /--fan-off-center.*--hand-rest/)
+  assert.equal(five['--hand-wrap-idle'], 'var(--hand-rest)')
+})
+
+test('a five-card desktop hand reserves room for both painted edges', () => {
+  const css = parse(read('source/css/home-toybox.css')).stylesheet
+  const desktop = css.rules.find(rule => rule.media === '(min-width: 1024px) and (hover: hover) and (pointer: fine)')
+  const row = 'body.toybox-home:not(.toybox-paper) .toybox-card-row[data-toybox-count="5"]'
+  const track = row + ' > .toybox-card-track'
+  const supports = desktop.rules.find(rule => rule.supports === '(width: 1cqi)')
+  assert.equal(declarations(desktop.rules, row)['max-width'], '1360px')
+  assert.equal(declarations(desktop.rules, track)['--hand-width'], 'min(300px, 20.8vw)')
+  assert.equal(declarations(supports.rules, track)['--hand-width'], 'min(300px, 22.3cqi)')
+  assert.match(read('layout/index.pug'), /\.toybox-card-row\(data-toybox-count=page\.posts\.length\)/)
+
+  const base = declarations(desktop.rules, 'body.toybox-home:not(.toybox-paper) .toybox-card-track')
+  function widthOffset(property, width) {
+    const match = /^calc\(var\(--hand-width\) \* ([.\d]+) \+ ([\d.]+)px\)$/.exec(base[property])
+    assert.ok(match, property)
+    return width * Number(match[1]) + Number(match[2])
+  }
+  // Project the outer top corner around its bottom pivot in the centre selection.
+  const angle = 4.2 * Math.PI / 180
+  for (const rowWidth of [976, 1180, 1280, 1360]) {
+    const width = Math.min(300, rowWidth * 0.223)
+    const step = width - widthOffset('--hand-overlap', width)
+    const idleHeight = width / .63 * .875
+    const corner = .94 * (width / 2 * Math.cos(angle) + idleHeight * Math.sin(angle))
+    const halfSpan = 2 * step + widthOffset('--hand-spread', width) + corner
+    assert.ok(rowWidth / 2 - halfSpan >= 14, `${rowWidth}px must fit the rotated corners and shadows`)
+  }
 })
 
 test('selecting a desktop cartridge preserves its cover, label and action slots', () => {

@@ -20,7 +20,7 @@ block content
             button(type='button' data-toybox-direction='next' data-toybox-i18n-aria='home.next' aria-label='选择下一篇')
               i.fas.fa-chevron-right(aria-hidden='true')
             span.toybox-deck-counter(aria-live='polite')
-        .toybox-card-row
+        .toybox-card-row(data-toybox-count=page.posts.length)
           .toybox-card-track(role='list')
             +postUI(page.posts.data)
           //- Run while the parser still holds this row, before an external runtime can paint the first card.
