@@ -27,7 +27,7 @@ function cssRules (css) {
 const selectors = rule => rule.selector.split(',').map(selector => selector.trim())
 
 // A compact rack with a wider selection, or an overlapping desktop hand with fixed-width cards.
-function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () => 0, scrollend = false, lightsWidth = 0, motionOff = false, systemReduced = false, desktopHand = false, paper = false } = {}) {
+function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () => 0, scrollend = false, lightsWidth = 0, motionOff = false, systemReduced = false, desktopHand = false, paper = false, settings } = {}) {
   const time = clock()
   const scrolls = []
   const cards = Array.from({ length: count }, (_, index) => {
@@ -45,8 +45,9 @@ function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () =
       attributes: {},
       setAttribute (key, value) { this.attributes[key] = value },
       removeAttribute (key) { delete this.attributes[key] },
-      querySelector: () => ({ textContent: 'Post ' + index }),
-      querySelectorAll: () => [],
+      querySelector: selector => selector === '.article-title' ? { textContent: 'Post ' + index } : null,
+      readingLinks: [{}, {}],
+      querySelectorAll: selector => selector === '.toybox-open-button, .toybox-card-arrow' ? card.readingLinks : [],
       getBoundingClientRect () {
         const left = card.offsetLeft
         const width = card.offsetWidth
@@ -88,6 +89,7 @@ function rack({ count = 5, viewportWidth = 600, transition = '0.32s', now = () =
   const document = eventTarget({ body: { classList: classList(paper ? ['toybox-paper'] : []) }, querySelectorAll: () => [] })
   const window = eventTarget({
     innerWidth: 1000,
+    ToyboxSettings: settings,
     CSS: { registerProperty () {} },
     matchMedia: query => ({ matches: desktopHand && query === '(min-width: 1024px) and (hover: hover) and (pointer: fine)' }),
     getComputedStyle: card => ({ transitionDuration: transition, transitionDelay: '0s', scale: card?.hand?.['--hand-depth'] ? '.98' : '1', rotate: '0deg', getPropertyValue: () => '-20px' }),
@@ -214,6 +216,51 @@ test('a rapid reversal picks up each partially revealed edge at its painted posi
   shelf.next.emit('click')
   assert.ok(parseFloat(shelf.cards[1].hand['--hand-reveal-start-left']) > firstReversal[0])
   assert.ok(shelf.cards[1].dataset.handRevealRight && shelf.cards[1].dataset.handRevealLeft)
+})
+
+test('desktop selection reads the rack and transition before changing the hand', () => {
+  for (const motionOff of [false, true]) {
+    const shelf = rack({ desktopHand: true, count: 12, viewportWidth: 780, motionOff })
+    const checkBeforeWrite = () => {
+      assert.equal(shelf.featured(), 2)
+      assert.equal(shelf.cards[3].dataset.handRevealLeft, undefined)
+    }
+    Object.defineProperty(shelf.viewport, 'clientWidth', { get () { checkBeforeWrite(); return 780 } })
+    const style = shelf.window.getComputedStyle
+    shelf.window.getComputedStyle = card => { checkBeforeWrite(); return style(card) }
+    shelf.buttons[10].emit('click')
+    assert.equal(shelf.featured(), 10)
+    shelf.time.frame(1000)
+    shelf.time.frame(1400)
+    assert.equal(shelf.viewport.scrollLeft, 1326)
+  }
+})
+
+test('each new rack binds card and link labels once, then updates the selected article only', () => {
+  const calls = []
+  const settings = { bind (element, key, params, attribute) { calls.push({ element, key, params, attribute }) } }
+  for (const count of [5, 3]) {
+    const shelf = rack({ desktopHand: true, count, settings })
+    for (const card of shelf.cards) {
+      const position = calls.filter(call => call.element === card && call.key === 'home.articlePosition')
+      assert.equal(position.length, 1)
+      assert.equal(position[0].params.current, card.dataset.toyboxNumber)
+      assert.equal(position[0].params.total, count)
+      assert.equal(position[0].attribute, 'aria-label')
+      for (const link of card.readingLinks) {
+        const labels = calls.filter(call => call.element === link && call.key === 'home.readTitle')
+        assert.equal(labels.length, 1)
+        assert.equal(labels[0].params.title, 'Post ' + card.index)
+        assert.equal(labels[0].attribute, 'aria-label')
+      }
+    }
+    calls.length = 0
+    shelf.buttons[0].emit('click')
+    shelf.next.emit('click')
+    assert.deepEqual(calls.map(call => [call.key, call.params.title]), [['home.currentArticle', 'Post 0'], ['home.currentArticle', 'Post 1']])
+    assert.ok(calls.every(call => call.element === shelf.stage && call.attribute === 'aria-label'))
+    calls.length = 0
+  }
 })
 
 test('the desktop hand stays put for visible cards and only reveals a clipped edge', () => {
@@ -719,4 +766,43 @@ test('cartridges keep a usable width on long pages and short pages sit centred',
   const list = tilt.match(/#recent-posts \.recent-post-item \{\s*transition: ([^;]+);/)[1].split(', ')
   const durations = tilt.match(/\.is-tilting \{[^}]*transition-duration: ([^;]+);/)[1].split(', ')
   assert.equal(durations.length, list.length)
+})
+
+test('phone covers upgrade on approach or direct selection and stop observing after a page change', () => {
+  let callback, root, stopped = false
+  const observed = new Set()
+  const viewport = {}
+  const watch = evaluate(section(ANIM, '  function watchRackCovers', '  function setupToyboxCarousel'), {
+    window: {
+      matchMedia: () => ({ matches: true }),
+      IntersectionObserver: class {
+        constructor (fn, options) { callback = fn; root = options.root }
+        observe (card) { observed.add(card) }
+        unobserve (card) { observed.delete(card) }
+        disconnect () { stopped = true }
+      }
+    }
+  }, 'watchRackCovers')
+  const removed = []
+  const cards = Array.from({ length: 5 }, (_, i) => ({ querySelector: () => ({ remove: () => removed.push(i) }) }))
+  const covers = watch(viewport, cards)
+  assert.equal(root, viewport)
+  assert.deepEqual([...observed], cards.slice(2))
+  callback([{ target: cards[2], isIntersecting: true }, { target: cards[3], isIntersecting: false }])
+  covers.reveal(cards[4])
+  covers.reveal(cards[4])
+  assert.deepEqual(removed, [2, 4])
+  assert.deepEqual([...observed], [cards[3]])
+  covers.disconnect()
+  assert.ok(stopped)
+})
+
+test('desktop and browsers without an observer use the full rack images immediately', () => {
+  for (const window of [{ matchMedia: () => ({ matches: true }) }, { matchMedia: () => ({ matches: false }), IntersectionObserver: class {} }]) {
+    const watch = evaluate(section(ANIM, '  function watchRackCovers', '  function setupToyboxCarousel'), { window }, 'watchRackCovers')
+    let count = 0
+    const card = { querySelector: () => ({ remove: () => count++ }) }
+    assert.equal(watch({}, [card, card, card]), undefined)
+    assert.equal(count, 1)
+  }
 })

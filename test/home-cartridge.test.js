@@ -8,11 +8,12 @@ const mixin = 'layout/includes/mixins/post-ui.pug'
 const render = pug.compile(read(mixin) + '\n+postUI(page.posts.data)\n', { filename: file(mixin) })
 
 // The home shelf (or another post list) for the given posts.
-function shelf(posts, { home = true, covers = true, excerpt = { method: false }, dateType = false, url_for = value => value } = {}) {
+function shelf(posts, { homeImage, home = true, covers = true, excerpt = { method: false }, dateType = false, url_for = value => value } = {}) {
   return render({
     page: { posts: { data: posts.map(post => Object.assign({ categories: { data: [] }, tags: { data: [] } }, post)) } },
     theme: { cover: { index_enable: covers, position: 'left' }, error_img: { post_page: '/fallback.png' }, post_meta: { page: { date_type: dateType } }, index_post_content: excerpt },
     toybox_cover: article => article.cover,
+    toybox_home_image: homeImage,
     strip_html: html => html.replace(/<[^>]+>/g, ''),
     is_home: () => home,
     url_for,
@@ -118,4 +119,17 @@ test('excerpts never end inside an HTML entity', () => {
   assert.equal(excerptOf('ab &quot;c&quot;', 3), 'ab  ...')
   assert.equal(excerptOf('ab &amp;', 4), 'ab &amp;')
   assert.equal(excerptOf('plain text here', 5), 'plain ...')
+})
+
+test('only later home cards can serve inline phone previews, keeping a real image without scripts', () => {
+  const homeImage = url => ({ preview: 'data:image/webp;base64,AAAA', srcset: url + ' 1x, /big.png 2x' })
+  const html = numbered(5, { homeImage })
+  assert.equal((html.match(/<picture class="toybox-lazy-cover">/g) || []).length, 3)
+  assert.equal((html.match(/media="\(max-width: 680px\) and \(scripting: enabled\)"/g) || []).length, 3)
+  assert.equal((html.match(/type="image\/webp" srcset="data:image\/webp;base64,AAAA"/g) || []).length, 3)
+  const images = html.match(/<img class="post-bg"[^>]*>/g)
+  assert.equal(images.length, 5)
+  images.forEach((tag, index) => assert.ok(tag.includes('src="/c' + index + '.png" srcset="/c' + index + '.png 1x, /big.png 2x"')))
+  assert.doesNotMatch(numbered(5, { homeImage, home: false }), /<picture|srcset="/)
+  assert.doesNotMatch(numbered(5), /<picture|srcset="/)
 })

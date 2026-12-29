@@ -29,6 +29,13 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ### Changed
 
+- Desktop selection measures the rack before changing cards. Position and
+  reading labels bind once per rack and still follow language changes.
+- Home sprites load their atlas on the first encounter and draw on a canvas
+  sized for a single hop. Pages without sprite space keep a one-pixel canvas.
+- Sites can supply responsive home covers and small inline phone previews
+  through the optional `toybox_home_image` helper.
+
 - Desktop cartridges fan out around the middle of the first five articles.
   Selecting a card draws it upright above its lower, angled neighbours.
   Exposed covers respond to pointer tilt. Titles keep their line breaks as the

@@ -10,6 +10,7 @@
   // never skip a pixel; a timer wakes the page far less often than frames do.
   var AMBIENT_INTERVAL = 100
   var ENCOUNTER_DURATION = 1800
+  var ENCOUNTER_HOP = 10
   var IDLE_MIN_DELAY = 15000
   var IDLE_DELAY_RANGE = 10000
   var PLATFORM_SPRITES = range(80, 122)
@@ -34,6 +35,8 @@
   // Device pixels per CSS pixel on the backing store, and per art pixel when drawn.
   var canvasRatio = 1
   var spriteScale = 1
+  var canvasLeft = 0
+  var canvasTop = 0
   var currentKind = ''
   var homeSlots = []
   var encounter = null
@@ -155,29 +158,52 @@
     return sides
   }
 
-  function layoutItems() {
-    if (!canvas) return
+  // Home has just one sprite. Anchor its small canvas once per encounter and
+  // keep the hop inside it, without moving a DOM element on each frame.
+  function positionCanvas() {
+    canvasLeft = canvasTop = 0
+    if (encounter) {
+      var base = placeSprite(encounter.spriteIndex, encounter.x, encounter.y, encounter.alpha)
+      canvasLeft = base.left
+      canvasTop = base.top - (canvas.height - base.size)
+    }
+    canvas.style.left = canvasLeft / canvasRatio + 'px'
+    canvas.style.top = canvasTop / canvasRatio + 'px'
+  }
 
-    var ratio = Math.min(window.devicePixelRatio || 1, 2)
-    viewportWidth = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0)
-    viewportHeight = Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0)
-    var backingWidth = Math.round(viewportWidth * ratio)
-    var backingHeight = Math.round(viewportHeight * ratio)
-    // Assigning a size reallocates the full-viewport backing store (about
-    // 20 MB at 2x) even when it is unchanged, so only do it on a real change.
+  function sizeCanvas(empty) {
+    var home = currentKind === 'home'
+    var backingWidth = 1
+    var backingHeight = 1
+    if (home) {
+      backingWidth = CELL_SIZE * spriteScale
+      backingHeight = backingWidth + Math.ceil(ENCOUNTER_HOP * canvasRatio)
+    } else if (!empty) {
+      backingWidth = Math.round(viewportWidth * canvasRatio)
+      backingHeight = Math.round(viewportHeight * canvasRatio)
+    }
+    // Assigning even an unchanged size reallocates the backing store.
     if (canvas.width !== backingWidth || canvas.height !== backingHeight) {
       canvas.width = backingWidth
       canvas.height = backingHeight
     }
-    canvas.style.width = viewportWidth + 'px'
-    canvas.style.height = viewportHeight + 'px'
-    // Sprites are placed in device pixels: a whole-number scale keeps every art
-    // pixel the same width, which a CSS-pixel transform at 1.25x or 1.5x cannot.
-    canvasRatio = ratio
-    spriteScale = Math.max(1, Math.round(ratio))
+    canvas.style.width = (home || empty ? backingWidth / canvasRatio : viewportWidth) + 'px'
+    canvas.style.height = (home || empty ? backingHeight / canvasRatio : viewportHeight) + 'px'
+    positionCanvas()
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.imageSmoothingEnabled = false
     clearScene()
+  }
+
+  function layoutItems() {
+    if (!canvas) return
+
+    viewportWidth = Math.max(document.documentElement.clientWidth || 0, window.innerWidth || 0)
+    viewportHeight = Math.max(document.documentElement.clientHeight || 0, window.innerHeight || 0)
+    // Sprites are placed in device pixels: a whole-number scale keeps every art
+    // pixel the same width, which a CSS-pixel transform at 1.25x or 1.5x cannot.
+    canvasRatio = Math.min(window.devicePixelRatio || 1, 2)
+    spriteScale = Math.max(1, Math.round(canvasRatio))
 
     var kind = pageKind()
     var rect = contentRect()
@@ -186,7 +212,9 @@
     currentKind = kind
     if (kind !== 'home') resetEncounters()
     canvas.dataset.pageKind = kind
-    if ((viewportWidth < 760 && !compactHome) || !sides.length) {
+    var empty = (viewportWidth < 760 && !compactHome) || !sides.length
+    sizeCanvas(empty)
+    if (empty) {
       items = []
       homeSlots = []
       canvas.dataset.spriteIndices = ''
@@ -240,13 +268,13 @@
     items = kind === 'home' ? [] : placed
     canvas.dataset.spriteIndices = items.map(function (item) { return item.spriteIndex }).join(',')
     syncEncounterData()
-    loadAtlas()
+    if (items.length) loadAtlas()
     draw(0, false)
   }
 
-  // Phone-width and gutterless pages have nothing to draw, so they skip the atlas request.
+  // Ambient sprites need the atlas immediately. Home waits for an actual encounter.
   function loadAtlas() {
-    if (!atlasRequested && (items.length || homeSlots.length)) {
+    if (!atlasRequested) {
       atlasRequested = true
       atlas.src = ATLAS_URL
     }
@@ -268,7 +296,7 @@
   function placeEncounter(time) {
     var progress = Math.min(1, Math.max(0, time - encounter.start) / encounter.duration)
     var fade = Math.max(0, Math.min(1, progress / 0.15, (1 - progress) / 0.2))
-    var hop = Math.abs(Math.sin(progress * Math.PI * 2)) * 10
+    var hop = Math.abs(Math.sin(progress * Math.PI * 2)) * ENCOUNTER_HOP
     return placeSprite(encounter.spriteIndex, encounter.x, encounter.y - hop, encounter.alpha * fade)
   }
 
@@ -316,8 +344,8 @@
         Math.floor(sprite.spriteIndex / ATLAS_COLUMNS) * CELL_SIZE,
         CELL_SIZE,
         CELL_SIZE,
-        sprite.left,
-        sprite.top,
+        sprite.left - canvasLeft,
+        sprite.top - canvasTop,
         sprite.size,
         sprite.size
       )
@@ -348,7 +376,7 @@
   }
 
   function scheduleIdle() {
-    if (idleTimer || currentKind !== 'home' || !atlasReady || !homeSlots.length || !motionAllowed()) return
+    if (idleTimer || pendingEncounter || currentKind !== 'home' || !homeSlots.length || !motionAllowed()) return
     idleTimer = window.setTimeout(function () {
       idleTimer = 0
       startEncounter('idle')
@@ -365,7 +393,7 @@
     return homeSlots.filter(function (slot) {
       // The encounter hops up to 10 px above its slot.
       return slot.x + half < rect.left || slot.x - half > rect.right ||
-        slot.y + half < rect.top || slot.y - half - 10 > rect.bottom
+        slot.y + half < rect.top || slot.y - half - ENCOUNTER_HOP > rect.bottom
     })
   }
 
@@ -375,14 +403,15 @@
   function startEncounter(kind, spriteIndex) {
     if (!canvas || currentKind !== 'home' || !homeSlots.length || !motionAllowed()) return false
     if (kind === 'preview' && (!Number.isInteger(spriteIndex) || spriteIndex < 0 || spriteIndex > 122)) return false
+    var slots = kind === 'preview' ? slotsBesideLab() : homeSlots
+    if (!slots.length) return false
     if (!atlasReady) {
+      clearIdle()
       pendingEncounter = { kind: kind, spriteIndex: spriteIndex }
+      loadAtlas()
       return true
     }
 
-    pendingEncounter = null
-    var slots = kind === 'preview' ? slotsBesideLab() : homeSlots
-    if (!slots.length) return false
     var pool = kind === 'complete'
       ? FEATURED_SPRITES
       : kind === 'page' && encounterRandom() < 0.5 ? PLATFORM_SPRITES : CUTE_SPRITES
@@ -396,6 +425,8 @@
       duration: ENCOUNTER_DURATION,
       start: null
     }
+    if (drawnSignature) clearScene()
+    positionCanvas()
     encounterCount += 1
     clearIdle()
     syncEncounterData()
@@ -508,6 +539,7 @@
       drawnSignature = null
       draw(0, false)
       var queued = pendingEncounter
+      pendingEncounter = null
       if (!queued || !startEncounter(queued.kind, queued.spriteIndex)) syncMotion()
     }
   }

@@ -64,6 +64,7 @@ body.toybox-home .post_cover::before, body.toybox-home .post_cover::after { cont
 body.toybox-home .post_cover::before { left: -6px; }
 body.toybox-home .post_cover::after { right: -6px; }
 body.toybox-home .post_cover > a { display: block; height: 100%; overflow: hidden; border: 3px solid var(--cartridge-depth); border-radius: 4px; background: var(--cartridge-depth); box-shadow: 0 1px 0 var(--cartridge-shine); }
+body.toybox-home .toybox-lazy-cover { display: block; height: 100%; }
 body.toybox-home #recent-posts .post_cover .post-bg { display: block; width: 100%; height: 100%; max-width: none; object-fit: cover; transform: none; border-radius: 0; }
 body.toybox-home .recent-post-item .recent-post-info { position: relative; display: flex; flex-direction: column; flex: 1; min-height: 0; width: 100%; margin-top: 7px; padding: 12px 14px; overflow: hidden; border: 1px solid var(--cartridge-sticker-line); border-radius: 3px; background: var(--cartridge-sticker); box-shadow: inset 0 1px 0 var(--cartridge-sticker-shine), 0 1px 0 var(--cartridge-shine); }
 body.toybox-home .recent-post-item .recent-post-info:first-child { margin-top: 0; }

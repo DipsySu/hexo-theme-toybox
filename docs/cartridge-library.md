@@ -71,3 +71,11 @@ the initial layout. Cover assignment happens during generation (the
 recommendations, and social previews (`og:image`, `twitter:image`, share image).
 The first two home stage covers load with the page (the first at high priority);
 the other covers and theme images use native lazy loading.
+
+A site may register `toybox_home_image(url)` to return an optional `srcset`
+and/or a small inline WebP `preview` for a known cover. Return nothing for
+unrecognised URLs. The original image stays in `src`. Only cards from the
+third onwards use previews, on screens up to 680px with scripting enabled.
+Approaching the visible rack or selecting a card restores the full source.
+Browsers without scripting support or an intersection observer load the
+ordinary cover.

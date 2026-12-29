@@ -1,5 +1,18 @@
 include ./post-meta.pug
 
+mixin cartridgeImage(cover, source, variants, eager, first)
+  - const fallback = `this.onerror=null;this.src='${url_for(theme.error_img.post_page)}'`
+  img.post-bg(
+    src=url_for(cover)
+    srcset=variants.srcset || false
+    width='480' height='480' alt=''
+    onerror=variants.srcset ? `if(this.srcset){this.removeAttribute('srcset')}else{${fallback}}` : fallback
+    data-toybox-cover-source=source
+    loading=eager ? 'eager' : 'lazy'
+    fetchpriority=first ? 'high' : false
+    decoding=first ? false : 'async'
+  )
+
 mixin postUI(posts)
   each article , index in posts
     //- Render the initial hand with the first card in front, also before enhancement or without JavaScript.
@@ -13,16 +26,19 @@ mixin postUI(posts)
         let coverSource = article.toybox_cover_source || (post_cover ? 'explicit' : 'none')
         let primaryCategory = article.categories && article.categories.data.length > 0 ? article.categories.data[0].name : ''
         let primaryTag = article.tags && article.tags.data.length > 0 ? article.tags.data[0].name : ''
-        // A phone shows only the first one or two cartridges: load those covers
-        // with the HTML (the first one is the LCP image) and leave the rest to
-        // native lazy loading, which still fetches the ones a desktop shows.
-        let eagerCover = is_home() && index < 2
-      -
       if post_cover && theme.cover.index_enable
         .post_cover
           a(href=url_for(link) title=title tabindex='-1' aria-hidden='true')
             if article.cover_type === 'img'
-              img.post-bg(src=url_for(post_cover) width='480' height='480' onerror=`this.onerror=null;this.src='${url_for(theme.error_img.post_page)}'` alt='' data-toybox-cover-source=coverSource loading=eagerCover ? 'eager' : 'lazy' fetchpriority=eagerCover && index === 0 ? 'high' : false decoding=eagerCover && index === 0 ? false : 'async')
+              - const variants = (is_home() && typeof toybox_home_image === 'function' && toybox_home_image(post_cover)) || {}
+              if variants.preview && index >= 2
+                //- Native lazy loading can fetch the entire horizontal rack. Only phones
+                //- running JS use a tiny inline preview until a cover approaches the visible row.
+                picture.toybox-lazy-cover
+                  source(media='(max-width: 680px) and (scripting: enabled)' type='image/webp' srcset=variants.preview)
+                  +cartridgeImage(post_cover, coverSource, variants, false, false)
+              else
+                +cartridgeImage(post_cover, coverSource, variants, is_home() && index < 2, is_home() && index === 0)
             else
               div.post-bg.pixel-cover-fallback(style=`background: ${post_cover}` data-cover-title=title data-cover-category=primaryCategory data-cover-tag=primaryTag data-toybox-cover-source=coverSource aria-hidden="true")
             if is_home()

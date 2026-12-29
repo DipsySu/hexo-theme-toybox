@@ -126,7 +126,8 @@ test('keeps a visible but quiet homepage canvas ready for brief encounters', () 
     priority: 'important'
   })
 
-  runtime.image.onload()
+  assert.equal(runtime.image.src, undefined)
+  assert.deepEqual([runtime.canvas.width, runtime.canvas.height], [32, 42])
   assert.equal(runtime.drawCount, 0)
   assert.equal(runtime.activeFrames.size, 0)
   assert.equal(runtime.timers.size, 1)
@@ -150,10 +151,65 @@ test('keeps one unobtrusive homepage encounter slot on compact viewports', () =>
 
   assert.equal(runtime.canvas.dataset.pageKind, 'home')
   assert.equal(runtime.canvas.dataset.encounterSlots, '1')
-  runtime.image.onload()
   runtime.dispatch('toybox:page-arrived')
+  runtime.image.onload()
   assert.equal(runtime.canvas.dataset.spriteCount, '1')
   assert.equal(runtime.activeFrames.size, 1)
+})
+
+test('the home canvas fits one entire hop at the original viewport coordinates', () => {
+  for (const dpr of [1, 1.25, 1.5, 2, 3]) {
+    const ratio = Math.min(dpr, 2)
+    const size = 32 * Math.round(ratio)
+    const runtime = createRuntime({ width: 390, height: 844, devicePixelRatio: dpr })
+    runtime.elements.set('toybox-recent-title', {
+      getBoundingClientRect: () => ({ right: 140, top: 143.25, height: 36, bottom: 179.25 })
+    })
+    runtime.dispatch('toybox:page-arrived')
+    runtime.image.onload()
+    const { canvas } = runtime
+    assert.equal(canvas.width, size)
+    assert.equal(canvas.height, size + Math.ceil(10 * ratio))
+    assert.equal(parseFloat(canvas.style.width), canvas.width / ratio)
+    assert.equal(parseFloat(canvas.style.height), canvas.height / ratio)
+    const x = parseFloat(canvas.style.left) * ratio
+    const y = parseFloat(canvas.style.top) * ratio
+    for (const [time, hop] of [[1000, 0], [1450, 10], [1900, 0]]) {
+      runtime.runFrame(time)
+      const { args: [, , , , , left, top, width, height] } = runtime.draws.at(-1)
+      assert.equal(left + Math.round(x), Math.round(354 * ratio - size / 2))
+      assert.equal(top + Math.round(y), Math.round((161.25 - hop) * ratio - size / 2))
+      assert.ok(Number.isInteger(left) && Number.isInteger(top))
+      assert.ok(left >= 0 && top >= 0 && left + width <= canvas.width && top + height <= canvas.height)
+    }
+  }
+})
+
+test('a DPI change reanchors a running encounter, then restores the viewport for ambient sprites', () => {
+  const runtime = createRuntime({ contentRect: { left: 300, right: 1140 } })
+  runtime.dispatch('toybox:page-arrived')
+  runtime.image.onload()
+  runtime.runFrame(1000)
+  const { canvas } = runtime
+  const x = parseFloat(canvas.style.left)
+  const y = parseFloat(canvas.style.top)
+  runtime.window.devicePixelRatio = 2
+  runtime.window.emit('resize')
+  runtime.runFrame(1200)
+  runtime.runFrame(1450)
+  assert.deepEqual([canvas.width, canvas.height], [64, 84])
+  assert.ok(Math.abs(parseFloat(canvas.style.left) - x) <= 0.5)
+  assert.ok(Math.abs(parseFloat(canvas.style.top) - y) <= 0.5)
+  assert.deepEqual(runtime.draws.at(-1).args.slice(5), [0, 0, 64, 64])
+
+  runtime.document.body.classList.remove('toybox-home')
+  runtime.elements.delete('recent-posts')
+  runtime.window.emit('resize')
+  runtime.runFrame(1500)
+  assert.deepEqual([canvas.style.left, canvas.style.top], ['0px', '0px'])
+  assert.deepEqual([canvas.width, canvas.height], [2880, 1800])
+  assert.equal(canvas.dataset.encounter, '')
+  assert.equal(canvas.dataset.spriteCount, '3')
 })
 
 test('renders a static scene for reduced motion and honors an explicit animation toggle', () => {
@@ -178,8 +234,8 @@ test('keeps one canvas alive across color-mode changes', () => {
   const runtime = createRuntime()
   const canvas = runtime.canvas
 
-  runtime.image.onload()
   runtime.dispatch('toybox:page-arrived')
+  runtime.image.onload()
   runtime.dispatch('toybox:color-mode-change')
 
   assert.equal(runtime.appended.length, 1)
@@ -203,8 +259,8 @@ test('reacts when the system reduced-motion preference changes', () => {
 
 test('pagination arrival shows one brief sprite and then stops animating', () => {
   const runtime = createRuntime()
-  runtime.image.onload()
   runtime.dispatch('toybox:page-arrived')
+  runtime.image.onload()
 
   assert.equal(runtime.canvas.dataset.encounter, 'page')
   assert.equal(runtime.canvas.dataset.spriteCount, '1')
@@ -223,8 +279,11 @@ test('pagination arrival shows one brief sprite and then stops animating', () =>
 
 test('repeated arrivals replace the encounter without stacking frames, timers or canvases', () => {
   const runtime = createRuntime()
+  const allocations = runtime.allocations
+  runtime.dispatch('toybox:page-arrived')
   runtime.image.onload()
-  for (let index = 0; index < 6; index++) runtime.dispatch('toybox:page-arrived')
+  for (let index = 1; index < 6; index++) runtime.dispatch('toybox:page-arrived')
+  assert.equal(runtime.allocations, allocations)
 
   assert.equal(runtime.appended.length, 1)
   assert.equal(runtime.canvas.dataset.spriteCount, '1')
@@ -235,13 +294,16 @@ test('repeated arrivals replace the encounter without stacking frames, timers or
 
 test('idle encounters wait fifteen to twenty-five seconds on the homepage', () => {
   const runtime = createRuntime()
-  runtime.image.onload()
   const [idle] = runtime.timers.values()
 
   assert.ok(idle.delay >= 15000 && idle.delay < 25000)
   runtime.advance(idle.delay - 1)
+  assert.equal(runtime.image.src, undefined)
   assert.equal(runtime.canvas.dataset.encounter, '')
   runtime.advance(1)
+  assert.ok(runtime.image.src.endsWith('img/toybox-sprites/atlas.png?v=platform-1'))
+  assert.equal(runtime.activeFrames.size, 0)
+  runtime.image.onload()
   assert.equal(runtime.canvas.dataset.encounter, 'idle')
   assert.equal(runtime.timers.size, 1)
   assert.equal(runtime.activeFrames.size, 1)
@@ -250,6 +312,7 @@ test('idle encounters wait fifteen to twenty-five seconds on the homepage', () =
 test('a returning completion waits for the atlas and greets with a featured sprite', () => {
   const runtime = createRuntime()
   runtime.dispatch('toybox:reading-complete')
+  assert.ok(runtime.image.src.endsWith('img/toybox-sprites/atlas.png?v=platform-1'))
   assert.equal(runtime.canvas.dataset.encounter, '')
 
   runtime.image.onload()
@@ -258,22 +321,44 @@ test('a returning completion waits for the atlas and greets with a featured spri
   assert.ok(sprite >= 80 && sprite <= 95)
 })
 
+test('a slow atlas load retains only the latest request and respects subsequent cancellation', () => {
+  const runtime = createRuntime()
+  runtime.dispatch('toybox:page-arrived')
+  runtime.dispatch('toybox:reading-complete')
+  runtime.dispatch('toybox:color-mode-change')
+  runtime.advance(30000)
+  assert.equal(runtime.timers.size, 0)
+  runtime.image.onload()
+  assert.equal(runtime.canvas.dataset.encounter, 'complete')
+  assert.equal(runtime.canvas.dataset.encounterCount, '1')
+
+  const cancelled = createRuntime()
+  cancelled.dispatch('toybox:page-arrived')
+  cancelled.window.emit('pixel-animation-toggle', { detail: { enabled: false } })
+  cancelled.image.onload()
+  assert.equal(cancelled.canvas.dataset.encounter, '')
+  assert.equal(cancelled.timers.size, 0)
+  assert.equal(cancelled.activeFrames.size, 0)
+})
+
 test('encounters pause when motion is off, reduced or the tab is hidden', () => {
   const off = createRuntime({ storage: { pixelAnim: 'off' } })
-  off.image.onload()
   off.dispatch('toybox:page-arrived')
+  assert.equal(off.image.src, undefined)
   assert.equal(off.canvas.dataset.encounter, '')
   assert.equal(off.timers.size, 0)
 
   const reduced = createRuntime({ reducedMotion: true })
-  reduced.image.onload()
   reduced.dispatch('toybox:reading-complete')
+  assert.equal(reduced.image.src, undefined)
   assert.equal(reduced.canvas.dataset.encounter, '')
   assert.equal(reduced.timers.size, 0)
 
   reduced.storage.setItem('pixelAnim', 'on')
   reduced.window.emit('pixel-animation-toggle')
   reduced.dispatch('toybox:page-arrived')
+  assert.ok(reduced.image.src.endsWith('img/toybox-sprites/atlas.png?v=platform-1'))
+  reduced.image.onload()
   assert.equal(reduced.canvas.dataset.encounter, 'page')
 
   reduced.document.hidden = true
@@ -365,8 +450,8 @@ test('ambient sprites keep 32 px art on whole device pixels at every pixel ratio
 
 test('homepage encounters keep a steady 30 fps on a 60 Hz display', () => {
   const runtime = createRuntime()
-  runtime.image.onload()
   runtime.dispatch('toybox:page-arrived')
+  runtime.image.onload()
   const before = runtime.drawCount
 
   // The fade-in changes alpha on every accepted frame, so each one paints.
@@ -383,6 +468,7 @@ test('sprite preview uses the same single-encounter lifecycle and honors motion 
   }
   // Queued until the atlas arrives, then played.
   assert.equal(preview(88), true)
+  assert.ok(runtime.image.src.endsWith('img/toybox-sprites/atlas.png?v=platform-1'))
   runtime.image.onload()
   assert.equal(runtime.canvas.dataset.encounter, 'preview')
   assert.equal(runtime.canvas.dataset.encounterSprite, '88')
@@ -399,7 +485,6 @@ test('sprite preview uses the same single-encounter lifecycle and honors motion 
 
 test('sprite previews land on a rail slot the open lab leaves visible', () => {
   const runtime = createRuntime()
-  runtime.image.onload()
   const preview = index => {
     const detail = { index }
     runtime.window.emit('pixel-sprite-preview', { detail })
@@ -412,11 +497,13 @@ test('sprite previews land on a rail slot the open lab leaves visible', () => {
   // The lab covers the right rail: every preview picks the left one.
   for (let index = 80; index < 90; index++) {
     assert.equal(preview(index), true)
+    if (index === 80) runtime.image.onload()
     runtime.draws.length = 0
     runtime.runFrame(5000 + index * 1000)
     runtime.runFrame(5300 + index * 1000)
     const [{ args }] = runtime.draws
-    assert.ok(args[5] + args[7] < lab.rect.left, `sprite ${index} drawn at ${args[5]}`)
+    const left = parseFloat(runtime.canvas.style.left) + args[5]
+    assert.ok(left + args[7] < lab.rect.left, `sprite ${index} drawn at ${left}`)
   }
 
   // A full-screen lab (phones) hides every slot, so nothing plays.
@@ -434,6 +521,7 @@ test('phone-width article pages leave the canvas idle and skip the sprite atlas'
   const runtime = createPostRuntime({ width: 375, height: 812, contentRect: { left: 0, right: 375 } })
 
   assert.equal(runtime.canvas.dataset.pageKind, 'post')
+  assert.deepEqual([runtime.canvas.width, runtime.canvas.height], [1, 1])
   assert.equal(runtime.canvas.dataset.spriteCount, '0')
   assert.equal(runtime.activeFrames.size, 0)
   assert.equal(runtime.timers.size, 0)

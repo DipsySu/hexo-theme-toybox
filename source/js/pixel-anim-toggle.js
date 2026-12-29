@@ -177,11 +177,15 @@
     })
   }
 
-  function setCartridgeCardMode(card, featured, totalCards) {
+  function setCartridgeCardMode(card, featured) {
     card.classList.toggle('toybox-featured', featured)
     card.classList.toggle('toybox-cartridge-card', !featured)
     if (featured) card.setAttribute('aria-current', 'true')
     else card.removeAttribute('aria-current')
+  }
+
+  // Each page has fixed card numbers and titles. Settings re-translates these bindings on language changes.
+  function bindCartridgeLabels(card, totalCards) {
     bindToyboxText(card, 'home.articlePosition', { current: card.dataset.toyboxNumber, total: totalCards }, 'aria-label')
     var title = getText(card, '.article-title')
     card.querySelectorAll('.toybox-open-button, .toybox-card-arrow').forEach(function(link) {
@@ -200,9 +204,39 @@
     })
   }
 
+  // Restore the real source a little before a phone scrolls to it. Without
+  // scripting (or media-query support) the browser uses the real img directly.
+  function watchRackCovers(viewport, cards) {
+    var pending = new Map()
+    cards.slice(2).forEach(function(card) {
+      var source = card.querySelector('.toybox-lazy-cover source')
+      if (source) pending.set(card, source)
+    })
+    if (!pending.size) return
+    if (!window.IntersectionObserver || !window.matchMedia || !window.matchMedia('(max-width: 680px)').matches) {
+      pending.forEach(function(source) { source.remove() })
+      return
+    }
+    var observer = new window.IntersectionObserver(function(entries) {
+      entries.forEach(function(entry) {
+        if (entry.isIntersecting) reveal(entry.target)
+      })
+    }, { root: viewport, rootMargin: '0px 144px' })
+    function reveal(card) {
+      var source = pending.get(card)
+      if (!source) return
+      source.remove()
+      pending.delete(card)
+      observer.unobserve(card)
+    }
+    pending.forEach(function(source, card) { observer.observe(card) })
+    return { reveal: reveal, disconnect: function() { observer.disconnect() } }
+  }
+
   function setupToyboxCarousel(stage, deck, viewport, track, cards) {
     if (toyboxCarouselCleanup) toyboxCarouselCleanup()
 
+    var covers = watchRackCovers(viewport, cards)
     var previousButton = deck.querySelector('[data-toybox-direction="previous"]')
     var nextButton = deck.querySelector('[data-toybox-direction="next"]')
     var counter = deck.querySelector('.toybox-deck-counter')
@@ -284,7 +318,8 @@
     }
 
     function viewState() {
-      return { width: viewport.clientWidth, max: Math.max(0, viewport.scrollWidth - viewport.clientWidth), left: viewport.scrollLeft }
+      var width = viewport.clientWidth
+      return { width: width, max: Math.max(0, viewport.scrollWidth - width), left: viewport.scrollLeft }
     }
 
     function clampLeft(left, view) {
@@ -306,6 +341,7 @@
     function revealHandCard(card, behavior) {
       if (!card) return
       var view = viewState()
+      if (!view.max) return
       var start = card.offsetLeft
       var end = start + card.offsetWidth
       var from = view.left
@@ -426,12 +462,13 @@
       }
       currentIndex = nextIndex
       var selectedCard = cards[currentIndex]
+      if (covers) covers.reveal(selectedCard)
       // Marks a selection made on the rack (not the one rendered with the page). It only ever goes onto a
       // card without it, so the paper skin's opening animation restarts without a forced reflow.
       previousCard.classList.remove('is-toybox-selected')
       selectedCard.classList.add('is-toybox-selected')
-      setCartridgeCardMode(previousCard, false, cards.length)
-      setCartridgeCardMode(selectedCard, true, cards.length)
+      setCartridgeCardMode(previousCard, false)
+      setCartridgeCardMode(selectedCard, true)
       // Keep the next desktop layout ready even if this selection was made at a narrower width.
       positionHand()
       updateCounter()
@@ -472,7 +509,9 @@
       if (cards.length < 2 || nextIndex === currentIndex) return
       if (handQuery && handQuery.matches) {
         onRackInput()
-        revealHandCard(setCurrent(nextIndex), scrollBehavior)
+        // Desktop slots stay fixed. Read their geometry before setCurrent dirties layout.
+        revealHandCard(cards[nextIndex], scrollBehavior)
+        setCurrent(nextIndex)
         return
       }
 
@@ -699,7 +738,8 @@
     // The parser bootstrap only changes the desktop hand's geometry. Normalise every
     // card here too, so touch and paper retain their labels and aria-current state.
     cards.forEach(function(card, index) {
-      setCartridgeCardMode(card, index === currentIndex, cards.length)
+      setCartridgeCardMode(card, index === currentIndex)
+      bindCartridgeLabels(card, cards.length)
     })
     positionHand()
     updateCounter()
@@ -708,6 +748,7 @@
     frame = window.requestAnimationFrame(recentre)
 
     toyboxCarouselCleanup = function() {
+      if (covers) covers.disconnect()
       document.removeEventListener('keydown', onKeydown)
       window.removeEventListener('resize', onResize)
       window.removeEventListener('pixel-animation-toggle', refreshCarouselMotion)

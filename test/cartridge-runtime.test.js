@@ -532,6 +532,7 @@ function shortcuts({ referrer = '', historyLength = 2, classes = [], stored = {}
     gamepadKeysPreference: null,
     toyboxCarouselCleanup: null,
     setCartridgeCardMode: () => {},
+    bindCartridgeLabels: () => {},
     // The carousel times its settle from the motion tokens; these tests only follow keys.
     motionTime: () => 0,
     readAnimationOff: () => false,
